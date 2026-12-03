@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ประเมินผลประจำปี · สำหรับผู้ประเมิน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* ใช้หน้าตาเดียวกับ GrowTogether (/performance/ — apps/performance/src/index.css) */
+  :root {
+    --navy-900: #0d2444; --navy-800: #14335e; --navy-700: #1b4277;
+    --brand-50: #eef4fd; --brand-100: #dbe8fb; --brand-200: #b9d2f6; --brand-500: #2a78d6; --brand-600: #1f5fbf; --brand-700: #1a4f9f;
+    --leaf-50: #eaf8f0; --leaf-500: #1fa463; --leaf-600: #178a52;
+    --canvas: #f3f7fb; --line: #e3eaf3; --ink: #13233a; --ink-2: #4b5b72; --ink-3: #7b8aa0;
+    --good: #0ca30c; --good-bg: #e7f6e7; --warn: #b77800; --warn-mark: #fab219; --warn-bg: #fff4dc; --crit: #d03b3b; --crit-bg: #fde9e9;
+    --shadow-card: 0 1px 2px rgba(16,38,74,.04), 0 4px 16px rgba(16,38,74,.06);
+    --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif; --font-display: "Prompt", "IBM Plex Sans Thai", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body { margin: 0; font-family: var(--font-sans); font-size: 15px; color: var(--ink); background: var(--canvas); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, .display { font-family: var(--font-display); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .fade-up { animation: fade-up .25s ease-out both; }
+
+  /* logo */
+  .logo { display: flex; align-items: center; gap: 9px; user-select: none; }
+  .logo .t { font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--navy-800); line-height: 1; letter-spacing: -.01em; }
+  .logo .t span { color: var(--leaf-500); }
+  .logo small { display: block; font-size: 10.5px; color: var(--ink-3); margin-top: 3px; letter-spacing: .02em; }
+  .logo.light .t { color: #fff; } .logo.light small { color: rgba(255,255,255,.7); }
+
+  /* top bar */
+  .top { position: sticky; top: 0; z-index: 30; height: 66px; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .in { max-width: 1200px; height: 100%; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 14px; }
+  .who { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-500); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 600; font-size: 15px; box-shadow: 0 0 0 2px #fff; flex-shrink: 0; }
+  .who .nm { line-height: 1.2; font-size: 14px; font-weight: 600; } .who .nm small { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-3); }
+  main.bare { max-width: none; padding: 0; }
+  main { max-width: 1200px; margin: 0 auto; padding: 26px 24px 70px; }
+
+  /* card / text */
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-card); padding: 22px; margin-bottom: 18px; }
+  .card h2 { font-size: 19px; margin: 0 0 4px; font-weight: 600; color: var(--navy-800); }
+  .card h3 { font-size: 15px; margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .muted { color: var(--ink-3); } .sm { font-size: 13px; }
+  .page-title { margin: 0 0 18px; } .page-title h1 { font-size: 24px; font-weight: 600; color: var(--navy-800); margin: 0; } .page-title p { margin: 4px 0 0; color: var(--ink-3); font-size: 14px; }
+
+  /* buttons (Button: primary / secondary / leaf / ghost) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; border: 1px solid var(--brand-200); background: #fff; color: var(--brand-700); transition: background .15s, color .15s; }
+  .btn:hover { background: var(--brand-50); }
+  .btn.primary { background: var(--brand-600); border-color: var(--brand-600); color: #fff; } .btn.primary:hover { background: var(--brand-700); }
+  .btn.green { background: var(--leaf-500); border-color: var(--leaf-500); color: #fff; } .btn.green:hover { background: var(--leaf-600); }
+  .btn.ghost { border-color: transparent; color: var(--ink-2); } .btn.ghost:hover { background: var(--brand-50); color: var(--brand-700); }
+  .btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.lg { height: 48px; font-size: 15px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.full { width: 100%; }
+
+  /* fields (.input / .label) */
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
+  .field input, .field textarea, .field select, .kpirow input, .kpirow select { width: 100%; border: 1px solid #d5dfeb; border-radius: 10px; padding: 9px 12px; background: #fff; font-size: 14px; color: var(--ink); outline: none; transition: border-color .15s, box-shadow .15s; }
+  .field input:focus, .field textarea:focus, .kpirow input:focus, .kpirow select:focus { border-color: var(--brand-500); box-shadow: 0 0 0 3px rgba(42,120,214,.15); }
+  .field textarea { min-height: 80px; resize: vertical; }
+  .field .icon-in { position: relative; } .field .icon-in svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-3); }
+  .field .icon-in input { padding-left: 36px; height: 48px; }
+  .err { color: var(--crit); font-size: 13.5px; min-height: 20px; margin: 2px 0 8px; }
+
+  /* login: brand panel + sign-in */
+  .auth-wrap { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; background: #fff; }
+  .brand { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 48px; color: #fff; background: linear-gradient(135deg, var(--navy-800), var(--navy-700) 55%, var(--brand-600)); }
+  .brand .lead { position: relative; z-index: 1; max-width: 520px; }
+  .brand .lead p.k { color: rgba(255,255,255,.7); font-size: 14px; margin: 0 0 12px; letter-spacing: .02em; }
+  .brand h1 { font-size: 38px; line-height: 1.25; margin: 0; font-weight: 600; } .brand h1 span { color: #8fe3b5; }
+  .brand .lead p.d { margin: 16px 0 0; color: rgba(255,255,255,.82); line-height: 1.7; }
+  .brand .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 30px; font-size: 14px; }
+  .brand .steps div { border-radius: 12px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); padding: 12px; }
+  .brand .steps b { display: block; color: #8fe3b5; font-family: var(--font-display); font-size: 18px; }
+  .brand .steps small { color: rgba(255,255,255,.65); font-size: 12px; }
+  .brand .tag { position: relative; z-index: 1; font-family: var(--font-display); font-style: italic; font-size: 22px; color: rgba(255,255,255,.9); margin: 0; }
+  .brand .mtn { position: absolute; right: 0; bottom: 0; width: 85%; opacity: .4; }
+  .signin { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; background: linear-gradient(#f7fafd, #fff); }
+  .signin .leaf { position: absolute; left: 0; bottom: 0; width: 220px; opacity: .7; pointer-events: none; }
+  .signin .box { width: 100%; max-width: 400px; position: relative; }
+  .signin h2 { font-size: 27px; font-weight: 600; color: var(--navy-800); text-align: center; margin: 0; }
+  .signin .sub { text-align: center; color: var(--ink-3); font-size: 14px; margin: 6px 0 26px; }
+  .signin .foot { margin-top: 28px; text-align: center; font-size: 12px; color: var(--ink-3); }
+  .signin .mlogo { display: none; justify-content: center; margin-bottom: 28px; }
+
+  /* notes (แถบแจ้งแบบ GrowTogether) */
+  .note { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 10px 14px; font-size: 13.5px; color: var(--ink-2); margin-bottom: 16px; border: 1px solid var(--brand-100); background: var(--brand-50); }
+  .note svg { flex-shrink: 0; margin-top: 2px; color: var(--brand-600); }
+  .note.warn { border-color: rgba(183,120,0,.3); background: var(--warn-bg); } .note.warn svg { color: var(--warn); }
+  .note b { color: var(--ink); }
+  .demo { border-style: dashed; border-color: var(--brand-200); }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 18px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-card); padding: 18px 20px; display: flex; gap: 14px; align-items: flex-start; }
+  .stat .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--brand-50); color: var(--brand-600); }
+  .stat .ic.leaf { background: var(--leaf-50); color: var(--leaf-500); } .stat .ic.warn { background: var(--warn-bg); color: var(--warn); }
+  .stat .v { font-family: var(--font-display); font-size: 26px; font-weight: 600; line-height: 1.2; color: var(--ink); display: block; margin: 2px 0; }
+  .stat .lbl { font-size: 13px; color: var(--ink-3); }
+  .bar { height: 8px; background: #e8eef6; border-radius: 99px; overflow: hidden; margin-top: 8px; width: 100%; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--leaf-500); transition: width .5s; }
+
+  /* list */
+  .plist { display: flex; flex-direction: column; }
+  .prow { display: flex; align-items: center; gap: 14px; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+  .prow:last-child { border-bottom: 0; }
+  .prow .who2 { flex: 1; min-width: 0; } .prow .who2 b { display: block; font-weight: 600; } .prow .who2 small { color: var(--ink-3); font-size: 12.5px; }
+  .prow .pos { width: 30%; font-size: 14px; color: var(--ink-2); } .prow .pos small { display: block; color: var(--ink-3); font-size: 12.5px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pill.amber { background: #eef1f5; color: var(--ink-2); }
+  .pill.blue { background: var(--brand-50); color: var(--brand-700); }
+  .pill.green { background: var(--good-bg); color: #087a08; }
+  .pill.gray { background: #eef1f5; color: var(--ink-2); }
+
+  /* form */
+  .formgrid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+  .sticky { position: sticky; top: 84px; }
+  .emp { display: flex; gap: 14px; align-items: center; }
+  .emp .avatar { width: 52px; height: 52px; font-size: 22px; background: var(--navy-700); }
+  .kv { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 14px; font-size: 14px; }
+  .kv small { display: block; color: var(--ink-3); font-size: 12px; }
+  .sec-no { width: 26px; height: 26px; border-radius: 8px; background: var(--brand-50); color: var(--brand-700); display: inline-grid; place-items: center; font-size: 13px; font-weight: 600; }
+  .item { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; background: #fff; }
+  .item .head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+  .item .def { color: var(--ink-3); font-size: 13.5px; margin: 6px 0 10px; }
+  .rating { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .rating label { cursor: pointer; }
+  .rating input { position: absolute; opacity: 0; pointer-events: none; }
+  .rating span { display: block; text-align: center; border: 1px solid #d5dfeb; border-radius: 10px; padding: 7px 4px; font-size: 12.5px; line-height: 1.3; height: 100%; color: var(--ink-2); transition: .15s; }
+  .rating label:hover span { border-color: var(--brand-500); background: var(--brand-50); }
+  .rating span b { display: block; font-family: var(--font-display); font-size: 17px; color: var(--ink); }
+  .rating span.exp { border-style: dashed; border-color: var(--brand-500); }
+  .rating input:checked + span { background: var(--brand-600); border-color: var(--brand-600); color: #fff; } .rating input:checked + span b { color: #fff; }
+  .rating input:focus-visible + span { outline: 2px solid var(--navy-700); outline-offset: 2px; }
+  .rating input:disabled + span { cursor: not-allowed; opacity: .7; }
+  details summary { cursor: pointer; color: var(--brand-600); font-size: 13.5px; margin-top: 8px; }
+  details ol { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; color: var(--ink-2); }
+  .kpirow { display: grid; grid-template-columns: 1fr 110px 180px 40px; gap: 8px; margin-bottom: 8px; }
+  .sumrow { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .total { text-align: center; padding: 16px 0 6px; }
+  .ring { width: 132px; height: 132px; margin: 0 auto; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .c b { font-family: var(--font-display); font-size: 28px; color: var(--navy-800); line-height: 1.1; } .ring .c small { color: var(--ink-3); font-size: 12px; }
+  .checks { list-style: none; padding: 0; margin: 12px 0 0; font-size: 13.5px; }
+  .checks li { padding: 3px 0; display: flex; gap: 6px; align-items: center; }
+  .checks .ok { color: var(--good); } .checks .wait { color: var(--warn); }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+  .toasts { position: fixed; z-index: 70; right: 16px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+  .toast { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 12px 16px; font-size: 14px; color: #fff; background: #0f7a3f; box-shadow: 0 10px 30px rgba(0,0,0,.18); max-width: 380px; }
+  .toast.crit { background: var(--crit); } .toast.info { background: var(--navy-800); }
+  .rules { font-size: 12.5px; margin: -6px 0 12px; padding-left: 0; list-style: none; color: var(--ink-3); }
+  .rules li::before { content: '○ '; } .rules li.ok { color: var(--good); } .rules li.ok::before { content: '✓ '; }
+  @media (max-width: 1023px) {
+    .auth-wrap { grid-template-columns: 1fr; } .brand { display: none; } .signin .mlogo { display: flex; }
+  }
+  @media (max-width: 820px) {
+    .formgrid { grid-template-columns: 1fr; } .sticky { position: static; }
+    .stats { grid-template-columns: 1fr; }
+    .rating span { font-size: 11px; }
+    .kpirow { grid-template-columns: 1fr 80px; } .kpirow select { grid-column: 1 / 2; }
+    .prow .pos, .hide-sm, .who .nm { display: none; }
+    main { padding: 18px 14px 60px; } .top .in { padding: 0 14px; }
+  }
+</style>
+</head>
+<body>
+<header class="top" id="top"><div class="in">
+  <div id="topLogo"></div>
+  <div class="who hidden" id="who"><span class="avatar" id="whoAv" aria-hidden="true"></span><span class="nm" id="whoName"></span><button class="btn ghost sm" id="logoutBtn" type="button">ออกจากระบบ</button></div>
+</div></header>
+
+<main id="app" aria-live="polite"></main>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+'use strict';
+/* หน้าผู้ประเมิน — ล็อกอินด้วยรหัสพนักงาน + รหัสผ่าน · ต้องเปลี่ยนรหัสผ่านครั้งแรก · ประเมินเฉพาะพนักงานที่ HR มอบหมาย
+   ข้อมูลทั้งหมดผ่านฟังก์ชันในฐานข้อมูล (appraisal_setup.sql) ไม่แตะ hr_db · ?demo=1 = ตัวอย่างด้วยข้อมูลสมมติ ไม่ต่อฐานข้อมูล */
+const SUPABASE_URL = 'https://zkqewnwulnugbhndtnkr.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0';
+const EMAIL_DOMAIN = '@appraisal.local';
+const DEMO = /[?&]demo=1\b/.test(location.search);
+const RATING_LABELS = { 5: 'ดีเยี่ยม', 4: 'ดีมาก', 3: 'ตามมาตรฐาน', 2: 'ต้องปรับปรุง', 1: 'ต่ำกว่ามาตรฐาน' };
+
+/* ---------- ที่เก็บข้อมูล: ของจริง (Supabase) / ตัวอย่าง ---------- */
+function realApi() {
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'hr-appraisal-auth' } });
+  const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args || {}); if (error) throw new Error(error.message); return data; };
+  return {
+    async session() { const { data } = await sb.auth.getSession(); return !!data.session; },
+    async login(code, pw) {
+      const { error } = await sb.auth.signInWithPassword({ email: code.trim().toLowerCase() + EMAIL_DOMAIN, password: pw });
+      if (error) throw new Error(/invalid/i.test(error.message) ? 'รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง' : error.message);
+    },
+    async logout() { await sb.auth.signOut(); },
+    me: () => rpc('appr_me'),
+    async changePassword(pw) {
+      const { error } = await sb.auth.updateUser({ password: pw });
+      if (error) throw new Error(/should be different/i.test(error.message) ? 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม' : error.message);
+      if (!(await rpc('appr_password_changed'))) throw new Error('ระบบยังไม่พบการเปลี่ยนรหัสผ่าน กรุณาลองอีกครั้ง');
+    },
+    items: () => rpc('appr_my_items'),
+    save: (year, emp, form, submit) => rpc('appr_save', { p_year: year, p_emp: emp, p_form: form, p_submit: submit }),
+  };
+}
+function demoApi() {
+  const comps = (w) => [
+    { id: 'C01', name: 'ความรับผิดชอบต่องาน', def: 'ทำงานที่ได้รับมอบหมายให้สำเร็จตามเวลาและคุณภาพ', lv: ['ต้องมีคนติดตามงานเสมอ', 'ทำงานเสร็จเมื่อมีคนเตือน', 'ทำงานเสร็จตามกำหนดด้วยตนเอง', 'วางแผนงานล่วงหน้าและแก้ปัญหาได้เอง', 'เป็นแบบอย่างและช่วยทีมให้งานสำเร็จ'] },
+    { id: 'C02', name: 'การทำงานเป็นทีม', def: 'ร่วมมือ แบ่งปันข้อมูล และช่วยเหลือเพื่อนร่วมงาน', lv: [] },
+    { id: 'C03', name: 'การมุ่งเน้นคุณภาพ', def: 'ตรวจสอบงานให้ถูกต้องตามมาตรฐานก่อนส่งต่อ', lv: [] },
+  ].map((c, i) => Object.assign({ type: 'Core', weight: w[i], expected: 3, rating: '' }, c));
+  const kpis = [
+    { code: 'K1', name: 'ส่งรายงานประจำเดือนตรงเวลา', weight: 40, target: '12 ครั้ง/ปี', formula: 'จำนวนรายงานที่ส่งตรงเวลา', r: ['12 ครั้ง', '11 ครั้ง', '10 ครั้ง', '8-9 ครั้ง', 'ต่ำกว่า 8 ครั้ง'] },
+    { code: 'K2', name: 'ความถูกต้องของข้อมูล', weight: 60, target: 'ผิดพลาดไม่เกิน 1%', formula: 'รายการที่ผิด ÷ รายการทั้งหมด', r: ['0%', 'ไม่เกิน 1%', 'ไม่เกิน 2%', 'ไม่เกิน 3%', 'มากกว่า 3%'] },
+  ].map((k) => Object.assign({ rating: '' }, k));
+  const person = (code, name, position, dept, level, compMax, kpiMax, form) => ({ year: 2026, emp_code: code, status: 'none', updated_at: null,
+    info: { name, position, dept, company: 'ตัวอย่าง', level, levelName: '', hireDate: '2020-06-01', tenure: 6, compMax, kpiMax, behaviorMax: compMax + kpiMax }, form });
+  const state = {
+    loggedIn: false, mustChange: true,
+    items: [
+      person('D-101', 'สมมติ ใจดี', 'เจ้าหน้าที่บัญชี', 'บัญชี', 'O2', 15, 35, { comps: comps([34, 33, 33]), kpi: kpis, strengths: '', develop: '', comment: '' }),
+      person('D-102', 'ตัวอย่าง ขยันงาน', 'พนักงานคลังสินค้า', 'คลังสินค้า', 'S1', 15, 35, { comps: comps([34, 33, 33]), kpi: [{ code: '', name: '', weight: '', rating: '' }], strengths: '', develop: '', comment: '' }),
+      person('D-103', 'ทดลอง รักษ์องค์กร', 'หัวหน้าแผนกจัดซื้อ', 'จัดซื้อ', 'O3', 15, 35, { comps: comps([34, 33, 33]), kpi: kpis, strengths: '', develop: '', comment: '' }),
+    ],
+  };
+  state.items[2].status = 'submitted';
+  state.items[2].form = JSON.parse(JSON.stringify(state.items[2].form));
+  state.items[2].form.comps.forEach((c) => { c.rating = '4'; }); state.items[2].form.kpi.forEach((k) => { k.rating = '4'; });
+  state.items[2].form.strengths = 'วางแผนงานจัดซื้อล่วงหน้าได้ดี';
+  const wait = () => new Promise((r) => setTimeout(r, 250));
+  return {
+    async session() { return state.loggedIn; },
+    async login(code, pw) { await wait(); if (!code.trim() || !pw) throw new Error('รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง'); state.loggedIn = true; state.code = code.trim().toUpperCase(); },
+    async logout() { state.loggedIn = false; },
+    async me() { return { code: state.code || 'DEMO', name: 'ผู้จัดการ (ตัวอย่าง)', must_change: state.mustChange, round: { year: 2026, phase: 2, open: true, deadline: '2027-01-31' } }; },
+    async changePassword() { await wait(); state.mustChange = false; },
+    async items() { await wait(); return JSON.parse(JSON.stringify(state.items)); },
+    async save(year, emp, form, submit) {
+      await wait();
+      const it = state.items.find((x) => x.emp_code === emp);
+      it.form = JSON.parse(JSON.stringify(form)); it.status = submit ? 'submitted' : 'draft'; it.updated_at = new Date().toISOString();
+      return { status: it.status, updated_at: it.updated_at, form: it.form };
+    },
+  };
+}
+const api = DEMO ? demoApi() : realApi();
+
+/* ---------- คะแนน (สูตรเดียวกับแอปหลัก: Σ(น้ำหนัก × ระดับ/5) ÷ Σน้ำหนัก × คะแนนเต็ม) ---------- */
+const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+const validRating = (v) => Number(v) >= 1 && Number(v) <= 5;
+function scoreRows(rows, max) {
+  const list = (rows || []).filter((r) => Number(r.weight) > 0 || String(r.name || '').trim());
+  const wsum = list.reduce((s, r) => s + (Number(r.weight) || 0), 0);
+  const got = list.reduce((s, r) => s + (Number(r.weight) || 0) * (validRating(r.rating) ? Number(r.rating) / 5 : 0), 0);
+  return { score: wsum > 0 ? round2((got / wsum) * max) : 0, max, wsum, answered: list.filter((r) => validRating(r.rating)).length, total: list.length, named: list.every((r) => String(r.name || '').trim()) };
+}
+function evaluate(item, form) {
+  const c = scoreRows(form.comps, item.info.compMax), k = scoreRows(form.kpi, item.info.kpiMax);
+  const ready = c.total > 0 && c.answered === c.total && k.total > 0 && k.answered === k.total && Math.abs(k.wsum - 100) < 0.001 && k.named;
+  return { c, k, raw: round2(c.score + k.score), max: item.info.behaviorMax, ready };
+}
+
+/* ---------- หน้าจอ ---------- */
+const app = document.getElementById('app');
+const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fmt = (n) => (Number.isFinite(+n) ? String(+(+n).toFixed(2)) : '—');
+const thDate = (iso) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }); };
+let me = null, items = [], current = null, form = null, lastPw = '';
+/* ไอคอน (เส้นแบบ lucide เหมือน GrowTogether) */
+const ICON = {
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  alert: '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  dash: '<path d="M10.1 2.2a10 10 0 0 1 3.8 0M17.6 3.7a10 10 0 0 1 2.7 2.7M21.8 10.1a10 10 0 0 1 0 3.8M20.3 17.6a10 10 0 0 1-2.7 2.7M13.9 21.8a10 10 0 0 1-3.8 0M6.4 20.3a10 10 0 0 1-2.7-2.7M2.2 13.9a10 10 0 0 1 0-3.8M3.7 6.4a10 10 0 0 1 2.7-2.7"/>',
+  pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+  back: '<path d="m12 19-7-7 7-7M19 12H5"/>',
+  arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+};
+const ic = (n, size) => '<svg width="' + (size || 16) + '" height="' + (size || 16) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + '</svg>';
+const LOGO_MARK = (light) => '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="' + (light ? '#fff' : '#14335E') + '"/><path d="M16 25V14" stroke="' + (light ? '#14335E' : '#fff') + '" stroke-width="2.4" stroke-linecap="round"/><path d="M16 15c0-5 3.5-8 9-8 0 5.5-3.5 8.5-9 8z" fill="#22B573"/><path d="M16 18c0-4-2.8-6.5-7.5-6.5 0 4.5 2.8 7 7.5 6.5z" fill="#7FD6A6"/></svg>';
+const logo = (light) => '<div class="logo' + (light ? ' light' : '') + '">' + LOGO_MARK(light) + '<div><div class="t">ประเมิน<span>ประจำปี</span></div><small>GrowTogether · Annual Appraisal</small></div></div>';
+const MOUNTAIN = '<svg class="mtn" viewBox="0 0 600 220" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7aa3d6"/><stop offset="1" stop-color="#a9c4e6"/></linearGradient><linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d6aa8"/><stop offset="1" stop-color="#6f95c9"/></linearGradient><linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e4a82"/><stop offset="1" stop-color="#3b6aa6"/></linearGradient></defs>'
+  + '<circle cx="470" cy="62" r="26" fill="#fff6dd" opacity=".9"/><path d="M120 220 L260 96 L330 150 L410 70 L520 160 L600 120 L600 220 Z" fill="url(#m1)" opacity=".7"/><path d="M200 220 L330 120 L380 158 L455 52 L560 172 L600 150 L600 220 Z" fill="url(#m2)"/>'
+  + '<path d="M455 52 L478 86 L466 82 L455 96 L444 80 L432 88 Z" fill="#fff" opacity=".9"/><path d="M260 220 L360 168 L420 196 L500 140 L600 200 L600 220 Z" fill="url(#m3)"/><line x1="455" y1="52" x2="455" y2="22" stroke="#14335e" stroke-width="2"/><path d="M455 22 L478 29 L455 36 Z" fill="#1fa463"/></svg>';
+const LEAF = '<svg class="leaf" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="#1fa463" stroke-opacity=".35" stroke-width="1.5"><path d="M40 190 C 60 120, 110 80, 170 40"/><path d="M70 150 c -30 -6 -46 -26 -48 -54 c 28 4 44 24 48 54z" fill="#1fa463" fill-opacity=".12"/><path d="M100 116 c -4 -30 10 -52 36 -64 c 6 28 -8 50 -36 64z" fill="#1fa463" fill-opacity=".12"/><path d="M128 84 c -28 -10 -40 -30 -38 -58 c 26 8 38 28 38 58z" fill="#1fa463" fill-opacity=".12"/><path d="M150 58 c 8 -26 28 -38 50 -38 c -6 24 -24 38 -50 38z" fill="#1fa463" fill-opacity=".12"/></g></svg>';
+document.getElementById('topLogo').innerHTML = logo(false);
+
+function toast(msg, tone) {
+  const box = document.getElementById('toasts'), t = document.createElement('div');
+  t.className = 'toast fade-up' + (tone ? ' ' + tone : '');
+  t.innerHTML = ic(tone === 'crit' ? 'alert' : 'check') + '<span></span>'; t.lastChild.textContent = msg;
+  box.appendChild(t); setTimeout(() => t.remove(), 3200);
+}
+const demoNote = () => (DEMO ? '<div class="note demo">' + ic('info') + '<span><b>โหมดตัวอย่าง</b> — ใช้ข้อมูลสมมติ ไม่เชื่อมฐานข้อมูล กรอกรหัสอะไรก็ได้เพื่อทดลอง</span></div>' : '');
+const initial = (n) => String(n || '?').replace(/^(คุณ|นางสาว|นาง|นาย)\s*/, '').trim().charAt(0) || '?';
+function setWho() {
+  const w = document.getElementById('who');
+  w.classList.toggle('hidden', !me);
+  if (!me) return;
+  document.getElementById('whoAv').textContent = initial(me.name || me.code);
+  document.getElementById('whoName').innerHTML = E(me.name || me.code) + '<small>ผู้ประเมิน · ' + E(me.code) + '</small>';
+}
+/* หน้าล็อกอิน/ตั้งรหัส: เต็มจอ ซ่อนแถบบน (แบบหน้า Login ของ GrowTogether) */
+function authShell(inner) {
+  document.getElementById('top').classList.add('hidden'); app.classList.add('bare');
+  app.innerHTML = '<div class="auth-wrap"><section class="brand">' + logo(true)
+    + '<div class="lead"><p class="k">ระบบประเมินผลการปฏิบัติงานประจำปี · สำหรับผู้ประเมิน</p><h1>ประเมินอย่างเป็นธรรม<br><span>เพื่อการเติบโตของทีม</span></h1>'
+    + '<p class="d">ให้คะแนนสมรรถนะและ KPI ของพนักงานที่คุณดูแล ผลการประเมินใช้พิจารณาโบนัสและการปรับเงินเดือนประจำปี</p>'
+    + '<div class="steps"><div><b>1</b>เข้าสู่ระบบ<br><small>รหัสพนักงาน + รหัสผ่าน</small></div><div><b>2</b>ให้คะแนน<br><small>สมรรถนะ · KPI · ความเห็น</small></div><div><b>3</b>ส่งผล<br><small>ภายในกำหนดของ HR</small></div></div></div>'
+    + '<p class="tag">People Grow, Business Grows.</p>' + MOUNTAIN + '</section>'
+    + '<section class="signin">' + LEAF + '<div class="box fade-up"><div class="mlogo">' + logo(false) + '</div>' + demoNote() + inner
+    + '<p class="foot">ข้อมูลการประเมินได้รับการคุ้มครองตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล (PDPA)</p></div></section></div>';
+}
+function appShell() { document.getElementById('top').classList.remove('hidden'); app.classList.remove('bare'); }
+
+function viewLogin(err) {
+  me = null; setWho();
+  authShell('<h2>เข้าสู่ระบบผู้ประเมิน</h2><p class="sub">ใช้รหัสพนักงานและรหัสผ่านที่ได้รับจาก HR</p>'
+    + '<form id="loginForm" novalidate><div class="field"><label for="code">รหัสพนักงาน (User)</label><div class="icon-in">' + ic('key') + '<input id="code" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="รหัสพนักงานของคุณ" required></div></div>'
+    + '<div class="field"><label for="pw">รหัสผ่าน (Password)</label><div class="icon-in">' + ic('lock') + '<input id="pw" type="password" autocomplete="current-password" required></div></div>'
+    + '<div class="err" id="err">' + E(err || '') + '</div><button class="btn primary lg full" type="submit">' + ic('arrow', 18) + 'เข้าสู่ระบบ</button>'
+    + '<p class="muted sm" style="margin:14px 0 0;text-align:center">ลืมรหัสผ่าน? ติดต่อ HR เพื่อคืนค่ารหัสผ่าน</p></form>');
+  document.getElementById('code').focus();
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = document.getElementById('code').value, pw = document.getElementById('pw').value, btn = e.target.querySelector('button');
+    if (!code.trim() || !pw) { document.getElementById('err').textContent = 'กรุณากรอกรหัสพนักงานและรหัสผ่าน'; return; }
+    btn.disabled = true; btn.lastChild.textContent = 'กำลังเข้าสู่ระบบ…';
+    try { await api.login(code, pw); lastPw = pw; await start(); }
+    catch (x) { btn.disabled = false; btn.lastChild.textContent = 'เข้าสู่ระบบ'; document.getElementById('err').textContent = x.message; }
+  });
+}
+
+const PW_RULES = [['len', 'มีอย่างน้อย 8 ตัวอักษร', (p) => p.length >= 8], ['mix', 'มีทั้งตัวอักษรและตัวเลข', (p) => /[A-Za-z]/.test(p) && /\d/.test(p)], ['diff', 'ไม่ซ้ำกับรหัสผ่านเดิม', (p) => p && p !== lastPw]];
+function viewChangePw() {
+  authShell('<h2>ตั้งรหัสผ่านใหม่</h2><p class="sub">สวัสดี ' + E(me.name || me.code) + '</p>'
+    + '<div class="note warn">' + ic('alert') + '<span>เข้าสู่ระบบครั้งแรกหรือ HR เพิ่งคืนค่ารหัสผ่าน ต้องตั้งรหัสผ่านใหม่ก่อนจึงจะเริ่มประเมินได้</span></div>'
+    + '<form id="pwForm" novalidate>' + (lastPw ? '' : '<div class="field"><label for="old">รหัสผ่านปัจจุบัน</label><input id="old" type="password" autocomplete="current-password"></div>')
+    + '<div class="field"><label for="pw1">รหัสผ่านใหม่</label><input id="pw1" type="password" autocomplete="new-password"></div>'
+    + '<ul class="rules" id="rules">' + PW_RULES.map((r) => '<li data-r="' + r[0] + '">' + r[1] + '</li>').join('') + '</ul>'
+    + '<div class="field"><label for="pw2">ยืนยันรหัสผ่านใหม่</label><input id="pw2" type="password" autocomplete="new-password"></div>'
+    + '<div class="err" id="err"></div><button class="btn primary lg full" type="submit">บันทึกรหัสผ่านใหม่</button>'
+    + '<button class="btn ghost full" type="button" id="pwLogout" style="margin-top:8px">ออกจากระบบ</button></form>');
+  const pw1 = document.getElementById('pw1');
+  const paint = () => PW_RULES.forEach((r) => document.querySelector('[data-r="' + r[0] + '"]').classList.toggle('ok', r[2](pw1.value)));
+  pw1.addEventListener('input', paint);
+  (document.getElementById('old') || pw1).focus();
+  document.getElementById('pwLogout').addEventListener('click', async () => { await api.logout(); viewLogin(); });
+  document.getElementById('pwForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const old = document.getElementById('old'); if (old) lastPw = old.value;
+    const p1 = pw1.value, p2 = document.getElementById('pw2').value, err = document.getElementById('err'), btn = e.target.querySelector('button[type=submit]');
+    const bad = PW_RULES.find((r) => !r[2](p1));
+    if (bad) { err.textContent = 'รหัสผ่านใหม่ต้อง' + bad[1]; paint(); return; }
+    if (p1 !== p2) { err.textContent = 'ยืนยันรหัสผ่านไม่ตรงกัน'; return; }
+    btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
+    try { await api.changePassword(p1); lastPw = ''; toast('ตั้งรหัสผ่านใหม่แล้ว'); await start(); }
+    catch (x) { btn.disabled = false; btn.textContent = 'บันทึกรหัสผ่านใหม่'; err.textContent = x.message; }
+  });
+}
+
+const PILL = { none: ['gray', 'dash', 'ยังไม่เริ่ม'], draft: ['blue', 'clock', 'กำลังประเมิน'], submitted: ['green', 'check', 'ส่งแล้ว'] };
+const pill = (st) => { const p = PILL[st] || PILL.none; return '<span class="pill ' + p[0] + '">' + ic(p[1], 13) + p[2] + '</span>'; };
+function viewList() {
+  unbindForm(); appShell(); current = null; form = null;
+  const r = me.round || {}, done = items.filter((x) => x.status === 'submitted').length, pct = items.length ? Math.round(done / items.length * 100) : 0;
+  const left = r.deadline ? Math.ceil((new Date(r.deadline) - new Date()) / 86400000) : null;
+  const AV = ['#2a78d6', '#1baf7a', '#eb6834', '#6250d6', '#e87ba4', '#eda100'];
+  app.innerHTML = demoNote()
+    + '<div class="page-title"><h1>ทีมที่ต้องประเมิน</h1><p>รอบประเมินผลการปฏิบัติงานประจำปี ' + E(r.year || '') + '</p></div>'
+    + (r.open ? '' : '<div class="note warn">' + ic('lock') + '<span>รอบการประเมินปี ' + E(r.year || '') + ' ปิดแล้ว ดูผลได้อย่างเดียว</span></div>')
+    + '<section class="stats"><div class="stat"><span class="ic ' + (left != null && left < 7 ? 'warn' : '') + '">' + ic('cal', 20) + '</span><div><span class="lbl">กำหนดส่งแบบประเมิน</span><span class="v">' + thDate(r.deadline) + '</span><span class="lbl">' + (left != null ? (left >= 0 ? 'เหลืออีก ' + left + ' วัน' : 'เลยกำหนดมา ' + -left + ' วัน') : '') + '</span></div></div>'
+    + '<div class="stat"><span class="ic">' + ic('users', 20) + '</span><div><span class="lbl">พนักงานที่ต้องประเมิน</span><span class="v">' + items.length + ' คน</span><span class="lbl">ยังไม่ส่ง ' + (items.length - done) + ' คน</span></div></div>'
+    + '<div class="stat"><span class="ic leaf">' + ic('check', 20) + '</span><div style="flex:1"><span class="lbl">ความคืบหน้า</span><span class="v">' + pct + '%</span><div class="bar"><i style="width:' + pct + '%"></i></div></div></div></section>'
+    + '<section class="card"><h3>' + ic('clip', 18) + 'รายชื่อพนักงาน</h3><p class="muted sm" style="margin:-6px 0 8px">บันทึกร่างไว้ก่อนได้ เมื่อส่งแล้วจะแก้ไขไม่ได้ (ถ้าต้องแก้ ติดต่อ HR)</p>'
+    + (items.length ? '<div class="plist">'
+      + items.map((x, n) => { const label = x.status === 'submitted' || !r.open ? 'ดูแบบประเมิน' : x.status === 'draft' ? 'ประเมินต่อ' : 'เริ่มประเมิน';
+        return '<div class="prow"><span class="avatar" style="background:' + AV[n % AV.length] + '">' + E(initial(x.info.name)) + '</span><div class="who2"><b>' + E(x.info.name) + '</b><small>' + E(x.emp_code) + ' · ระดับ ' + E(x.info.level) + '</small></div>'
+          + '<div class="pos">' + E(x.info.position || '-') + '<small>' + E(x.info.dept || '') + '</small></div>' + pill(x.status)
+          + '<button class="btn sm' + (x.status === 'none' && r.open ? ' primary' : '') + '" type="button" data-open="' + E(x.emp_code) + '">' + label + '</button></div>'; }).join('')
+      + '</div>' : '<p class="muted">ยังไม่มีพนักงานที่ HR มอบหมายให้คุณประเมินในรอบนี้</p>') + '</section>';
+  app.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openForm(b.dataset.open)));
+}
+
+function openForm(code) {
+  current = items.find((x) => x.emp_code === code);
+  form = JSON.parse(JSON.stringify(current.form || {}));
+  ['comps', 'kpi'].forEach((k) => { if (!Array.isArray(form[k])) form[k] = []; });
+  viewForm(); window.scrollTo(0, 0);
+}
+const locked = () => current.status === 'submitted' || !(me.round && me.round.open);
+function ratingHTML(kind, i, row, order) {
+  const dis = locked() ? ' disabled' : '';
+  return '<div class="rating" role="radiogroup" aria-label="' + E(row.name) + '">' + order.map((v) => '<label><input type="radio" name="' + kind + i + '" value="' + v + '" data-k="' + kind + '" data-i="' + i + '"' + (+row.rating === v ? ' checked' : '') + dis + '>'
+    + '<span class="' + (kind === 'comps' && +row.expected === v ? 'exp' : '') + '"><b>' + v + '</b>' + RATING_LABELS[v] + (kind === 'kpi' && row.r && row.r[5 - v] ? '<br><small>' + E(row.r[5 - v]) + '</small>' : '') + '</span></label>').join('') + '</div>';
+}
+function compsHTML() {
+  return form.comps.map((c, i) => '<div class="item"><div class="head"><span>' + E(c.name) + '</span><span><span class="pill gray">น้ำหนัก ' + fmt(c.weight) + '%</span> <span class="pill blue">คาดหวังระดับ ' + E(c.expected || '-') + '</span></span></div>'
+    + (c.def ? '<div class="def">' + E(c.def) + '</div>' : '<div style="height:8px"></div>') + ratingHTML('comps', i, c, [1, 2, 3, 4, 5])
+    + (c.lv && c.lv.some(Boolean) ? '<details><summary>ดูพฤติกรรมที่คาดหวังแต่ละระดับ</summary><ol>' + c.lv.map((t) => '<li>' + E(t || '-') + '</li>').join('') + '</ol></details>' : '') + '</div>').join('');
+}
+const manualKpi = () => !form.kpi.some((k) => k.code);
+function kpiHTML() {
+  const dis = locked() ? ' disabled' : '';
+  if (manualKpi()) {
+    return '<div class="note warn">' + ic('alert') + '<span>ตำแหน่งนี้ยังไม่มี KPI ในระบบ กรุณากรอกตัวชี้วัดและน้ำหนักเอง (รวมต้อง 100%)</span></div>'
+      + form.kpi.map((k, i) => '<div class="kpirow"><input data-m="name" data-i="' + i + '" value="' + E(k.name) + '" placeholder="ตัวชี้วัด เช่น ผลผลิตตามแผน" aria-label="ตัวชี้วัดที่ ' + (i + 1) + '"' + dis + '>'
+        + '<input type="number" min="0" max="100" data-m="weight" data-i="' + i + '" value="' + E(k.weight) + '" placeholder="น้ำหนัก %" aria-label="น้ำหนัก"' + dis + '>'
+        + '<select data-m="rating" data-i="' + i + '" aria-label="คะแนน"' + dis + '><option value="">ให้คะแนน</option>' + [5, 4, 3, 2, 1].map((v) => '<option value="' + v + '"' + (+k.rating === v ? ' selected' : '') + '>' + v + ' · ' + RATING_LABELS[v] + '</option>').join('') + '</select>'
+        + '<button class="btn ghost" type="button" data-del="' + i + '" aria-label="ลบแถว"' + (locked() || form.kpi.length <= 1 ? ' disabled' : '') + '>×</button></div>').join('')
+      + (locked() ? '' : '<button class="btn sm" type="button" id="addKpi">+ เพิ่มตัวชี้วัด</button>');
+  }
+  return form.kpi.map((k, i) => '<div class="item"><div class="head"><span>' + E(k.name) + '</span><span class="pill gray">น้ำหนัก ' + fmt(k.weight) + '%</span></div>'
+    + (k.target || k.formula ? '<div class="def">' + (k.target ? '<b>เป้าหมาย:</b> ' + E(k.target) + ' ' : '') + (k.formula ? '· <b>วิธีวัด:</b> ' + E(k.formula) : '') + '</div>' : '<div style="height:8px"></div>')
+    + ratingHTML('kpi', i, k, [5, 4, 3, 2, 1]) + '</div>').join('');
+}
+function summaryHTML() {
+  const s = evaluate(current, form), chk = (ok, t) => '<li class="' + (ok ? 'ok' : 'wait') + '">' + ic(ok ? 'check' : 'clock', 14) + '<span style="color:var(--ink-2)">' + t + '</span></li>';
+  const pct = s.max ? Math.min(100, s.raw / s.max * 100) : 0, C = 2 * Math.PI * 54;
+  return '<h3>' + ic('clip', 18) + 'สรุปคะแนนด้านผลงาน</h3>'
+    + '<div class="total"><div class="ring"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="54" fill="none" stroke="#e8eef6" stroke-width="12"/><circle cx="66" cy="66" r="54" fill="none" stroke="' + (s.ready ? 'var(--leaf-500)' : 'var(--brand-500)') + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>'
+    + '<div class="c"><b>' + fmt(s.raw) + '</b><small>จาก ' + fmt(s.max) + ' คะแนน</small></div></div></div>'
+    + '<div class="sumrow"><span>สมรรถนะ (Competency)</span><b>' + fmt(s.c.score) + ' / ' + fmt(s.c.max) + '</b></div>'
+    + '<div class="sumrow"><span>ผลงานตาม KPI</span><b>' + fmt(s.k.score) + ' / ' + fmt(s.k.max) + '</b></div>'
+    + '<ul class="checks">' + chk(s.c.total > 0 && s.c.answered === s.c.total, 'สมรรถนะ ' + s.c.answered + '/' + s.c.total + ' ข้อ') + chk(s.k.total > 0 && s.k.answered === s.k.total, 'KPI ' + s.k.answered + '/' + s.k.total + ' ตัว')
+    + chk(Math.abs(s.k.wsum - 100) < 0.001, 'น้ำหนัก KPI รวม ' + fmt(s.k.wsum) + '%') + '</ul>'
+    + '<p class="muted sm" style="margin:12px 0 0">คะแนนสถิติการมาทำงานและวินัย HR เป็นผู้บันทึก · เกรดสุดท้ายประกาศโดย HR</p>';
+}
+function viewForm() {
+  const x = current, i = x.info, dis = locked() ? ' disabled' : '';
+  app.innerHTML = demoNote() + '<button class="btn ghost sm" type="button" id="back" style="margin-bottom:12px">' + ic('back') + 'กลับรายชื่อ</button>'
+    + '<div class="formgrid"><div>'
+    + '<section class="card"><div class="emp"><span class="avatar">' + E(initial(i.name)) + '</span><div style="flex:1;min-width:0"><h2 style="margin:0">' + E(i.name) + '</h2><span class="muted sm">' + E(i.position || '-') + ' · ' + E(i.dept || '-') + '</span></div>' + pill(x.status) + '</div>'
+    + '<div class="kv"><span><small>รหัสพนักงาน</small>' + E(x.emp_code) + '</span><span><small>ระดับ</small>' + E(i.level) + '</span><span><small>เริ่มงาน</small>' + thDate(i.hireDate) + '</span><span><small>คะแนนเต็มด้านผลงาน</small>' + fmt(i.behaviorMax) + '</span></div>'
+    + (locked() ? '<div class="note" style="margin:14px 0 0">' + ic('lock') + '<span>' + (x.status === 'submitted' ? 'ส่งผลการประเมินแล้ว ' + (x.submitted_at ? 'เมื่อ ' + thDate(x.submitted_at) + ' ' : '') + '— ถ้าต้องแก้ไขให้ติดต่อ HR' : 'รอบการประเมินปิดแล้ว') + '</span></div>' : '') + '</section>'
+    + '<section class="card"><h3><span class="sec-no">1</span>สมรรถนะและพฤติกรรม <span class="muted sm" style="font-weight:400">เต็ม ' + fmt(i.compMax) + ' คะแนน</span></h3>' + compsHTML() + '</section>'
+    + '<section class="card"><h3><span class="sec-no">2</span>ผลการปฏิบัติงานตาม KPI <span class="muted sm" style="font-weight:400">เต็ม ' + fmt(i.kpiMax) + ' คะแนน</span></h3><div id="kpiBox">' + kpiHTML() + '</div></section>'
+    + '<section class="card"><h3><span class="sec-no">3</span>ความเห็นของผู้ประเมิน</h3>'
+    + [['strengths', 'จุดเด่น'], ['develop', 'ข้อควรพัฒนา'], ['comment', 'ความเห็นเพิ่มเติม']].map((f) => '<div class="field"><label for="t-' + f[0] + '">' + f[1] + '</label><textarea id="t-' + f[0] + '" data-t="' + f[0] + '" maxlength="4000"' + dis + '>' + E(form[f[0]]) + '</textarea></div>').join('')
+    + (locked() ? '' : '<div class="actions"><button class="btn" type="button" id="saveDraft">' + ic('pencil', 15) + 'บันทึกร่าง</button><button class="btn green" type="button" id="submit">' + ic('send', 15) + 'ส่งผลการประเมิน</button></div>') + '</section>'
+    + '</div><aside class="card sticky" id="summary">' + summaryHTML() + '</aside></div>';
+  bindForm();
+}
+const refreshSummary = () => { document.getElementById('summary').innerHTML = summaryHTML(); };
+function bindForm() {
+  document.getElementById('back').addEventListener('click', () => { viewList(); window.scrollTo(0, 0); });
+  app.addEventListener('change', onFormChange);
+  app.addEventListener('input', onFormInput);
+  app.addEventListener('click', onFormClick);
+}
+function unbindForm() { app.removeEventListener('change', onFormChange); app.removeEventListener('input', onFormInput); app.removeEventListener('click', onFormClick); }
+function onFormChange(e) {
+  const t = e.target;
+  if (t.dataset.k) { form[t.dataset.k][+t.dataset.i].rating = t.value; refreshSummary(); }
+  else if (t.dataset.m === 'rating') { form.kpi[+t.dataset.i].rating = t.value; refreshSummary(); }
+}
+function onFormInput(e) {
+  const t = e.target;
+  if (t.dataset.t) form[t.dataset.t] = t.value;
+  else if (t.dataset.m && t.dataset.m !== 'rating') { form.kpi[+t.dataset.i][t.dataset.m] = t.value; refreshSummary(); }
+}
+async function onFormClick(e) {
+  const t = e.target;
+  if (t.id === 'addKpi') { form.kpi.push({ code: '', name: '', weight: '', rating: '' }); document.getElementById('kpiBox').innerHTML = kpiHTML(); refreshSummary(); return; }
+  if (t.dataset.del != null) { form.kpi.splice(+t.dataset.del, 1); document.getElementById('kpiBox').innerHTML = kpiHTML(); refreshSummary(); return; }
+  if (t.id !== 'saveDraft' && t.id !== 'submit') return;
+  const submit = t.id === 'submit';
+  if (submit) {
+    if (!evaluate(current, form).ready) { toast('ยังให้คะแนนไม่ครบ (สมรรถนะทุกข้อ + KPI ทุกตัว และน้ำหนัก KPI รวม 100%) — บันทึกร่างไว้ก่อนได้', 'crit'); return; }
+    if (!confirm('ยืนยันส่งผลการประเมินของ ' + current.info.name + '?\nส่งแล้วแก้ไขไม่ได้ ถ้าต้องแก้ให้ติดต่อ HR')) return;
+  }
+  t.disabled = true;
+  try {
+    const res = await api.save(current.year, current.emp_code, form, submit);
+    Object.assign(current, { form: res.form, status: res.status, updated_at: res.updated_at, submitted_at: submit ? res.updated_at : null });
+    if (submit) { unbindForm(); toast('ส่งผลการประเมินแล้ว'); viewList(); window.scrollTo(0, 0); }
+    else { toast('บันทึกร่างแล้ว'); t.disabled = false; }
+  } catch (x) { t.disabled = false; toast(x.message, 'crit'); }
+}
+
+async function start() {
+  unbindForm();
+  try {
+    if (!(await api.session())) return viewLogin();
+    me = await api.me(); setWho();
+    if (me.must_change) return viewChangePw();
+    appShell(); app.innerHTML = '<p class="muted">กำลังโหลดรายชื่อ…</p>';
+    items = await api.items();
+    viewList();
+  } catch (x) {
+    if (!DEMO) await api.logout();
+    viewLogin(x.message);
+  }
+}
+document.getElementById('logoutBtn').addEventListener('click', async () => { unbindForm(); await api.logout(); viewLogin(); });
+start();
+})();
+</script>
+</body>
+</html>

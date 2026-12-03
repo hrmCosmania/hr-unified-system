@@ -1,0 +1,277 @@
+-- หน้าผู้ประเมิน (/appraisal/): ผู้ประเมินล็อกอินด้วยรหัสพนักงาน + รหัสผ่าน แล้วประเมินเฉพาะลูกทีมของตัวเอง
+-- ผู้ประเมินไม่เห็น hr_db (ข้อมูลหลัก/เงินเดือน) — ทุกอย่างผ่านฟังก์ชันด้านล่างเท่านั้น ตารางเปิดตรงไม่ได้
+--
+-- การไหลของข้อมูล
+--   แอปหลัก (HR) --appr_admin_publish--> appr_items (รายชื่อ + ผู้ประเมิน + แบบฟอร์มตั้งต้น)
+--   ผู้ประเมิน    --appr_save-->          appr_items.form
+--   แอปหลัก (HR) <--appr_admin_pull--     แล้วรวมเข้า DB.annualAppraisal (ฉบับที่แก้ล่าสุดชนะ ทั้งสองทาง)
+--
+-- บัญชี: Edge Function "appr-accounts" สร้าง/คืนค่ารหัสผ่าน (รหัสเริ่มต้นอยู่ใน secret APPRAISAL_DEFAULT_PASSWORD
+-- ของ Supabase ไม่อยู่ในโค้ด) แล้วเรียก appr_mark_reset — ผู้ประเมินต้องเปลี่ยนรหัสก่อนจึงจะเห็นรายชื่อ
+
+-- 1) ตาราง ----------------------------------------------------------------------------------------
+create table if not exists public.appr_rounds (
+  year int primary key,
+  phase int not null default 1,
+  open boolean not null default false,
+  deadline date,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.appr_items (
+  year int not null,
+  emp_code text not null,
+  evaluator_code text not null default '',
+  info jsonb not null default '{}'::jsonb,
+  form jsonb not null default '{}'::jsonb,
+  status text not null default 'none' check (status in ('none', 'draft', 'submitted')),
+  form_updated_at timestamptz,
+  form_updated_by text,
+  submitted_at timestamptz,
+  primary key (year, emp_code)
+);
+create index if not exists appr_items_evaluator on public.appr_items (year, evaluator_code);
+
+create table if not exists public.appr_accounts (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  emp_code text not null unique,
+  display_name text not null default '',
+  must_change boolean not null default true,
+  pw_hash_at_reset text,
+  reset_at timestamptz not null default now(),
+  changed_at timestamptz
+);
+
+alter table public.appr_rounds enable row level security;
+alter table public.appr_items enable row level security;
+alter table public.appr_accounts enable row level security;
+-- ไม่มี policy = ผู้ใช้ทั่วไปอ่าน/เขียนตรงไม่ได้ (ใช้ผ่านฟังก์ชัน security definer เท่านั้น)
+revoke all on public.appr_rounds, public.appr_items, public.appr_accounts from anon, authenticated;
+
+-- 2) ตัวช่วย -------------------------------------------------------------------------------------
+create or replace function public.appr_is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.plfl_role() in ('admin', 'hr'), false)
+$$;
+
+-- บัญชีผู้ประเมินของ session นี้ (ปฏิเสธ token ที่ออกก่อน HR คืนค่ารหัสผ่าน)
+create or replace function public.appr_account()
+returns public.appr_accounts language plpgsql stable security definer set search_path = public as $$
+declare a public.appr_accounts;
+begin
+  select * into a from public.appr_accounts where user_id = auth.uid();
+  if a.user_id is null then raise exception 'ไม่ใช่บัญชีผู้ประเมิน' using errcode = '42501'; end if;
+  if coalesce((auth.jwt() ->> 'iat')::bigint, 0) < floor(extract(epoch from a.reset_at)) then
+    raise exception 'รหัสผ่านถูกตั้งใหม่ กรุณาเข้าสู่ระบบอีกครั้ง' using errcode = '42501';
+  end if;
+  return a;
+end $$;
+
+-- 3) ฝั่งผู้ประเมิน -------------------------------------------------------------------------------
+create or replace function public.appr_me()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare a public.appr_accounts; r public.appr_rounds;
+begin
+  a := public.appr_account();
+  select * into r from public.appr_rounds order by year desc limit 1;
+  return jsonb_build_object('code', a.emp_code, 'name', a.display_name, 'must_change', a.must_change,
+    'round', case when r.year is null then null else jsonb_build_object('year', r.year, 'phase', r.phase, 'open', r.open, 'deadline', r.deadline) end);
+end $$;
+
+-- เรียกหลัง supabase.auth.updateUser({password}) — ยืนยันจากฝั่งฐานข้อมูลว่ารหัสผ่านเปลี่ยนจริง
+create or replace function public.appr_password_changed()
+returns boolean language plpgsql security definer set search_path = public as $$
+declare a public.appr_accounts; cur text;
+begin
+  a := public.appr_account();
+  select encrypted_password into cur from auth.users where id = a.user_id;
+  if cur is null or cur is not distinct from a.pw_hash_at_reset then return false; end if;
+  update public.appr_accounts set must_change = false, changed_at = now() where user_id = a.user_id;
+  return true;
+end $$;
+
+create or replace function public.appr_my_items()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare a public.appr_accounts; y int;
+begin
+  a := public.appr_account();
+  if a.must_change then raise exception 'กรุณาเปลี่ยนรหัสผ่านก่อน' using errcode = '42501'; end if;
+  select year into y from public.appr_rounds order by year desc limit 1;
+  return coalesce((select jsonb_agg(jsonb_build_object('year', i.year, 'emp_code', i.emp_code, 'info', i.info, 'form', i.form,
+      'status', i.status, 'updated_at', i.form_updated_at, 'submitted_at', i.submitted_at) order by i.info ->> 'name')
+    from public.appr_items i where i.year = y and i.evaluator_code = a.emp_code), '[]'::jsonb);
+end $$;
+
+-- ค่าคะแนน 1-5 หรือ '' (ยังไม่ให้)
+create or replace function public.appr_rating(v jsonb)
+returns text language sql immutable set search_path = '' as $$
+  select case when (v #>> '{}') in ('1', '2', '3', '4', '5') then (v #>> '{}') else '' end
+$$;
+
+-- บันทึก/ส่งแบบประเมิน: รับเฉพาะคะแนน ข้อความความเห็น และ KPI ที่กรอกเอง (กรณีตำแหน่งไม่มี KPI ในระบบ)
+create or replace function public.appr_save(p_year int, p_emp text, p_form jsonb, p_submit boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  a public.appr_accounts; r public.appr_rounds; it public.appr_items;
+  comps jsonb := '[]'::jsonb; kpi jsonb := '[]'::jsonb; f jsonb; x jsonb; i int; n int;
+  manual boolean; wsum numeric := 0; missing int := 0; nm text; wt numeric;
+begin
+  a := public.appr_account();
+  if a.must_change then raise exception 'กรุณาเปลี่ยนรหัสผ่านก่อน' using errcode = '42501'; end if;
+  select * into r from public.appr_rounds where year = p_year;
+  if r.year is null or not r.open then raise exception 'รอบการประเมินปิดแล้ว แก้ไขไม่ได้'; end if;
+  select * into it from public.appr_items where year = p_year and emp_code = p_emp for update;
+  if it.emp_code is null or it.evaluator_code <> a.emp_code then raise exception 'ไม่ได้รับมอบหมายให้ประเมินพนักงานคนนี้' using errcode = '42501'; end if;
+  if it.status = 'submitted' then raise exception 'ส่งผลการประเมินแล้ว ถ้าต้องแก้ไขให้ติดต่อ HR'; end if;
+
+  -- สมรรถนะ: โครงสร้างตามที่ HR ตั้ง รับเฉพาะคะแนน
+  n := coalesce(jsonb_array_length(it.form -> 'comps'), 0);
+  for i in 0 .. n - 1 loop
+    x := (it.form -> 'comps' -> i) || jsonb_build_object('rating', public.appr_rating(p_form -> 'comps' -> i -> 'rating'));
+    if x ->> 'rating' = '' then missing := missing + 1; end if;
+    comps := comps || jsonb_build_array(x);
+  end loop;
+
+  -- KPI: ถ้ามาจากระบบ (มี code) รับเฉพาะคะแนน · ถ้าทั้งชุดเป็นแบบกรอกเอง รับชื่อ/น้ำหนัก/คะแนน (สูงสุด 20 แถว)
+  manual := not exists (select 1 from jsonb_array_elements(coalesce(it.form -> 'kpi', '[]'::jsonb)) e where coalesce(e ->> 'code', '') <> '');
+  if manual then
+    n := least(coalesce(jsonb_array_length(p_form -> 'kpi'), 0), 20);
+    for i in 0 .. n - 1 loop
+      nm := left(btrim(coalesce(p_form -> 'kpi' -> i ->> 'name', '')), 300);
+      wt := case when (p_form -> 'kpi' -> i ->> 'weight') ~ '^\d+(\.\d+)?$' then least(100, (p_form -> 'kpi' -> i ->> 'weight')::numeric) else null end;
+      x := jsonb_build_object('code', '', 'name', nm, 'weight', coalesce(to_jsonb(wt), '""'::jsonb), 'rating', public.appr_rating(p_form -> 'kpi' -> i -> 'rating'));
+      wsum := wsum + coalesce(wt, 0);
+      if x ->> 'rating' = '' or nm = '' then missing := missing + 1; end if;
+      kpi := kpi || jsonb_build_array(x);
+    end loop;
+    if n = 0 then missing := missing + 1; end if;
+  else
+    n := coalesce(jsonb_array_length(it.form -> 'kpi'), 0);
+    for i in 0 .. n - 1 loop
+      x := (it.form -> 'kpi' -> i) || jsonb_build_object('rating', public.appr_rating(p_form -> 'kpi' -> i -> 'rating'));
+      wsum := wsum + coalesce((case when (x ->> 'weight') ~ '^\d+(\.\d+)?$' then (x ->> 'weight')::numeric end), 0);
+      if x ->> 'rating' = '' then missing := missing + 1; end if;
+      kpi := kpi || jsonb_build_array(x);
+    end loop;
+  end if;
+
+  if p_submit and (missing > 0 or abs(wsum - 100) > 0.001 or jsonb_array_length(comps) = 0) then
+    raise exception 'ยังให้คะแนนไม่ครบ (สมรรถนะทุกข้อ + KPI ทุกตัว และน้ำหนัก KPI รวม 100%%)';
+  end if;
+
+  f := it.form || jsonb_build_object('comps', comps, 'kpi', kpi,
+    'strengths', left(coalesce(p_form ->> 'strengths', ''), 4000),
+    'develop', left(coalesce(p_form ->> 'develop', ''), 4000),
+    'comment', left(coalesce(p_form ->> 'comment', ''), 4000));
+  update public.appr_items set form = f,
+    status = case when p_submit then 'submitted' else 'draft' end,
+    form_updated_at = now(), form_updated_by = 'evaluator:' || a.emp_code,
+    submitted_at = case when p_submit then now() else null end
+  where year = p_year and emp_code = p_emp
+  returning * into it;
+  return jsonb_build_object('status', it.status, 'updated_at', it.form_updated_at, 'form', it.form);
+end $$;
+
+-- 4) ฝั่ง HR (แอปหลัก) ---------------------------------------------------------------------------
+-- p_round: {year, phase, open, deadline}
+-- p_items: [{emp_code, evaluator_code, info, plan:{comps,kpi}, ev?:{...form, status, updatedAt}}]
+create or replace function public.appr_admin_publish(p_round jsonb, p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare y int; x jsonb; ev jsonb; ts timestamptz; cur public.appr_items; up int := 0; hidden int := 0; codes text[];
+begin
+  if not public.appr_is_admin() then raise exception 'เฉพาะ HR' using errcode = '42501'; end if;
+  y := (p_round ->> 'year')::int;
+  insert into public.appr_rounds (year, phase, open, deadline, updated_at)
+  values (y, coalesce((p_round ->> 'phase')::int, 1), coalesce((p_round ->> 'open')::boolean, false), nullif(p_round ->> 'deadline', '')::date, now())
+  on conflict (year) do update set phase = excluded.phase, open = excluded.open, deadline = excluded.deadline, updated_at = now();
+
+  for x in select * from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) loop
+    codes := array_append(codes, x ->> 'emp_code');
+    ev := x -> 'ev';
+    ts := nullif(ev ->> 'updatedAt', '')::timestamptz;
+    select * into cur from public.appr_items where year = y and emp_code = x ->> 'emp_code' for update;
+    if cur.emp_code is null then
+      insert into public.appr_items (year, emp_code, evaluator_code, info, form, status, form_updated_at, form_updated_by, submitted_at)
+      values (y, x ->> 'emp_code', coalesce(x ->> 'evaluator_code', ''), coalesce(x -> 'info', '{}'::jsonb),
+        case when ev is not null then ev - 'status' - 'updatedAt' - 'submittedAt' - 'evaluatorId' - 'empId' else coalesce(x -> 'plan', '{}'::jsonb) end,
+        case when ev is null then 'none' when ev ->> 'status' = 'submitted' then 'submitted' else 'draft' end,
+        ts, case when ev is null then null else 'hr' end, nullif(ev ->> 'submittedAt', '')::timestamptz);
+    else
+      update public.appr_items set evaluator_code = coalesce(x ->> 'evaluator_code', ''), info = coalesce(x -> 'info', '{}'::jsonb) where year = y and emp_code = cur.emp_code;
+      if ev is not null and ts is not null and (cur.form_updated_at is null or ts > cur.form_updated_at) then
+        -- HR แก้ล่าสุด -> ส่งให้ผู้ประเมินเห็น (ถ้า HR บันทึกเป็นร่าง = เปิดให้ผู้ประเมินแก้ต่อ)
+        update public.appr_items set form = ev - 'status' - 'updatedAt' - 'submittedAt' - 'evaluatorId' - 'empId',
+          status = case when ev ->> 'status' = 'submitted' then 'submitted' else 'draft' end,
+          form_updated_at = ts, form_updated_by = 'hr', submitted_at = nullif(ev ->> 'submittedAt', '')::timestamptz
+        where year = y and emp_code = cur.emp_code;
+      elsif ev is null and cur.status = 'none' and x ? 'plan' then
+        update public.appr_items set form = x -> 'plan' where year = y and emp_code = cur.emp_code;   -- JD/KPI อาจเปลี่ยน
+      end if;
+    end if;
+    up := up + 1;
+  end loop;
+
+  -- คนที่หลุดจากรอบ (ยกเว้น/ลาออก): ยังไม่เริ่ม = ลบ · มีคะแนนแล้ว = ซ่อนจากผู้ประเมิน (เก็บไว้)
+  delete from public.appr_items where year = y and status = 'none' and not (emp_code = any (coalesce(codes, '{}')));
+  update public.appr_items set evaluator_code = '' where year = y and evaluator_code <> '' and not (emp_code = any (coalesce(codes, '{}')));
+  get diagnostics hidden = row_count;
+  return jsonb_build_object('year', y, 'items', up, 'hidden', hidden);
+end $$;
+
+create or replace function public.appr_admin_pull(p_year int)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.appr_is_admin() then raise exception 'เฉพาะ HR' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('emp_code', emp_code, 'evaluator_code', evaluator_code, 'form', form, 'status', status,
+      'updated_at', form_updated_at, 'updated_by', form_updated_by, 'submitted_at', submitted_at))
+    from public.appr_items where year = p_year and form_updated_at is not null), '[]'::jsonb);
+end $$;
+
+create or replace function public.appr_admin_accounts()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.appr_is_admin() then raise exception 'เฉพาะ HR' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('emp_code', a.emp_code, 'name', a.display_name, 'must_change', a.must_change,
+      'reset_at', a.reset_at, 'changed_at', a.changed_at, 'last_sign_in_at', u.last_sign_in_at) order by a.emp_code)
+    from public.appr_accounts a join auth.users u on u.id = a.user_id), '[]'::jsonb);
+end $$;
+
+-- เรียกจาก Edge Function (service_role) หลังสร้างบัญชี/คืนค่ารหัสผ่าน: บังคับเปลี่ยนรหัส + ตัด session เดิม
+create or replace function public.appr_mark_reset(p_email text, p_code text, p_name text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare uid uuid; h text;
+begin
+  select id, encrypted_password into uid, h from auth.users where lower(email) = lower(p_email);
+  if uid is null then raise exception 'ไม่พบบัญชี %', p_email; end if;
+  insert into public.appr_accounts (user_id, emp_code, display_name, must_change, pw_hash_at_reset, reset_at, changed_at)
+  values (uid, p_code, coalesce(p_name, ''), true, h, now(), null)
+  on conflict (user_id) do update set emp_code = excluded.emp_code, display_name = case when excluded.display_name <> '' then excluded.display_name else public.appr_accounts.display_name end,
+    must_change = true, pw_hash_at_reset = excluded.pw_hash_at_reset, reset_at = now(), changed_at = null;
+  delete from auth.sessions where user_id = uid;
+  return uid;
+end $$;
+
+-- 5) สิทธิ์เรียกฟังก์ชัน --------------------------------------------------------------------------
+revoke all on function public.appr_is_admin(), public.appr_account(), public.appr_me(), public.appr_password_changed(), public.appr_my_items(),
+  public.appr_rating(jsonb), public.appr_save(int, text, jsonb, boolean), public.appr_admin_publish(jsonb, jsonb), public.appr_admin_pull(int),
+  public.appr_admin_accounts(), public.appr_mark_reset(text, text, text) from public, anon, authenticated;
+grant execute on function public.appr_is_admin(), public.appr_me(), public.appr_password_changed(), public.appr_my_items(),
+  public.appr_save(int, text, jsonb, boolean), public.appr_admin_publish(jsonb, jsonb), public.appr_admin_pull(int), public.appr_admin_accounts() to authenticated;
+grant execute on function public.appr_mark_reset(text, text, text) to service_role;
+
+-- 6) ปิดช่องโหว่เดิม: ตารางเหล่านี้เคยให้ "ใครก็ได้ที่ล็อกอิน" เข้าถึง — เมื่อมีบัญชีผู้ประเมินแล้วต้องจำกัดเฉพาะ HR
+drop policy if exists "authenticated manage calendar feed" on public.hr_calendar_feed;
+create policy "hr manage calendar feed" on public.hr_calendar_feed
+  for all to authenticated using (public.appr_is_admin()) with check (public.appr_is_admin());
+
+drop policy if exists "authenticated manage pulse tokens" on public.recruit_pulse_tokens;
+create policy "hr manage pulse tokens" on public.recruit_pulse_tokens
+  for all to authenticated using (public.appr_is_admin()) with check (public.appr_is_admin());
+
+drop policy if exists "authenticated read pulse responses" on public.recruit_pulse_responses;
+create policy "hr read pulse responses" on public.recruit_pulse_responses
+  for select to authenticated using (public.appr_is_admin());
+
+drop policy if exists "authenticated manage resumes" on storage.objects;
+create policy "hr manage resumes" on storage.objects
+  for all to authenticated using (bucket_id = 'resumes' and public.appr_is_admin()) with check (bucket_id = 'resumes' and public.appr_is_admin());

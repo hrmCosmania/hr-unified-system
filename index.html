@@ -11575,7 +11575,7 @@ const PHASES = [
 const STATUS_LABEL = { none: 'รอการประเมิน', draft: 'อยู่ระหว่างประเมิน', done: 'ประเมินแล้ว' };
 const NAV = [
   ['home', 'home', 'ภาพรวม'], ['evaluate', 'star', 'ประเมินผลปฏิบัติงาน'], ['results', 'chart', 'รายงานผลการประเมิน'],
-  ['hr', 'clock', 'สถิติการมาทำงาน/วินัย'], ['settings', 'sliders', 'ตั้งค่ารอบประเมิน'], ['criteria', 'book', 'หลักเกณฑ์และเครื่องคิดคะแนน'],
+  ['hr', 'clock', 'สถิติการมาทำงาน/วินัย'], ['settings', 'sliders', 'ตั้งค่ารอบประเมิน'], ['criteria', 'book', 'หลักเกณฑ์และเครื่องคิดคะแนน'], ['portal', 'lock', 'หน้าผู้ประเมิน'],
 ];
 const PAGE = 10;
 let flashTimer = null;
@@ -11608,7 +11608,7 @@ function bucket(kind) {
   if (!s[kind][y]) s[kind][y] = {};
   return s[kind][y];
 }
-function persist() { saveDB(); }
+function persist() { saveDB(); if (typeof schedulePublish === 'function') schedulePublish(); }
 
 /* ---------- พนักงาน / ผู้ประเมิน / สถิติ ---------- */
 let cache = null;
@@ -12079,12 +12079,147 @@ function viewCriteria() {
     + '<section class="card ap-card"><h3>' + ico('calc') + ' เครื่องคิดคะแนน (ทดลอง)</h3><div id="ap-calc">' + calcHTML() + '</div><p class="ap-muted" style="margin:10px 0 0;font-size:13px">ตัวอย่างตามเอกสาร: ผลงาน 35/50, สถิติ 42/50, ระเบียบ 40/40 สำหรับกลุ่มปฏิบัติการ = 77.20% (เกรด B+)</p></section>');
 }
 
+/* ---------- หน้าผู้ประเมิน (/appraisal/): ส่งรายชื่อ/ดึงผล + บัญชีผู้ประเมิน ----------
+   ผู้ประเมินไม่อ่าน hr_db — แอปหลักส่งรายชื่อ ผู้ประเมิน และแบบฟอร์มตั้งต้นไปตาราง appr_items (appr_admin_publish)
+   แล้วดึงผลที่ผู้ประเมินกรอกกลับมารวมใน DB.annualAppraisal (appr_admin_pull) — ฉบับที่แก้ล่าสุดชนะทั้งสองทาง
+   บัญชี: Edge Function appr-accounts (สร้าง / คืนค่ารหัสผ่านเป็นค่าเริ่มต้น แล้วบังคับเปลี่ยนตอนล็อกอิน) — ดู appraisal_setup.sql */
+const portal = { accounts: null, busy: '', msg: '', lastPull: 0, lastPublish: '', publishTimer: null, err: '' };
+const sbc = () => (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
+async function sbRpc(fn, args) {
+  const sb = sbc(); if (!sb) throw new Error('ไม่ได้เชื่อมฐานข้อมูล');
+  const { data, error } = await sb.rpc(fn, args || {});
+  if (error) throw new Error(error.message);
+  return data;
+}
+const roundPeople = () => allPeople().filter((p) => tenureOk(p) && !p.exempt);   // ทุกบริษัท ไม่ขึ้นกับตัวกรองบริษัท
+function withDefs(f, p) {
+  const out = JSON.parse(JSON.stringify(f || {}));
+  (out.comps || []).forEach((c) => { const i = compInfo(c.id); c.def = i.def; c.lv = i.lv; if (!c.name) c.name = i.th; });
+  (out.kpi || []).forEach((k) => { if (!k.code) return; const i = kpiInfo(p.jobId, k.code); k.target = i.target; k.formula = i.formula; k.r = i.r; });
+  return out;
+}
+function publishPayload() {
+  const s = settings(), evs = bucket('evals');
+  const items = roundPeople().map((p) => {
+    const ev = evs[p.id], pl = planFor(p);
+    return {
+      emp_code: p.id, evaluator_code: p.evaluatorId || '',
+      info: { name: p.name, position: p.position, dept: p.dept, company: p.company, level: p.level, levelName: levelOf(p.level).name, hireDate: p.hireDate, jobId: p.jobId,
+        compMax: competencyMax(p.level), kpiMax: kpiMax(p.level), behaviorMax: behaviorMax(p.level) },
+      plan: withDefs({ comps: pl.comps, kpi: pl.kpis, strengths: '', develop: '', comment: '' }, p),
+      ev: ev && ev.updatedAt ? Object.assign(withDefs(ev, p), { status: ev.status, updatedAt: ev.updatedAt, submittedAt: ev.submittedAt || '' }) : undefined,
+    };
+  });
+  return { round: { year: s.year, phase: s.phase, open: s.phase <= 3, deadline: s.deadline }, items };
+}
+async function portalPublish(quiet) {
+  const p = publishPayload();
+  const r = await sbRpc('appr_admin_publish', { p_round: p.round, p_items: p.items });
+  portal.lastPublish = new Date().toISOString();
+  if (!quiet) flash('ส่งรายชื่อไปหน้าผู้ประเมินแล้ว ' + r.items + ' คน');
+  return r;
+}
+function schedulePublish() {
+  clearTimeout(portal.publishTimer);
+  portal.publishTimer = setTimeout(() => { portalPublish(true).catch(() => {}); }, 4000);
+}
+async function portalPull(quiet) {
+  const s = settings(), rows = await sbRpc('appr_admin_pull', { p_year: s.year });
+  const evs = bucket('evals'); let n = 0;
+  (rows || []).forEach((r) => {
+    if (!r.updated_at) return;
+    const loc = evs[r.emp_code];
+    if (loc && loc.updatedAt && new Date(loc.updatedAt) >= new Date(r.updated_at)) return;
+    evs[r.emp_code] = Object.assign({}, r.form, { empId: r.emp_code, evaluatorId: r.evaluator_code || (loc && loc.evaluatorId) || '',
+      status: r.status === 'submitted' ? 'submitted' : 'draft', updatedAt: r.updated_at, submittedAt: r.submitted_at || '', source: r.updated_by || '' });
+    n++;
+  });
+  portal.lastPull = Date.now();
+  if (n) { persist(); resetCache(); }
+  if (!quiet || n) flash(n ? 'ดึงผลจากผู้ประเมินแล้ว ' + n + ' รายการ' : 'ไม่มีผลใหม่จากผู้ประเมิน');
+  return n;
+}
+async function portalAccounts() {
+  try { portal.accounts = await sbRpc('appr_admin_accounts'); portal.err = ''; }
+  catch (e) { portal.accounts = null; portal.err = /Could not find the function/i.test(e.message) ? 'ยังไม่ได้ติดตั้งส่วนฐานข้อมูลของหน้าผู้ประเมิน (appraisal_setup.sql)' : e.message; }
+}
+async function portalAccountAction(action, people) {
+  const sb = sbc(); if (!sb) throw new Error('ไม่ได้เชื่อมฐานข้อมูล');
+  const { data, error } = await sb.functions.invoke('appr-accounts', { body: { action, people } });
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (x) {} throw new Error(m); }
+  return data.results || [];
+}
+function portalEvaluators() {
+  const people = roundPeople(), map = {};
+  people.forEach((p) => { if (!p.evaluatorId) return; (map[p.evaluatorId] = map[p.evaluatorId] || []).push(p); });
+  return Object.keys(map).map((id) => ({ id, person: person(id), list: map[id], done: map[id].filter((x) => statusOf(x.id) === 'done').length }))
+    .sort((a, b) => ((a.person || {}).name || a.id).localeCompare((b.person || {}).name || b.id, 'th'));
+}
+function viewPortal() {
+  const evs = portalEvaluators(), acc = {}, url = location.origin + '/appraisal/';
+  (portal.accounts || []).forEach((a) => { acc[a.emp_code] = a; });
+  const missing = evs.filter((e) => !acc[e.id]).length;
+  const accCell = (e) => {
+    const a = acc[e.id];
+    if (!portal.accounts) return '<span class="ap-muted">—</span>';
+    if (!a) return '<span class="ap-pill gray">ยังไม่มีบัญชี</span>';
+    return a.must_change ? '<span class="ap-pill amber" title="ใช้รหัสผ่านเริ่มต้นอยู่ ยังไม่ได้ตั้งรหัสใหม่">ยังไม่เปลี่ยนรหัส</span>' : '<span class="ap-pill green">พร้อมใช้งาน</span>';
+  };
+  return shell('หน้าผู้ประเมิน', 'ผู้ประเมินล็อกอินด้วยรหัสพนักงาน + รหัสผ่าน แล้วประเมินเฉพาะพนักงานที่มอบหมาย', ''
+    + '<section class="card ap-card"><h3>' + ico('lock') + ' ลิงก์สำหรับผู้ประเมิน</h3>'
+    + '<div class="ap-note" style="margin-bottom:12px">' + ico('info') + '<div>ส่งลิงก์ <b>' + E(url) + '</b> ให้ผู้ประเมิน · User = รหัสพนักงาน · รหัสผ่านเริ่มต้นตามที่ HR ตั้งไว้ในระบบ (ต้องเปลี่ยนเองตอนเข้าครั้งแรก) · ผู้ประเมินเห็นเฉพาะข้อมูลในแบบประเมินของคนที่ตนประเมิน ไม่เห็นเงินเดือน สถิติการมาทำงาน วินัย หรือเกรด</div></div>'
+    + '<div class="ap-actions left"><button type="button" class="ap-btn sm primary" data-act="portal-publish"' + (portal.busy ? ' disabled' : '') + '>' + ico('arrow', 'sm') + 'ส่งรายชื่อ/แบบฟอร์มไปหน้าผู้ประเมิน</button>'
+    + '<button type="button" class="ap-btn sm" data-act="portal-pull"' + (portal.busy ? ' disabled' : '') + '>' + ico('download', 'sm') + 'ดึงผลจากผู้ประเมิน</button>'
+    + '<a class="ap-btn sm" href="/appraisal/" target="_blank" rel="noopener">' + ico('eye', 'sm') + 'เปิดหน้าผู้ประเมิน</a></div>'
+    + '<p class="ap-muted" style="margin:10px 0 0;font-size:13px">ระบบส่งรายชื่อให้อัตโนมัติทุกครั้งที่แก้ข้อมูลในโมดูลนี้ และดึงผลทุกครั้งที่เปิดโมดูล' + (portal.lastPublish ? ' · ส่งล่าสุด ' + new Date(portal.lastPublish).toLocaleTimeString('th-TH') : '') + (portal.lastPull ? ' · ดึงล่าสุด ' + new Date(portal.lastPull).toLocaleTimeString('th-TH') : '') + '</p>'
+    + (portal.busy ? '<p class="ap-muted" style="margin:6px 0 0">' + E(portal.busy) + '…</p>' : '') + (portal.msg ? '<div class="ap-note" style="margin-top:10px">' + ico('info') + '<div>' + portal.msg + '</div></div>' : '') + '</section>'
+    + '<section class="card ap-card"><div class="ap-cardhead"><h3>' + ico('users') + ' ผู้ประเมินและบัญชี (' + evs.length + ' คน)</h3>'
+    + '<div class="ap-tools"><button type="button" class="ap-btn sm primary" data-act="portal-create"' + (!portal.accounts || !missing || portal.busy ? ' disabled' : '') + '>' + ico('plus', 'sm') + 'สร้างบัญชีที่ยังไม่มี (' + (portal.accounts ? missing : '?') + ')</button>'
+    + '<button type="button" class="ap-btn sm" data-act="portal-refresh"' + (portal.busy ? ' disabled' : '') + '>รีเฟรช</button></div></div>'
+    + (portal.err ? '<div class="ap-note warn" style="margin-bottom:10px">' + ico('info') + '<div>โหลดสถานะบัญชีไม่ได้: ' + E(portal.err) + '</div></div>' : '')
+    + '<div class="ap-tablewrap"><table><thead><tr><th>ผู้ประเมิน</th><th class="c">ต้องประเมิน</th><th class="c">ส่งแล้ว</th><th>บัญชี</th><th>เข้าระบบล่าสุด</th><th></th></tr></thead><tbody>'
+    + (evs.map((e) => { const a = acc[e.id];
+        return '<tr><td><b>' + E((e.person || {}).name || e.id) + '</b><div class="ap-muted sm">User: ' + E(e.id) + ' · ' + E((e.person || {}).position || '') + '</div></td><td class="c num">' + e.list.length + '</td><td class="c num">' + e.done + '</td><td>' + accCell(e) + '</td>'
+          + '<td>' + (a && a.last_sign_in_at ? fmtD(a.last_sign_in_at) : '<span class="ap-muted">—</span>') + '</td>'
+          + '<td>' + (portal.accounts ? (a ? '<button type="button" class="ap-btn sm" data-act="portal-reset" data-id="' + A(e.id) + '"' + (portal.busy ? ' disabled' : '') + '>คืนค่ารหัสผ่าน</button>'
+            : '<button type="button" class="ap-btn sm" data-act="portal-create-one" data-id="' + A(e.id) + '"' + (portal.busy ? ' disabled' : '') + '>สร้างบัญชี</button>') : '') + '</td></tr>'; }).join('')
+      || '<tr><td colspan="6" class="ap-empty">ยังไม่มีผู้ประเมินในรอบนี้</td></tr>')
+    + '</tbody></table></div>'
+    + '<p class="ap-muted" style="margin:10px 0 0;font-size:13px">คืนค่ารหัสผ่าน = ตั้งกลับเป็นรหัสเริ่มต้น ผู้ประเมินที่ล็อกอินค้างไว้จะถูกออกจากระบบ และต้องตั้งรหัสใหม่ตอนเข้าครั้งถัดไป</p></section>');
+}
+async function portalRun(label, fn) {
+  portal.busy = label; portal.msg = ''; render();
+  try { await fn(); } catch (e) { flash(label + 'ไม่สำเร็จ: ' + e.message); }
+  portal.busy = ''; if (ui.page === 'portal') render();
+}
+function accountsFor(ids) { return ids.map((id) => ({ code: id, name: (person(id) || {}).name || '' })); }
+function resultsMsg(rs) { return rs.map((r) => (r.ok ? '✓ ' : '✗ ') + E(r.code) + ' — ' + E(r.note)).join('<br>'); }
+function portalClick(act, id) {
+  if (act === 'portal-publish') return portalRun('กำลังส่งรายชื่อ', () => portalPublish(false)), true;
+  if (act === 'portal-pull') return portalRun('กำลังดึงผล', () => portalPull(false)), true;
+  if (act === 'portal-refresh') return portalRun('กำลังโหลด', portalAccounts), true;
+  if (act === 'portal-create' || act === 'portal-create-one') {
+    const acc = new Set((portal.accounts || []).map((a) => a.emp_code));
+    const ids = act === 'portal-create-one' ? [id] : portalEvaluators().map((e) => e.id).filter((x) => !acc.has(x));
+    if (!ids.length || !confirm('สร้างบัญชีผู้ประเมิน ' + ids.length + ' คน ด้วยรหัสผ่านเริ่มต้น?\n(ผู้ประเมินต้องเปลี่ยนรหัสผ่านตอนเข้าครั้งแรก)')) return true;
+    portalRun('กำลังสร้างบัญชี', async () => { await portalPublish(true); const rs = await portalAccountAction('create', accountsFor(ids)); await portalAccounts(); portal.msg = resultsMsg(rs); });
+    return true;
+  }
+  if (act === 'portal-reset') {
+    const nm = (person(id) || {}).name || id;
+    if (!confirm('คืนค่ารหัสผ่านของ ' + nm + ' (' + id + ') เป็นรหัสเริ่มต้น?\nถ้ากำลังใช้งานอยู่จะถูกออกจากระบบ และต้องตั้งรหัสใหม่ตอนเข้าครั้งถัดไป')) return true;
+    portalRun('กำลังคืนค่ารหัสผ่าน', async () => { const rs = await portalAccountAction('reset', accountsFor([id])); await portalAccounts(); portal.msg = resultsMsg(rs); });
+    return true;
+  }
+  return false;
+}
+
 /* ---------- วาดหน้า + เหตุการณ์ ---------- */
 function render() {
   if (!root) return;
   resetCache();
   const keep = root.querySelector('.ap-yearbox') ? window.scrollY : null;
-  const views = { home: viewHome, evaluate: viewEvaluate, form: () => viewForm(ui.arg), result: () => viewResult(ui.arg), results: viewResults, hr: viewHR, settings: viewSettings, criteria: viewCriteria };
+  const views = { home: viewHome, evaluate: viewEvaluate, form: () => viewForm(ui.arg), result: () => viewResult(ui.arg), results: viewResults, hr: viewHR, settings: viewSettings, criteria: viewCriteria, portal: viewPortal };
   root.innerHTML = (views[ui.page] || viewHome)();
   if (ui.page === 'form') refreshSummary();
   if (keep != null) window.scrollTo(0, keep);
@@ -12104,7 +12239,8 @@ function setKeepFocus(fn) { fn(); }
 function onClick(e) {
   const t = e.target.closest('[data-act]'); if (!t || !root.contains(t)) return;
   const act = t.dataset.act;
-  if (act === 'go') { go(t.dataset.to, t.dataset.arg); return; }
+  if (act === 'go') { go(t.dataset.to, t.dataset.arg); if (t.dataset.to === 'portal') portalRun('กำลังโหลด', portalAccounts); return; }
+  if (act.indexOf('portal-') === 0 && portalClick(act, t.dataset.id)) return;
   if (act === 'crit-tab') { ui.critGroup = t.dataset.g; render(); return; }
   if (act === 'page') { ui.list.page += Number(t.dataset.d); refreshTable(); return; }
   if (act === 'phase') { const s = settings(); s.phase = Math.min(4, Math.max(1, s.phase + Number(t.dataset.d))); persist(); render(); return; }
@@ -12186,6 +12322,7 @@ function renderPanel(panel) {
   root = panel; bind(panel);
   store();
   render();
+  if (Date.now() - portal.lastPull > 60000) portalPull(true).then((n) => { if (n) render(); }).catch(() => {});
 }
 
 const api = { scoring: S, renderPanel, planFor, resultFor, store, allPeople, evaluatees, attOf, autoAtt, normLevel };

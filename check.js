@@ -45,7 +45,7 @@ function extractScripts(html) {
 function lineOf(code, index, startLine) { return startLine + code.slice(0, index).split('\n').length - 1; }
 
 /* ---------- 1) syntax of every script ---------- */
-const htmlFiles = ['index.html', 'probation/form/index.html', 'probation/results/index.html', 'probation/index.html', 'namecard.html']
+const htmlFiles = ['index.html', 'probation/form/index.html', 'probation/results/index.html', 'probation/index.html', 'namecard.html', 'appraisal/index.html']
   .filter((f) => fs.existsSync(f));
 const scriptsByFile = {};
 htmlFiles.forEach((f) => {
