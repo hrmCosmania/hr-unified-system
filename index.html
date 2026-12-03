@@ -11878,7 +11878,7 @@ function viewForm(id) {
   if (!p) return shell('ไม่พบแบบประเมิน', '', '<div class="card ap-card ap-empty">ไม่พบพนักงาน <button type="button" class="ap-btn" data-act="go" data-to="evaluate">กลับ</button></div>');
   if (formEmp !== id || !form) startForm(p);
   const ed = editable(), dis = !ed, manual = form.kpi.some((k) => !k.code);
-  const evalOptions = allPeople().filter((x) => canEvaluateLevel(x.level) && x.id !== p.id).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  const evalOptions = allPeople().filter((x) => (canEvaluateLevel(x.level) || x.id === p.evaluatorId) && x.id !== p.id).sort((a, b) => a.name.localeCompare(b.name, 'th'));
   const tenure = tenureYears(p.hireDate, cycleEnd());
   return shell('แบบประเมินผลการปฏิบัติงานประจำปี ' + settings().year, p.name + ' · ' + (p.position || '-'), ''
     + '<div class="ap-formgrid"><div>'
