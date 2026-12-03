@@ -6006,7 +6006,7 @@ window.evalPrint = function(id){
 };
 
 function installPerformanceTrackingV42(){
-  var tabbar=el('tabbar');if(tabbar&&!tabbar.querySelector('[data-tab="performance-tracking"]')){var button=document.createElement('button');button.className='tab-btn';button.dataset.tab='performance-tracking';button.onclick=function(){showTab('performance-tracking');};tabbar.insertBefore(button,tabbar.querySelector('[data-tab="reports"]'));setTabLabelV42(button,'📈','ติดตามผลการปฏิบัติงาน','Performance Tracking');}
+  var tabbar=el('tabbar');if(tabbar&&!tabbar.querySelector('[data-tab="performance-tracking"]')){var button=document.createElement('button');button.className='tab-btn';button.dataset.tab='performance-tracking';button.onclick=function(){showTab('performance-tracking');};tabbar.insertBefore(button,tabbar.querySelector('[data-tab="reports"]'));setTabLabelV42(button,'📈','ประเมินประจำปี','Annual Appraisal');}
   var wrap=document.querySelector('.wrap');
   var view=el('view-performance-tracking');
   if(wrap && !view){ view=document.createElement('div'); view.className='view'; view.id='view-performance-tracking'; wrap.insertBefore(view,el('view-reports')); }
@@ -12635,8 +12635,8 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
       tabs:['recruitment','onboarding'], items:['สรรหาบุคลากร','ติดตามการเริ่มงาน'] },
     { key:'cb', n:2, icon:'💰', c:'#059669', th:'การบริหารค่าตอบแทนและสวัสดิการ', en:'Compensation & Benefits', link:'/payroll/#/employees',
       items:['ฐานข้อมูลพนักงาน','บันทึกเวลา','ขาด ลา มาสาย','เงินเดือน','สลิป / ภาษี / ประกันสังคม'] },
-    { key:'pm', n:3, icon:'📈', c:'#7c3aed', th:'การบริหารผลการปฏิบัติงาน', en:'Performance Management', link:'/performance/',
-      items:['GrowTogether: เป้าหมาย/KPI · Check-in · Feedback · แบบประเมิน · 360° · IDP · Calibration'] },
+    { key:'pm', n:3, icon:'📈', c:'#7c3aed', th:'การบริหารผลการปฏิบัติงาน', en:'Performance Management', tabs:['performance-tracking'],
+      items:['ประเมินประจำปี (เกรด · โบนัส · ปรับเงินเดือน)','GrowTogether: เป้าหมาย/KPI · Check-in · Feedback · 360° · IDP'] },
     { key:'ld', n:4, icon:'🎓', c:'#d97706', th:'การฝึกอบรมและพัฒนา', en:'Learning & Development (L&D)', link:'/training/',
       items:['หลักสูตรและอบรม','แผนพัฒนา IDP','สมรรถนะ','เส้นทางอาชีพ','Talent & Succession'] },
     { key:'er', n:5, icon:'💞', c:'#db2777', th:'พนักงานสัมพันธ์และความผูกพัน', en:'Employee Relations & Engagement', link:'/relations/',
@@ -12671,6 +12671,10 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
     css += '\nbody:not([data-app="er"]) .tabbar > .tab-btn[data-al="er-bday"]{display:none!important}'
 
       + '\nbody[data-app="er"] #sideSub-onboarding,body[data-app="er"] #view-onboarding .subnav{display:none!important}'
+      /* หมวด 3: เปิดเฉพาะประเมินประจำปี (เมนูย่อยเดิมของ Performance Tracking ไม่แสดง) + ปุ่มไป GrowTogether */
+      + '\nbody:not([data-app="pm"]) .tabbar > .tab-btn[data-al="pm-gt"]{display:none!important}'
+      + '\nbody[data-app="pm"] #sideSub-performance-tracking,body[data-app="pm"] #view-performance-tracking .detail-tabs,body[data-app="pm"] #view-performance-tracking > .card:has(> .module-intro){display:none!important}'
+      + '\nbody[data-app="pm"] #view-performance-tracking{padding-top:20px}'
       ;  // วันเกิดกลับมาอยู่ใต้ ติดตามการเริ่มงาน (หมวด 1) — หมวด 5 เป็นแอปแยก PeopleConnect ER (/relations/)
     document.getElementById('app-launcher-filter').textContent = css;
   }
@@ -12683,6 +12687,12 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
       b.onclick = function(){ openTab('er-bday'); };
       if(typeof setTabLabelV42 === 'function') setTabLabelV42(b, '🎂', 'วันเกิดพนักงาน', 'Birthdays'); else b.textContent = '🎂 วันเกิดพนักงาน';
       tabbar.insertBefore(b, tabbar.firstChild);
+    }
+    if(!tabbar.querySelector('[data-al="pm-gt"]')){
+      var g = document.createElement('button'); g.type = 'button'; g.className = 'tab-btn'; g.dataset.al = 'pm-gt';
+      g.onclick = function(){ location.href = '/performance/'; };
+      if(typeof setTabLabelV42 === 'function') setTabLabelV42(g, '🌱', 'GrowTogether ↗', 'Goals & Development'); else g.textContent = '🌱 GrowTogether ↗';
+      tabbar.appendChild(g);
     }
     var head = document.getElementById('alCurrent');
     if(!head){
@@ -12701,6 +12711,7 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
       if(btn) btn.style.order = String(i * 2 + 1);
       var sub = document.getElementById('sideSub-' + t); if(sub) sub.style.order = String(i * 2 + 2);
     });
+    var gt = tabbar.querySelector('[data-al="pm-gt"]'); if(gt) gt.style.order = '50';
     var prof = document.getElementById('sidebarProfile'); if(prof) prof.style.order = '999';
   }
 
@@ -12748,6 +12759,10 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
     }
     realShowTab(t);
     fixRecOnboarding(t);
+    openAnnual(t);
+  }
+  function openAnnual(t){
+    if(t === 'performance-tracking' && typeof window.setPerfSubTab === 'function') window.setPerfSubTab('eval_annual');
   }
   // หมวดสรรหา: ไม่แสดงหน้าวันเกิด (อยู่หมวดพนักงานสัมพันธ์) → กลับไป Checklist
   function fixRecOnboarding(t){
@@ -12794,6 +12809,7 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
       if(a && (a.key !== current || document.body.classList.contains('app-home'))) apply(a.key);
       var r = realShowTab.apply(this, arguments);
       fixRecOnboarding(name);
+      openAnnual(name);
       return r;
     };
     try { (0, eval)('showTab = window.showTab'); } catch(e){}
