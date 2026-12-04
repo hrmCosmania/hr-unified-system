@@ -12884,7 +12884,9 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
       tabs:['recruitment','onboarding'], items:['สรรหาบุคลากร','ติดตามการเริ่มงาน'] },
     { key:'cb', n:2, icon:'💰', c:'#059669', th:'การบริหารค่าตอบแทนและสวัสดิการ', en:'Compensation & Benefits', link:'/payroll/#/employees',
       items:['ฐานข้อมูลพนักงาน','บันทึกเวลา','ขาด ลา มาสาย','เงินเดือน','สลิป / ภาษี / ประกันสังคม'] },
-    { key:'pm', n:3, icon:'📈', c:'#7c3aed', th:'การบริหารผลการปฏิบัติงาน', en:'Performance Management', tabs:['performance-tracking'],
+    /* ประเมินประจำปีย้ายไปอยู่ใน GrowTogether แล้ว (#/annual) — ปุ่มนี้เปิด GrowTogether ตรงหน้านั้น
+       tabs ยังเก็บไว้เพื่อให้โมดูลเดิม (ติดตามผลการปฏิบัติงาน) ยังเปิดได้จากลิงก์ภายในจนกว่าจะปิดระบบเดิมในระยะที่ 4 */
+    { key:'pm', n:3, icon:'📈', c:'#7c3aed', th:'การบริหารผลการปฏิบัติงาน', en:'Performance Management', tabs:['performance-tracking'], link:'/performance/#/annual',
       items:['ประเมินประจำปี (เกรด · โบนัส · ปรับเงินเดือน)','GrowTogether: เป้าหมาย/KPI · Check-in · Feedback · 360° · IDP'] },
     { key:'ld', n:4, icon:'🎓', c:'#d97706', th:'การฝึกอบรมและพัฒนา', en:'Learning & Development (L&D)', link:'/training/',
       items:['หลักสูตรและอบรม','แผนพัฒนา IDP','สมรรถนะ','เส้นทางอาชีพ','Talent & Succession'] },
