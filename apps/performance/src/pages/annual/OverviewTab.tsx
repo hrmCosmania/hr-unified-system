@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, CircleCheck, Download, Lock, Save, TriangleExclamationPoint, Users } from "lucide-react";
 import { Button, Card, CardTitle, Modal, Progress, Stat, Stepper } from "../../components/ui";
-import { PHASES, inRound, overallStatus, type HrApi, type HrSettings, type ImportResult } from "../../lib/annualHr";
+import { PHASES, inRound, isOut, isResigned, overallStatus, type HrApi, type HrSettings, type ImportResult } from "../../lib/annualHr";
 import { fmtDate } from "../appraisal/helpers";
 import { useHr } from "./ctx";
 
@@ -135,15 +135,16 @@ export default function OverviewTab() {
   const round = ov.people.filter(inRound);
   const st = { done: 0, draft: 0, none: 0 };
   round.forEach((p) => { st[overallStatus(p)]++; });
-  const exempt = ov.people.filter((p) => p.exempt).length;
-  const unassigned = ov.people.filter((p) => !p.exempt && !p.evaluator_code).length;
+  const exempt = ov.people.filter((p) => p.exempt && !isResigned(p)).length;
+  const resigned = ov.people.filter(isResigned).length;
+  const unassigned = ov.people.filter((p) => !isOut(p) && !p.evaluator_code).length;
   const pct = round.length ? Math.round((st.done / round.length) * 100) : 0;
   const days = ov.settings.deadline ? Math.ceil((+new Date(ov.settings.deadline + "T23:59:59") - Date.now()) / 86400000) : null;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="กำหนดส่งแบบประเมิน" value={fmtDate(ov.settings.deadline)} sub={days == null ? "ยังไม่กำหนด" : days >= 0 ? `เหลืออีก ${days} วัน` : `เลยกำหนด ${-days} วัน`} tone={days != null && days < 0 ? "crit" : days != null && days <= 7 ? "warn" : undefined} />
-        <Stat label="อยู่ในรอบประเมิน" value={`${round.length} คน`} sub={exempt ? `ไม่อยู่ในเกณฑ์ ${exempt} คน` : undefined} />
+        <Stat label="อยู่ในรอบประเมิน" value={`${round.length} คน`} sub={exempt || resigned ? [exempt ? `ไม่อยู่ในเกณฑ์ ${exempt}` : "", resigned ? `ลาออกแล้ว ${resigned}` : ""].filter(Boolean).join(" · ") + " คน" : undefined} />
         <Stat label="ประเมินครบแล้ว" value={`${st.done} คน`} sub={`กำลังประเมิน ${st.draft} · ยังไม่เริ่ม ${st.none}`} tone="good" />
         <Stat label="ยังไม่มีผู้ประเมิน" value={`${unassigned} คน`} sub={unassigned ? "ไปมอบหมายที่แท็บ ผู้ประเมิน" : "ครบทุกคน"} tone={unassigned ? "warn" : "good"} />
       </div>

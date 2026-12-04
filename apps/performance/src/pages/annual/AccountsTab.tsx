@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, ExternalLink, KeyRound, RefreshCw, TriangleExclamationPoint, UserPlus } from "lucide-react";
 import { Button, Card, CardTitle, Empty, Modal } from "../../components/ui";
-import { inRound, overallStatus, formOf, type AccountResult, type AccountRow } from "../../lib/annualHr";
+import { inRound, overallStatus, formOf, resignedEvaluators, type AccountResult, type AccountRow } from "../../lib/annualHr";
 import { fmtDate } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
 
@@ -35,7 +35,8 @@ export default function AccountsTab() {
     return [...m.values()].sort((a, b) => (dir.find((d) => d.code === a.code)?.name ?? a.code).localeCompare(dir.find((d) => d.code === b.code)?.name ?? b.code, "th"));
   }, [ov.people, dir]);
   const acc = useMemo(() => new Map((accounts ?? []).map((a) => [a.emp_code, a])), [accounts]);
-  const missing = evaluators.filter((e) => !acc.has(e.code));
+  const gone = useMemo(() => resignedEvaluators(ov.people.filter(inRound)), [ov.people]);
+  const missing = evaluators.filter((e) => !acc.has(e.code) && !gone.has(e.code));
   const nameOf = (code: string) => nameLabel(dir.find((d) => d.code === code), code);
   const pendingTotal = ov.people.filter((p) => inRound(p) && overallStatus(p) !== "done").length;
 
@@ -91,13 +92,13 @@ export default function AccountsTab() {
               const a = acc.get(e.code);
               return (
                 <tr key={e.code} className="border-t border-line">
-                  <td className="px-5 py-2.5"><div className="font-medium text-ink">{nameOf(e.code)}</div><div className="text-xs text-ink-3">User: {e.code}</div></td>
+                  <td className="px-5 py-2.5"><div className="font-medium text-ink">{nameOf(e.code)}{gone.has(e.code) && <span className="ml-1.5 rounded-full bg-crit-bg px-2 py-0.5 text-[11px] text-crit">ลาออกแล้ว</span>}</div><div className="text-xs text-ink-3">User: {e.code}</div></td>
                   <td className="px-3 py-2.5 text-center">{e.first + e.second}{e.second ? <small className="text-ink-3" title="เป็นผู้ประเมินคนที่ 2"> (คนที่ 2: {e.second})</small> : null}</td>
                   <td className="px-3 py-2.5 text-center">{e.done}</td>
                   <td className="px-3 py-2.5">{status(e.code)}</td>
                   <td className="px-3 py-2.5 text-ink-2">{a?.last_sign_in_at ? fmtDate(a.last_sign_in_at) : "—"}</td>
                   <td className="px-3 py-2.5 text-right">
-                    {accounts && (a
+                    {accounts && gone.has(e.code) ? <span className="text-xs text-crit">เปลี่ยนผู้ประเมินที่แท็บ ผู้ประเมิน & ความคืบหน้า</span> : accounts && (a
                       ? <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setConfirm({ action: "reset", codes: [e.code] })}><KeyRound size={14} />คืนค่ารหัสผ่าน</Button>
                       : <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setConfirm({ action: "create", codes: [e.code] })}><UserPlus size={14} />สร้างบัญชี</Button>)}
                   </td>

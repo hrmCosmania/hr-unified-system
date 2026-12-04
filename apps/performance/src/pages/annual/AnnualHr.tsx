@@ -6,7 +6,7 @@ import { Award } from "lucide-react";
 import { useStore } from "../../data/store";
 import { Card, Empty, PageHeader, Tabs } from "../../components/ui";
 import { autoAttByCode } from "../../lib/annualAttendance";
-import { getHrApi, inRound, resultOf, type HrOverview, type HrPerson, type PersonPatch, type PersonResult } from "../../lib/annualHr";
+import { getHrApi, inRound, isOut, resultOf, type HrOverview, type HrPerson, type PersonPatch, type PersonResult } from "../../lib/annualHr";
 import { HrCtxProvider, hrCache, type HrCtx } from "./ctx";
 import OverviewTab, { EmptyRound } from "./OverviewTab";
 import PeopleTab from "./PeopleTab";
@@ -84,7 +84,7 @@ export default function AnnualHr() {
   }
 
   const people = ov!.people;
-  const open = people.filter((p) => !p.exempt);
+  const open = people.filter((p) => !isOut(p));
   return (
     <HrCtxProvider.Provider value={ctx}>
       <div>

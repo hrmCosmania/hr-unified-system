@@ -24,3 +24,4 @@ create function pm.has_role(r pm.app_role) returns boolean language sql stable s
 create function pm.is_hr() returns boolean language sql stable security definer set search_path = pm as $$ select pm.has_role('hr_admin') or pm.has_role('hrbp') $$;
 create table public.plfl_profile (user_id uuid, name text, role text);
 grant usage on schema pm, public, auth to authenticated, anon;
+alter table pm.employees add column termination_date date;

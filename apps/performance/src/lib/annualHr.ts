@@ -14,6 +14,8 @@ export interface HrPerson {
   plan_id: string; employee_id: string; emp_code: string; info: Partial<AnnualInfo> & { name?: string };
   evaluator_code: string | null; evaluator2_code: string | null; weight2: number;
   exempt: boolean; line_lead: boolean | null; special_raise: boolean; att: Att; disc_code: string; forms: HrForm[];
+  /** สถานะตามทะเบียนพนักงาน: false = ลาออกแล้ว (ไม่มีค่า = ยังอยู่ — รองรับฐานข้อมูลที่ยังไม่ติดตั้งตัวซ่อนคนลาออก) */
+  active?: boolean | null; end_date?: string | null; evaluator_active?: boolean | null; evaluator2_active?: boolean | null;
 }
 export interface HrOverview { cycle_id: string; year: number; settings: HrSettings; people: HrPerson[] }
 export interface DirEmployee { code: string; name: string; nick: string }
@@ -64,7 +66,16 @@ export function overallStatus(p: HrPerson): "none" | "draft" | "done" {
   return st.every((x) => x === "none") ? "none" : "draft";
 }
 /** คนที่อยู่ในรอบจริง (ไม่ยกเว้น และมีโครงแบบประเมิน) */
-export const inRound = (p: HrPerson) => !p.exempt && p.forms.length > 0;
+export const isResigned = (p: Pick<HrPerson, "active">) => p.active === false;
+/** อยู่นอกรอบ: ยกเว้นโดย HR หรือลาออกแล้ว */
+export const isOut = (p: Pick<HrPerson, "active" | "exempt">) => p.exempt || isResigned(p);
+export const inRound = (p: HrPerson) => !isOut(p) && p.forms.length > 0;
+/** รหัสผู้ประเมินที่ลาออกแล้ว (ดูจากแถวที่อ้างถึงเขา) */
+export const resignedEvaluators = (people: HrPerson[]) => {
+  const s = new Set<string>();
+  people.forEach((p) => { if (p.evaluator_code && p.evaluator_active === false) s.add(p.evaluator_code); if (p.evaluator2_code && p.evaluator2_active === false) s.add(p.evaluator2_code); });
+  return s;
+};
 
 export function resultOf(p: HrPerson, s: HrSettings, auto: AttCounts | undefined) {
   const info = p.info;
@@ -136,7 +147,7 @@ function demoApi(): HrApi {
     { code: "M01", name: "มานะ หัวหน้าตัวอย่าง", nick: "นะ" }, { code: "M02", name: "มาลี ผู้จัดการสมมติ", nick: "ลี" }, { code: "M03", name: "มนัส ผู้อำนวยการทดลอง", nick: "นัส" },
     { code: "D001", name: "สมหญิง ตัวอย่าง", nick: "หญิง" }, { code: "D002", name: "สมชาย ทดลอง", nick: "ชาย" }, { code: "D003", name: "วิชัย สมมติ", nick: "ชัย" },
     { code: "D004", name: "นภา ใจดี", nick: "นภา" }, { code: "D005", name: "ปราณี ไลน์ผลิต", nick: "นี" }, { code: "D006", name: "อนุชา เพิ่งเริ่มงาน", nick: "ชา" },
-    { code: "D007", name: "พิมพ์ ไม่อยู่ในเกณฑ์", nick: "พิมพ์" }, { code: "D008", name: "ชาติ ยังไม่มีผู้ประเมิน", nick: "ชาติ" },
+    { code: "D007", name: "พิมพ์ ไม่อยู่ในเกณฑ์", nick: "พิมพ์" }, { code: "D009", name: "ลาภ ลาออกแล้ว", nick: "ลาภ" }, { code: "D010", name: "ปรีชา ผู้ประเมินลาออก", nick: "ชา" }, { code: "D008", name: "ชาติ ยังไม่มีผู้ประเมิน", nick: "ชาติ" },
   ];
   const nameOf = (c: string) => dir.find((d) => d.code === c);
   const maxes = (level: string) => { const bm = ["M1", "M2", "D1", "D2", "C"].includes(level) ? 75 : 50; return { compMax: +(bm * 0.3).toFixed(2), kpiMax: +(bm * 0.7).toFixed(2), behaviorMax: bm }; };
@@ -172,6 +183,8 @@ function demoApi(): HrApi {
     mkPerson(6, "D006", "O2", "เจ้าหน้าที่อาวุโส", `${year}-03-01`, "M01", null),
     mkPerson(7, "D007", "O1", "เจ้าหน้าที่", "2023-01-01", null, null, { exempt: true }),
     mkPerson(8, "D008", "O1", "เจ้าหน้าที่", "2021-09-01", null, null),
+    mkPerson(9, "D009", "O1", "เจ้าหน้าที่", "2020-05-01", "M01", null, { active: false, end_date: `${year}-11-15` }),
+    mkPerson(10, "D010", "O1", "เจ้าหน้าที่", "2020-07-01", "R01", null, { evaluator_active: false }),
   ];
   sub(people[0], 1, [4, 5, 4, 4, 5]); sub(people[1], 1, [4, 4, 3, 5, 4, 4]); drf(people[1], 2, [3]); drf(people[3], 1, [4]); sub(people[4], 1, [5, 4, 5, 4, 5]); sub(people[5], 1, [3, 4, 3, 4, 4]);
   people[0].att = { late: 1 }; people[4].disc_code = "verbal";

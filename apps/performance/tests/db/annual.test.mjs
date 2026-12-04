@@ -17,6 +17,10 @@ const oldPortalSql = setup.match(/create table if not exists public\.appr_rounds
   setup.match(/alter table public\.appr_items\n  add column if not exists evaluator2_code[\s\S]*?;/)[0] + '\n' +
   'create table public.hr_db (id text primary key, data jsonb, updated_at timestamptz default now());';
 const IMPORT = path.join(here, '../../supabase/migrations/20261204000200_annual_import.sql');
+const RESIGNED = path.join(here, '../../supabase/migrations/20261204000300_annual_resigned.sql');
+// ฟังก์ชันอ่านทะเบียนพนักงานจริง (hr_db_employee_rows) ดึงจากไฟล์ซิงก์ตรง ๆ
+const syncSql = fs.readFileSync(path.join(here, '../../supabase/migrations/20261125000800_hr_unified_sync.sql'), 'utf8');
+const rowsFn = syncSql.match(/create or replace function public\.hr_db_employee_rows\(\)[\s\S]*?\$\$;/)[0] + '\nrevoke execute on function public.hr_db_employee_rows() from public, anon, authenticated;';
 const accountsSql = setup.match(/create table if not exists public\.appr_accounts \([\s\S]*?\n\);/)[0] + '\n' +
   setup.match(/create or replace function public\.appr_account\(\)[\s\S]*?end \$\$;/)[0];
 const pg = new PGlite();
@@ -30,7 +34,8 @@ const fails = async (sql, params) => { try { await pg.query(sql, params); return
 await pg.exec(fs.readFileSync(path.join(here, 'stub.sql'), 'utf8'));
 await pg.exec(accountsSql);
 await pg.exec(oldPortalSql);
-try { await pg.exec(fs.readFileSync(MIG, 'utf8')); await pg.exec(fs.readFileSync(IMPORT, 'utf8')); console.log('migrations applied'); } catch (e) { console.log('MIGRATION ERROR:', e.message, e.position || ''); process.exit(1); }
+await pg.exec(rowsFn);
+try { await pg.exec(fs.readFileSync(MIG, 'utf8')); await pg.exec(fs.readFileSync(IMPORT, 'utf8')); await pg.exec(fs.readFileSync(RESIGNED, 'utf8')); console.log('migrations applied'); } catch (e) { console.log('MIGRATION ERROR:', e.message, e.position || ''); process.exit(1); }
 
 // seed
 const U1 = '00000000-0000-0000-0000-0000000000a1', U2 = '00000000-0000-0000-0000-0000000000a2', UH = '00000000-0000-0000-0000-0000000000f1', U9 = '00000000-0000-0000-0000-0000000000a9';
@@ -143,6 +148,7 @@ await pg.exec('set role authenticated');
 ok((await fails(`select * from pm.annual_forms`))?.includes('permission denied'), 'no direct table read');
 ok((await fails(`select pm.annual_evaluator()`))?.includes('permission denied'), 'internal fn not callable');
 ok((await fails(`select pm.annual_clean_form('{}'::jsonb,'{}'::jsonb,false)`))?.includes('permission denied'), 'clean_form not callable');
+ok((await fails(`select pm.annual_gone()`))?.includes('permission denied'), 'annual_gone not callable');
 { const e = await fails(`select pm.annual_me()`); ok(e === null, 'annual_me callable by authenticated: ' + e); }
 await pg.exec('reset role');
 
@@ -189,6 +195,31 @@ console.log('import from old portal');
   ok((await q(`select count(*)::int n from pm.annual_people`))[0].n === 3, 'no duplicate people after re-run');
   await as(U9);
   ok((await fails(`select pm.annual_import_portal()`))?.includes('เฉพาะ HR'), 'non-HR cannot import');
+}
+
+console.log('resigned employees');
+{
+  await as(UH, true);
+  await pg.exec(`insert into pm.employees(employee_code,first_name_th,last_name_th,status) values ('T015','ออก','จากระบบ','terminated'),('T016','ยัง','อยู่','terminated')`);
+  await pg.exec(`update public.hr_db set data = jsonb_set(data, '{employees}', $$[
+    {"empCode":"T001","fullName":"สมชาย ทดสอบ","status":"Active"},
+    {"empCode":"T002","fullName":"สมหญิง ทดสอบ","status":"Inactive"},
+    {"empCode":"T003","fullName":"พนักงาน หนึ่ง","status":"Active"},
+    {"empCode":"T004","fullName":"พนักงาน สอง","status":"Inactive","endDate":"2026-11-15"},
+    {"empCode":"T016","fullName":"ยัง อยู่","status":"Active"}]$$::jsonb) where id='main'`);
+  const gone = await j(`select pm.annual_gone()`);
+  ok('T004' in gone && 'T002' in gone && 'T015' in gone, 'gone: registry Inactive + pm terminated not in registry: ' + JSON.stringify(gone));
+  ok(!('T003' in gone) && !('T016' in gone) && !('T001' in gone), 'registry Active wins over pm terminated');
+  ov = await j(`select pm.annual_hr_overview()`);
+  const r3 = ov.people.find(p => p.emp_code === 'T003'), r4 = ov.people.find(p => p.emp_code === 'T004');
+  ok(r3.active === true && r3.evaluator_active === true && r3.evaluator2_active === false, 'T003 active, 2nd evaluator resigned: ' + JSON.stringify([r3.active, r3.evaluator_active, r3.evaluator2_active]));
+  ok(r4.active === false && r4.end_date === '2026-11-15' && r4.evaluator_active === true && r4.evaluator2_active === null, 'T004 resigned with end date: ' + JSON.stringify([r4.active, r4.end_date, r4.evaluator2_active]));
+  await as(U1);
+  const mine = await j(`select pm.annual_my_items()`);
+  ok(mine.some(i => i.emp_code === 'T003') && !mine.some(i => i.emp_code === 'T004'), 'evaluator no longer sees resigned person: ' + mine.map(i => i.emp_code));
+  await as(UH, true);
+  await pg.exec(`update public.hr_db set data = jsonb_set(data, '{employees,3,status}', '"Active"') where id='main'`);
+  ok((await j(`select pm.annual_hr_overview()`)).people.find(p => p.emp_code === 'T004').active === true, 'set back to Active → returns');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

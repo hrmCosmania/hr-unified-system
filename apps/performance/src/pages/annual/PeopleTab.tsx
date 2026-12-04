@@ -1,23 +1,58 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Pencil, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { Button, Card, Empty, Modal, Segmented } from "../../components/ui";
-import { DEFAULT_W2, inRound, isLineLead, overallStatus, type HrPerson } from "../../lib/annualHr";
+import { DEFAULT_W2, inRound, isLineLead, isOut, isResigned, overallStatus, type HrPerson } from "../../lib/annualHr";
+import { fmtDate } from "../appraisal/helpers";
 import { PersonName, StatusBadge } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
 
 const PAGE = 20;
 type Filter = "all" | "todo" | "done" | "unassigned" | "exempt";
 
-function EvaluatorSelect({ value, onChange, exclude, disabled, label, none }: { value: string | null; onChange: (code: string) => void; exclude?: string | null; disabled: boolean; label: string; none: string }) {
+/** เลือกผู้ประเมินแบบค้นหาได้: พิมพ์ชื่อจริง นามสกุล ชื่อเล่น หรือรหัสพนักงาน */
+function EvaluatorSelect({ value, onChange, exclude, disabled, label, none, gone }: { value: string | null; onChange: (code: string) => void; exclude?: string | null; disabled: boolean; label: string; none: string; gone?: boolean }) {
   const { dir } = useHr();
-  const known = !value || dir.some((d) => d.code === value);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const cur = value ? dir.find((d) => d.code === value) : undefined;
+  const text = value ? `${cur ? nameLabel(cur) : value}${gone ? " (ลาออกแล้ว)" : ""}` : none;
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return dir.filter((d) => d.code !== exclude && (!t || `${d.name} ${d.nick} ${d.code}`.toLowerCase().includes(t))).slice(0, 50);
+  }, [dir, q, exclude]);
+  const pick = (code: string) => { setOpen(false); setQ(""); if (code !== (value ?? "")) onChange(code); };
   return (
-    <select className="input py-1.5 min-w-[150px] max-w-[210px] w-full" aria-label={label} disabled={disabled} value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{none}</option>
-      {!known && <option value={value!}>{value}</option>}
-      {dir.filter((d) => d.code !== exclude).map((d) => <option key={d.code} value={d.code}>{nameLabel(d)} · {d.code}</option>)}
-    </select>
+    <div ref={box} className="relative min-w-[150px] max-w-[230px] w-full">
+      <button type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}
+        className={`input py-1.5 w-full flex items-center justify-between gap-1 text-left ${gone ? "border-crit text-crit" : ""} ${value ? "" : "text-ink-3"}`}>
+        <span className="truncate">{text}</span><ChevronDown size={14} className="shrink-0 text-ink-3" />
+      </button>
+      {open && (
+        <div className="absolute z-30 mt-1 w-[290px] rounded-xl border border-line bg-white shadow-lg p-2">
+          <div className="relative mb-1.5">
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input autoFocus className="input pl-8 py-1.5" placeholder="พิมพ์ชื่อ / ชื่อเล่น / รหัสพนักงาน" aria-label="ค้นหาผู้ประเมิน" value={q} onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "Enter" && list.length === 1) pick(list[0].code); }} />
+          </div>
+          <ul role="listbox" className="max-h-60 overflow-y-auto">
+            <li><button type="button" role="option" aria-selected={!value} className="w-full text-left px-2 py-1.5 rounded-lg text-sm text-ink-3 hover:bg-canvas" onClick={() => pick("")}>{none}</button></li>
+            {list.map((d) => (
+              <li key={d.code}><button type="button" role="option" aria-selected={d.code === value} className={`w-full text-left px-2 py-1.5 rounded-lg text-sm hover:bg-brand-50 ${d.code === value ? "bg-brand-50 font-medium" : ""}`} onClick={() => pick(d.code)}>
+                {nameLabel(d)} <span className="text-ink-3">· {d.code}</span></button></li>
+            ))}
+            {list.length === 0 && <li className="px-2 py-3 text-sm text-ink-3">ไม่พบพนักงานที่ตรงกับ “{q}”</li>}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -38,6 +73,7 @@ function PersonOptions({ p, onClose }: { p: HrPerson; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title={`ตัวเลือก — ${p.info.name ?? p.emp_code}`} footer={<Button variant="secondary" onClick={onClose}>ปิด</Button>}>
       <div className="space-y-4 text-sm">
+        {isResigned(p) && <p className="rounded-lg bg-crit-bg px-3 py-2 text-crit">ทะเบียนพนักงานระบุว่าลาออกแล้ว จึงไม่นับในรอบประเมิน (ถ้าตั้งสถานะกลับเป็น Active ในทะเบียน จะกลับมาเอง)</p>}
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={p.exempt} disabled={busy} onChange={(e) => set({ exempt: e.target.checked })} />
           <span><b>ไม่อยู่ในเกณฑ์การประเมิน</b><br /><span className="text-ink-3 text-[13px]">ไม่ต้องประเมิน ไม่คิดเกรด/โบนัส/ปรับเงินเดือน (เช่น ผู้บริหารสูงสุด)</span></span></label>
         <label className="block"><span className="label">หัวหน้าไลน์ผลิต (ใช้สัดส่วนคะแนนกลุ่มปฏิบัติการ 60/30/10)</span>
@@ -76,8 +112,8 @@ export default function PeopleTab() {
     return ov.people.filter((p) => {
       if (company && p.info.company !== company) return false;
       if (t && !`${p.emp_code} ${p.info.name ?? ""} ${p.info.nick ?? ""} ${p.info.position ?? ""} ${p.info.dept ?? ""}`.toLowerCase().includes(t)) return false;
-      if (filter === "exempt") return p.exempt;
-      if (p.exempt) return filter === "all" ? true : false;
+      if (filter === "exempt") return isOut(p);
+      if (isOut(p)) return filter === "all";
       if (filter === "unassigned") return !p.evaluator_code;
       if (filter === "done") return overallStatus(p) === "done";
       if (filter === "todo") return !!p.evaluator_code && overallStatus(p) !== "done";
@@ -116,24 +152,25 @@ export default function PeopleTab() {
             {slice.map((p) => {
               const off = busy === p.plan_id;
               return (
-                <tr key={p.plan_id} className={`border-t border-line align-top ${p.exempt ? "bg-[#fafbfd]" : ""}`}>
+                <tr key={p.plan_id} className={`border-t border-line align-top ${isOut(p) ? "bg-[#fafbfd]" : ""}`}>
                   <td className="px-3 py-2.5 min-w-[200px]">
                     <div className="font-medium text-ink"><PersonName name={p.info.name ?? p.emp_code} nick={p.info.nick} /></div>
                     <div className="text-xs text-ink-3">{p.emp_code} · {p.info.position || "-"}{p.info.dept ? ` · ${p.info.dept}` : ""}{p.info.level ? ` · ระดับ ${p.info.level}` : ""}</div>
+                    {isResigned(p) && <span className="mt-0.5 mr-1 inline-block rounded-full bg-crit-bg px-2 text-[11px] text-crit">ลาออกแล้ว</span>}
                     {isLineLead(p) && <span className="mt-0.5 inline-block rounded-full bg-[#eef1f5] px-2 text-[11px] text-ink-2">หัวหน้าไลน์</span>}
                   </td>
-                  {p.exempt ? (
-                    <td className="px-3 py-2.5 text-ink-3" colSpan={3}>ไม่อยู่ในเกณฑ์การประเมิน</td>
+                  {isOut(p) ? (
+                    <td className="px-3 py-2.5 text-ink-3" colSpan={3}>{isResigned(p) ? `ลาออกแล้ว${p.end_date ? ` (${fmtDate(p.end_date)})` : ""} — ไม่นับในรอบประเมิน และผู้ประเมินไม่เห็นรายการนี้` : "ไม่อยู่ในเกณฑ์การประเมิน"}</td>
                   ) : (
                     <>
                       <td className="px-3 py-2.5">
-                        <EvaluatorSelect label={`ผู้ประเมินหลักของ ${p.info.name ?? p.emp_code}`} value={p.evaluator_code} none="— ยังไม่มี —" exclude={null} disabled={off}
+                        <EvaluatorSelect label={`ผู้ประเมินหลักของ ${p.info.name ?? p.emp_code}`} value={p.evaluator_code} none="— ยังไม่มี —" exclude={null} disabled={off} gone={p.evaluator_active === false}
                           onChange={(c) => edit(p, { evaluator_code: c }, true)} />
                       </td>
                       <td className="px-3 py-2.5">
                         {p.evaluator_code ? (
                           <div className="flex items-center gap-2">
-                            <EvaluatorSelect label={`ผู้ประเมินคนที่ 2 ของ ${p.info.name ?? p.emp_code}`} value={p.evaluator2_code} none="— ไม่มี —" exclude={p.evaluator_code} disabled={off}
+                            <EvaluatorSelect label={`ผู้ประเมินคนที่ 2 ของ ${p.info.name ?? p.emp_code}`} value={p.evaluator2_code} none="— ไม่มี —" exclude={p.evaluator_code} disabled={off} gone={p.evaluator2_active === false}
                               onChange={(c) => edit(p, { evaluator2_code: c }, true)} />
                             {p.evaluator2_code && (
                               <label className="flex items-center gap-1 text-xs text-ink-2 whitespace-nowrap" title={`คนที่ 2 ${p.weight2}% · คนหลัก ${100 - p.weight2}%`}>น้ำหนัก
