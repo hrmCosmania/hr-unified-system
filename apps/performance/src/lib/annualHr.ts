@@ -70,6 +70,8 @@ export function overallStatus(p: HrPerson): "none" | "draft" | "done" {
   return st.every((x) => x === "none") ? "none" : "draft";
 }
 /** คนที่อยู่ในรอบจริง (ไม่ยกเว้น และมีโครงแบบประเมิน) */
+/** กรองตามบริษัทที่ทำงาน (ปุ่มเลือกบริษัท CMN/CIL ของระบบ HR รวมศูนย์) — ว่าง = ทุกบริษัท · ไม่มีบริษัทในข้อมูล = แสดงไว้ (ไม่ซ่อนใครเงียบ ๆ) */
+export const inCompany = (company: string | null | undefined, selected: string) => !selected || !company || company.trim().toUpperCase() === selected.toUpperCase();
 export const isResigned = (p: Pick<HrPerson, "active">) => p.active === false;
 /** อยู่นอกรอบ: ยกเว้นโดย HR หรือลาออกแล้ว */
 export const isOut = (p: Pick<HrPerson, "active" | "exempt">) => p.exempt || isResigned(p);

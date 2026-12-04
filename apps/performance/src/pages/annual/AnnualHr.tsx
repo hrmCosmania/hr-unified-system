@@ -6,8 +6,8 @@ import { Award } from "lucide-react";
 import { useStore } from "../../data/store";
 import { Card, Empty, PageHeader, Tabs } from "../../components/ui";
 import { autoAttByCode } from "../../lib/annualAttendance";
-import { getHrApi, inRound, isOut, resultOf, type HrOverview, type HrPerson, type PersonPatch, type PersonResult } from "../../lib/annualHr";
-import { HrCtxProvider, hrCache, type HrCtx } from "./ctx";
+import { getHrApi, inCompany, inRound, isOut, resultOf, type HrOverview, type HrPerson, type PersonPatch, type PersonResult } from "../../lib/annualHr";
+import { HrCtxProvider, hrCache, useWorkingCompany, type HrCtx } from "./ctx";
 import OverviewTab, { EmptyRound } from "./OverviewTab";
 import PeopleTab from "./PeopleTab";
 import AttendanceTab from "./AttendanceTab";
@@ -26,7 +26,10 @@ export default function AnnualHr() {
   const tab: Tab = (TABS as string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "overview";
   const setTab = (t: Tab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
 
-  const [ov, setOvState] = useState<HrOverview | null>(hrCache.ov);
+  const [ovAll, setOvState] = useState<HrOverview | null>(hrCache.ov);
+  const company = useWorkingCompany();
+  // แสดงเฉพาะบริษัทที่เลือกไว้ (ข้อมูลทั้งหมดยังอยู่ครบใน ovAll — การแก้ไขทำกับตัวเต็ม)
+  const ov = useMemo(() => (ovAll && company ? { ...ovAll, people: ovAll.people.filter((p) => inCompany(p.info.company, company)) } : ovAll), [ovAll, company]);
   const [dir, setDir] = useState(hrCache.dir ?? []);
   const [attSrc, setAttSrc] = useState(hrCache.att);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(hrCache.ov ? "ready" : "loading");
@@ -69,7 +72,7 @@ export default function AnnualHr() {
 
   const ctx: HrCtx | null = useMemo(() => (ov ? { api, ov, dir, attSrc, autoAtt, results, toast, updatePerson, reload: load, setOv } : null), [api, ov, dir, attSrc, autoAtt, results, toast, updatePerson, load, setOv]);
 
-  const header = <PageHeader icon={<Award size={22} />} title="ประเมินผลประจำปี" subtitle={ov ? `รอบปี ${ov.year} · พิจารณาโบนัสและปรับเงินเดือน` : "ผู้ประเมิน · สถิติ/วินัย · เกรด · โบนัส · ปรับเงินเดือน"} />;
+  const header = <PageHeader icon={<Award size={22} />} title="ประเมินผลประจำปี" subtitle={ov ? `รอบปี ${ov.year} · พิจารณาโบนัสและปรับเงินเดือน${company ? ` · เฉพาะบริษัท ${company}` : ""}` : "ผู้ประเมิน · สถิติ/วินัย · เกรด · โบนัส · ปรับเงินเดือน"} />;
 
   if (status === "loading") return <div>{header}<p className="text-sm text-ink-3">กำลังโหลด…</p></div>;
   if (status === "error") return <div>{header}<Card className="p-6"><Empty icon={<Award size={22} />} title="โหลดข้อมูลไม่สำเร็จ" text={error} /></Card></div>;

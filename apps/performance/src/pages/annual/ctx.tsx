@@ -1,5 +1,5 @@
 /* ข้อมูลกลางของหน้า HR ประเมินประจำปี: โหลดครั้งเดียว ใช้ร่วมทุกแท็บ · เก็บแคชไว้ให้กลับจากหน้ากรอกแทนแล้วเห็นทันที */
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { AttCounts } from "../../lib/annualAttendance";
 import type { AttendanceSource, DirEmployee, HrApi, HrOverview, HrPerson, PersonPatch, PersonResult } from "../../lib/annualHr";
 
@@ -20,6 +20,13 @@ export const HrCtxProvider = createContext<HrCtx | null>(null);
 export function useHr() {
   const c = useContext(HrCtxProvider);
   if (!c) throw new Error("useHr outside provider");
+  return c;
+}
+
+/** บริษัทที่ทำงานตอนนี้ (CMN/CIL จากปุ่มเลือกบริษัทของระบบ HR รวมศูนย์) — ว่าง = ทุกบริษัท */
+export function useWorkingCompany(): string {
+  const [c, setC] = useState(() => window.HRUCompany?.get() ?? "");
+  useEffect(() => window.HRUCompany?.onChange((x) => setC(x)), []);
   return c;
 }
 

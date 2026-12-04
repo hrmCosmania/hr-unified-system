@@ -5,7 +5,8 @@ import { Button, Card, Modal } from "../../components/ui";
 import { buildItem, candidates, type Candidate, type Roster } from "../../lib/annualRoster";
 import { fmtDate } from "../appraisal/helpers";
 import { EvaluatorSelect } from "./PeopleTab";
-import { useHr } from "./ctx";
+import { inCompany } from "../../lib/annualHr";
+import { hrCache, useHr, useWorkingCompany } from "./ctx";
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e));
 const reasonText = (c: Candidate) =>
@@ -15,6 +16,7 @@ const reasonText = (c: Candidate) =>
 
 export default function RosterCard() {
   const { api, ov, toast, reload } = useHr();
+  const company = useWorkingCompany();
   const [open, setOpen] = useState(false);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,11 +35,12 @@ export default function RosterCard() {
   };
   const list = useMemo(() => {
     if (!roster) return [] as Candidate[];
-    const inRound = new Set(ov.people.map((p) => p.emp_code.toUpperCase()));
+    // รหัสที่มีแถวในรอบแล้ว (ทุกบริษัท) — ดูจากข้อมูลเต็ม ไม่ใช่ชุดที่กรองบริษัทแล้ว
+    const inRound = new Set((hrCache.ov?.people ?? ov.people).map((p) => p.emp_code.toUpperCase()));
     const t = q.trim().toLowerCase();
-    return candidates(roster.employees, inRound, ov.settings.cycle_end)
+    return candidates(roster.employees.filter((e) => inCompany(e.company, company)), inRound, ov.settings.cycle_end)
       .filter((c) => !t || `${c.emp.empCode} ${c.emp.fullName ?? ""} ${c.emp.nickname ?? ""} ${c.emp.position ?? ""} ${c.emp.department ?? ""}`.toLowerCase().includes(t));
-  }, [roster, ov.people, ov.settings.cycle_end, q]);
+  }, [roster, ov.people, ov.settings.cycle_end, q, company]);
   const counts = useMemo(() => ({ short: list.filter((c) => c.reason === "short").length, other: list.filter((c) => c.reason !== "short").length }), [list]);
 
   const add = async () => {
