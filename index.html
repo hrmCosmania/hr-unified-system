@@ -11268,7 +11268,7 @@ html:not(.theme-soft) .ps-menu{background:#1c1c1e}
 .ap{--ap-blue:#2f7bf6;--ap-green:#16a34a;--ap-amber:#d97706;--ap-red:#dc2626;--ap-teal:#1fb0a6;--ap-line:rgba(128,138,160,.28);--ap-soft:rgba(128,138,160,.12);font-size:14.5px;line-height:1.5}
 .ap *{box-sizing:border-box}
 .ap .num{font-variant-numeric:tabular-nums}
-.ap-muted{opacity:.68}.ap-muted.sm,.ap .sm{font-size:12px}
+.ap-muted{opacity:.68}.ap-nick{font-weight:500;opacity:.72}.ap-muted.sm,.ap .sm{font-size:12px}
 .ap-ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}.ap-ico.sm{width:16px;height:16px}
 .ap h3{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16.5px}.ap h3 .ap-ico{color:var(--ap-blue)}
 .ap-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px}
@@ -11620,7 +11620,7 @@ function normLevel(l) {
 function toPerson(e) {
   const set = settings(), due = probationDueDate(e), f = bucket('flags')[e.empCode] || {}, hire = parseDate(e.startDate);
   return {
-    id: e.empCode, name: e.fullName || e.empCode, company: e.company || '', dept: e.department || '', position: e.position || '',
+    id: e.empCode, name: e.fullName || e.empCode, nick: String(e.nickname || '').trim(), company: e.company || '', dept: e.department || '', position: e.position || '',
     jobId: e.jobCode || '', level: normLevel(e.level), hireDate: hire ? isoOf(hire) : '',
     status: due && isoOf(due) > set.cycleEnd ? 'probation' : 'permanent',
     productionLineLead: f.lineLead != null ? !!f.lineLead : /หัวหน้าไลน์/.test(e.position || ''), specialRaise: !!f.specialRaise, exempt: !!f.exempt,
@@ -11652,6 +11652,10 @@ function defaultEvaluator(p, list) {
   return pick.id;
 }
 const person = (id) => allPeople().find((p) => p.id === id);
+/* ชื่อเล่น: ที่นี่เรียกกันด้วยชื่อเล่น — แสดงต่อท้ายชื่อ-สกุลทุกที่ที่เห็นรายชื่อ (nameH = HTML, nameT = ข้อความล้วน) */
+const nickOf = (p) => (p && p.nick && p.nick !== p.name ? p.nick : '');
+const nameH = (p) => E((p || {}).name || '') + (nickOf(p) ? ' <span class="ap-nick">(' + E(nickOf(p)) + ')</span>' : '');
+const nameT = (p) => ((p || {}).name || '') + (nickOf(p) ? ' (' + nickOf(p) + ')' : '');
 const inScopeCompany = (p) => companyFilter === 'ALL' || p.company === companyFilter;
 /* เกณฑ์เข้ารอบ: อายุงานครบ 1 ปีขึ้นไป ณ วันสิ้นสุดรอบประเมิน (ตามเงื่อนไขโบนัส/ปรับเงินเดือน) และ HR ไม่ได้ยกเว้น
    ผู้ประเมินกำหนดแยกต่างหาก — คนที่ยังหาผู้ประเมินให้ไม่ได้ยังอยู่ในรายชื่อ แต่ถูกติดป้าย "ยังไม่กำหนดผู้ประเมิน" */
@@ -11747,7 +11751,7 @@ function actionBtn(p) {
 }
 function filteredEvaluatees() {
   const f = ui.list, q = f.q.trim().toLowerCase();
-  return evaluatees().filter((p) => (!q || (p.name + p.position + p.dept + p.level + p.id).toLowerCase().includes(q)) && (!f.status || (f.status === 'noeval' ? !p.evaluatorId : statusOf(p.id) === f.status)) && (!f.dept || p.dept === f.dept) && (!f.company || p.company === f.company));
+  return evaluatees().filter((p) => (!q || (p.name + (p.nick || '') + p.position + p.dept + p.level + p.id).toLowerCase().includes(q)) && (!f.status || (f.status === 'noeval' ? !p.evaluatorId : statusOf(p.id) === f.status)) && (!f.dept || p.dept === f.dept) && (!f.company || p.company === f.company));
 }
 function evalTable(limit) {
   const rows = filteredEvaluatees(), pages = Math.max(1, Math.ceil(rows.length / PAGE));
@@ -11755,8 +11759,8 @@ function evalTable(limit) {
   const slice = limit ? rows.slice(0, limit) : rows.slice((ui.list.page - 1) * PAGE, ui.list.page * PAGE), off = limit ? 0 : (ui.list.page - 1) * PAGE;
   if (!rows.length) return '<div class="ap-empty">ไม่พบรายการที่ตรงกับเงื่อนไข' + (evaluatees().length ? '' : '<br><small>ยังไม่มีพนักงานที่อยู่ในเกณฑ์ (อายุงานครบ 1 ปีขึ้นไป ณ วันสิ้นสุดรอบ) — ตรวจวันเริ่มงานที่ ฐานข้อมูลพนักงาน หรือวันสิ้นสุดรอบที่หน้า ตั้งค่า</small>') + '</div>';
   return '<div class="ap-tablewrap"><table><thead><tr><th>ลำดับ</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง</th><th>หน่วยงาน</th><th>ระดับ</th><th>ผู้ประเมิน</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody>'
-    + slice.map((p, i) => '<tr><td class="num">' + (off + i + 1) + '</td><td><b>' + E(p.name) + '</b><div class="ap-muted sm">' + E(p.id) + '</div></td><td>' + E(p.position || '-') + '</td><td>' + E(p.dept || '-') + ' <small class="ap-muted">' + E(p.company) + '</small></td>'
-      + '<td><span class="ap-pill gray">' + E(p.level) + '</span></td><td>' + (p.evaluatorId ? E((person(p.evaluatorId) || {}).name || '—') : '<span class="ap-pill amber">ยังไม่กำหนดผู้ประเมิน</span>') + '</td><td>' + statusPill(statusOf(p.id)) + '</td><td>' + actionBtn(p) + '</td></tr>').join('')
+    + slice.map((p, i) => '<tr><td class="num">' + (off + i + 1) + '</td><td><b>' + nameH(p) + '</b><div class="ap-muted sm">' + E(p.id) + '</div></td><td>' + E(p.position || '-') + '</td><td>' + E(p.dept || '-') + ' <small class="ap-muted">' + E(p.company) + '</small></td>'
+      + '<td><span class="ap-pill gray">' + E(p.level) + '</span></td><td>' + (p.evaluatorId ? E(nameT(person(p.evaluatorId)) || '—') : '<span class="ap-pill amber">ยังไม่กำหนดผู้ประเมิน</span>') + '</td><td>' + statusPill(statusOf(p.id)) + '</td><td>' + actionBtn(p) + '</td></tr>').join('')
     + '</tbody></table></div>'
     + (limit ? '' : '<div class="ap-pager"><span>แสดง ' + (off + 1) + '-' + (off + slice.length) + ' จาก ' + rows.length + ' รายการ</span><span><button type="button" class="ap-btn sm" data-act="page" data-d="-1"' + (ui.list.page <= 1 ? ' disabled' : '') + '>ก่อนหน้า</button> <span style="margin:0 8px">' + ui.list.page + '/' + pages + '</span> <button type="button" class="ap-btn sm" data-act="page" data-d="1"' + (ui.list.page >= pages ? ' disabled' : '') + '>ถัดไป</button></span></div>');
 }
@@ -11812,7 +11816,7 @@ function excludedCard() {
   const sorted = list.slice().sort((a, b) => (a.p.hireDate || '9999').localeCompare(b.p.hireDate || '9999')).reverse();
   return '<section class="card ap-card"><details><summary><b>' + ico('lock', 'sm') + ' พนักงานที่ไม่อยู่ในเกณฑ์ประเมินรอบนี้ (' + list.length + ' คน)</b> <span class="ap-muted">— อายุงานไม่ครบ 1 ปี ณ ' + fmtD(cycleEnd()) + ' หรือ HR ยกเว้น</span></summary>'
     + '<div class="ap-tablewrap" style="margin-top:10px"><table><thead><tr><th>พนักงาน</th><th>ตำแหน่ง</th><th>เริ่มงาน</th><th>เหตุผลที่ไม่อยู่ในเกณฑ์</th></tr></thead><tbody>'
-    + sorted.slice(0, 200).map((x) => '<tr><td><b>' + E(x.p.name) + '</b><div class="ap-muted sm">' + E(x.p.id) + ' · ' + E(x.p.dept || '-') + '</div></td><td>' + E(x.p.position || '-') + '</td><td>' + fmtD(x.p.hireDate) + '</td><td>' + x.reasons.map((r) => '<span class="ap-pill amber" style="margin:2px 4px 2px 0;white-space:normal">' + E(r) + '</span>').join('') + (x.exempt ? ' <button type="button" class="ap-btn sm" data-act="unexempt" data-id="' + A(x.p.id) + '">นำกลับเข้ารอบ</button>' : '') + '</td></tr>').join('')
+    + sorted.slice(0, 200).map((x) => '<tr><td><b>' + nameH(x.p) + '</b><div class="ap-muted sm">' + E(x.p.id) + ' · ' + E(x.p.dept || '-') + '</div></td><td>' + E(x.p.position || '-') + '</td><td>' + fmtD(x.p.hireDate) + '</td><td>' + x.reasons.map((r) => '<span class="ap-pill amber" style="margin:2px 4px 2px 0;white-space:normal">' + E(r) + '</span>').join('') + (x.exempt ? ' <button type="button" class="ap-btn sm" data-act="unexempt" data-id="' + A(x.p.id) + '">นำกลับเข้ารอบ</button>' : '') + '</td></tr>').join('')
     + '</tbody></table></div></details></section>';
 }
 function viewEvaluate() {
@@ -11880,11 +11884,11 @@ function viewForm(id) {
   const ed = editable(), dis = !ed, manual = form.kpi.some((k) => !k.code);
   const evalOptions = allPeople().filter((x) => (canEvaluateLevel(x.level) || x.id === p.evaluatorId) && x.id !== p.id).sort((a, b) => a.name.localeCompare(b.name, 'th'));
   const tenure = tenureYears(p.hireDate, cycleEnd());
-  return shell('แบบประเมินผลการปฏิบัติงานประจำปี ' + settings().year, p.name + ' · ' + (p.position || '-'), ''
+  return shell('แบบประเมินผลการปฏิบัติงานประจำปี ' + settings().year, nameT(p) + ' · ' + (p.position || '-'), ''
     + '<div class="ap-formgrid"><div>'
-    + '<section class="card ap-card ap-sect"><div class="ap-empcard"><div class="ap-avatar">' + E((p.name || '?').replace(/^(คุณ|นางสาว|นาง|นาย)\s*/, '').charAt(0)) + '</div><div style="flex:1;min-width:220px"><h3 style="margin:0">' + E(p.name) + '</h3>'
+    + '<section class="card ap-card ap-sect"><div class="ap-empcard"><div class="ap-avatar">' + E((p.name || '?').replace(/^(คุณ|นางสาว|นาง|นาย)\s*/, '').charAt(0)) + '</div><div style="flex:1;min-width:220px"><h3 style="margin:0">' + nameH(p) + '</h3>'
     + '<div class="ap-kv"><span><small>ตำแหน่ง</small>' + E(p.position || '-') + '</span><span><small>ระดับ</small>' + E(p.level) + ' · ' + E(levelOf(p.level).name) + '</span><span><small>หน่วยงาน</small>' + E(p.dept || '-') + ' (' + E(p.company) + ')</span><span><small>เริ่มงาน</small>' + fmtD(p.hireDate) + ' (' + tenure + ' ปี)</span><span><small>รหัสตำแหน่ง</small>' + E(p.jobId || '—') + '</span></div></div>' + statusPill(statusOf(p.id)) + '</div>'
-    + '<div class="ap-empopts"><label>ผู้ประเมิน (M1 ขึ้นไป)<select data-in="evaluator"' + (dis ? ' disabled' : '') + '>' + evalOptions.map((x) => '<option value="' + A(x.id) + '"' + (x.id === p.evaluatorId ? ' selected' : '') + '>' + E(x.name) + ' — ' + E(x.position || x.level) + '</option>').join('') + (!p.evaluatorId ? '<option value="" selected>— เลือกผู้ประเมิน —</option>' : (evalOptions.some((x) => x.id === p.evaluatorId) ? '' : '<option value="' + A(p.evaluatorId) + '" selected>' + E((person(p.evaluatorId) || {}).name || p.evaluatorId) + '</option>')) + '</select>'
+    + '<div class="ap-empopts"><label>ผู้ประเมิน (M1 ขึ้นไป)<select data-in="evaluator"' + (dis ? ' disabled' : '') + '>' + evalOptions.map((x) => '<option value="' + A(x.id) + '"' + (x.id === p.evaluatorId ? ' selected' : '') + '>' + E(nameT(x)) + ' — ' + E(x.position || x.level) + '</option>').join('') + (!p.evaluatorId ? '<option value="" selected>— เลือกผู้ประเมิน —</option>' : (evalOptions.some((x) => x.id === p.evaluatorId) ? '' : '<option value="' + A(p.evaluatorId) + '" selected>' + E(nameT(person(p.evaluatorId)) || p.evaluatorId) + '</option>')) + '</select>'
       + (!p.evaluatorId ? '<small style="color:#d97706">ระบบหาผู้ประเมินให้ไม่ได้ (ไม่มีผู้ที่ระดับ M1 ขึ้นไปและสูงกว่าพนักงานคนนี้ในข้อมูล) — เลือกเอง หรือติ๊ก "ไม่ต้องประเมิน" ด้านล่าง</small>' : '') + '</label>'
     + '<label class="chk"><input type="checkbox" data-in="flag" data-k="lineLead"' + (p.productionLineLead ? ' checked' : '') + (dis ? ' disabled' : '') + '> หัวหน้าไลน์ที่เกี่ยวข้องกับการผลิต (ใช้สัดส่วนกลุ่มปฏิบัติการ)</label>'
     + '<label class="chk"><input type="checkbox" data-in="flag" data-k="specialRaise"' + (p.specialRaise ? ' checked' : '') + (dis ? ' disabled' : '') + '> ได้รับการปรับเงินเดือนพิเศษระหว่างปีแล้ว</label>'
@@ -11927,10 +11931,10 @@ function breakdownTable(r) {
 }
 function viewResult(id) {
   const p = person(id), ev = p && bucket('evals')[id];
-  if (!p || !ev || ev.status !== 'submitted') return shell('ผลการประเมิน', p ? p.name : '', '<div class="card ap-card ap-empty">ยังไม่มีผลการประเมินที่ส่งแล้ว <button type="button" class="ap-btn" data-act="go" data-to="evaluate">กลับรายการประเมิน</button></div>');
+  if (!p || !ev || ev.status !== 'submitted') return shell('ผลการประเมิน', nameT(p), '<div class="card ap-card ap-empty">ยังไม่มีผลการประเมินที่ส่งแล้ว <button type="button" class="ap-btn" data-act="go" data-to="evaluate">กลับรายการประเมิน</button></div>');
   const r = resultFor(p), a = attOf(id), s = settings();
   const attRows = Object.keys(ATTENDANCE_RULES).map((k) => '<tr><td>' + ATTENDANCE_RULES[k].label + '</td><td class="c num">' + (a[k] || 0) + ' ' + ATTENDANCE_RULES[k].unit + '</td><td class="r num">' + r.attendance.parts[k] + ' / ' + ATTENDANCE_RULES[k].max + '</td></tr>').join('');
-  return shell('ผลการประเมินประจำปี ' + s.year, p.name + ' · ' + (p.position || '-'), ''
+  return shell('ผลการประเมินประจำปี ' + s.year, nameT(p) + ' · ' + (p.position || '-'), ''
     + '<div class="ap-cards three">'
     + '<div class="card ap-stat"><div style="flex:none">' + gradeBadge(r.grade) + '</div><div><small>เกรดผลการประเมิน</small><div class="big">' + E(r.grade.level) + '</div></div></div>'
     + '<div class="card ap-stat"><div class="ap-badge blue">' + ico('chart') + '</div><div><small>คะแนนรวม</small><div class="big num">' + fmtPct(r.total) + '</div></div></div>'
@@ -11949,13 +11953,13 @@ function viewResult(id) {
 function resultRows() { return evaluatees().map((p) => ({ p, done: statusOf(p.id) === 'done', r: resultFor(p) })); }
 function filteredResults() {
   const f = ui.list, q = f.q.trim().toLowerCase();
-  return resultRows().filter((x) => (!q || (x.p.name + x.p.position + x.p.id).toLowerCase().includes(q)) && (!f.dept || x.p.dept === f.dept) && (!f.company || x.p.company === f.company) && (!f.grade || (x.done && x.r.grade.grade === f.grade)));
+  return resultRows().filter((x) => (!q || (x.p.name + (x.p.nick || '') + x.p.position + x.p.id).toLowerCase().includes(q)) && (!f.dept || x.p.dept === f.dept) && (!f.company || x.p.company === f.company) && (!f.grade || (x.done && x.r.grade.grade === f.grade)));
 }
 function resultsTable() {
   const rows = filteredResults();
   if (!rows.length) return '<div class="ap-empty">ไม่พบรายการ</div>';
   return '<div class="ap-tablewrap"><table><thead><tr><th>ชื่อ-สกุล</th><th>หน่วยงาน</th><th>ระดับ</th><th class="r">ผลงาน</th><th class="r">สถิติ</th><th class="r">ระเบียบ</th><th class="r">รวม</th><th class="c">เกรด</th><th>โบนัส</th><th>ปรับเงินเดือน</th><th></th></tr></thead><tbody>'
-    + rows.map((x) => '<tr><td><b>' + E(x.p.name) + '</b></td><td>' + E(x.p.dept || '-') + '</td><td><span class="ap-pill gray">' + x.p.level + '</span></td>'
+    + rows.map((x) => '<tr><td><b>' + nameH(x.p) + '</b></td><td>' + E(x.p.dept || '-') + '</td><td><span class="ap-pill gray">' + x.p.level + '</span></td>'
       + (x.done ? '<td class="r num">' + fmtN(x.r.behaviorPct) + '</td><td class="r num">' + fmtN(x.r.attendancePct) + '</td><td class="r num">' + fmtN(x.r.regulationPct) + '</td><td class="r num"><b>' + fmtN(x.r.total) + '%</b></td><td class="c">' + gradeBadge(x.r.grade, true) + '</td>'
         + '<td><span class="ap-pill ' + (x.r.bonusEligible ? 'green' : 'gray') + '">' + (x.r.bonusEligible ? 'มีสิทธิ์' : 'ไม่มี') + '</span></td><td><span class="ap-pill ' + (x.r.raiseEligible ? 'green' : 'gray') + '">' + (x.r.raiseEligible ? 'มีสิทธิ์' : 'ไม่มี') + '</span></td>'
         + '<td><button type="button" class="ap-btn sm" data-act="go" data-to="result" data-arg="' + A(x.p.id) + '">รายละเอียด</button></td>'
@@ -12015,13 +12019,13 @@ function printResult(id) {
 function hrRow(p) {
   const a = attOf(p.id), ov = bucket('att')[p.id] || {}, r = attendanceScore(a), d = disciplineScore(bucket('disc')[p.id] || 'none', settings().disciplineTable), auto = autoAtt(p.id);
   const inp = (k) => '<td class="c"><input class="inline num' + (ov[k] != null && ov[k] !== '' && Number(ov[k]) !== auto[k] ? ' ov' : '') + '" type="number" min="0" data-in="att" data-id="' + A(p.id) + '" data-k="' + k + '" value="' + a[k] + '" aria-label="' + ATTENDANCE_RULES[k].label + ' ' + A(p.name) + '" title="ดึงจากข้อมูลขาด ลา มาสาย = ' + auto[k] + '"></td>';
-  return '<tr data-row="' + A(p.id) + '"><td><b>' + E(p.name) + '</b><br><small class="ap-muted">' + E(p.dept || '-') + ' · ' + p.level + '</small></td>' + ['late', 'sick', 'personal', 'absent'].map(inp).join('')
+  return '<tr data-row="' + A(p.id) + '"><td><b>' + nameH(p) + '</b><br><small class="ap-muted">' + E(p.dept || '-') + ' · ' + p.level + '</small></td>' + ['late', 'sick', 'personal', 'absent'].map(inp).join('')
     + '<td class="c num"><b data-att-total>' + r.total + '</b>/50</td><td><select data-in="disc" data-id="' + A(p.id) + '" aria-label="วินัย ' + A(p.name) + '">' + settings().disciplineTable.map((t) => '<option value="' + t.code + '"' + ((bucket('disc')[p.id] || 'none') === t.code ? ' selected' : '') + '>' + E(t.label) + '</option>').join('') + '</select></td>'
     + '<td class="c num"><b data-disc-score>' + d.score + '</b>/40</td><td><button type="button" class="ap-btn sm ghost" data-act="att-reset" data-id="' + A(p.id) + '" title="กลับไปใช้ค่าจากข้อมูลขาด ลา มาสาย">↺</button></td></tr>';
 }
 function viewHR() {
   const q = (ui.list.q || '').toLowerCase();
-  const rows = evaluatees().filter((p) => !q || (p.name + p.id + p.dept).toLowerCase().includes(q));
+  const rows = evaluatees().filter((p) => !q || (p.name + (p.nick || '') + p.id + p.dept).toLowerCase().includes(q));
   return shell('สถิติการมาทำงานและวินัย', 'HR ตรวจ/แก้ไขข้อมูลตามข้อ 4.2 · คะแนนคำนวณอัตโนมัติจากตารางหลักเกณฑ์', '<section class="card ap-card"><div class="ap-cardhead"><h3>' + ico('clock') + ' ข้อมูลรายบุคคล</h3><div class="ap-tools"><div class="ap-search">' + ico('search') + '<input data-in="hr-q" placeholder="ค้นหาพนักงาน..." value="' + A(ui.list.q) + '" aria-label="ค้นหา"></div></div></div>'
     + '<div class="ap-note" style="margin-bottom:12px">' + ico('info') + '<div>ค่าเริ่มต้นดึงจากเมนู <b>การขาด ลา มาสาย</b> ในช่วง ' + fmtD(settings().cycleStart) + ' – ' + fmtD(settings().cycleEnd) + ' (สาย = จำนวนครั้ง, ลาป่วย/ลากิจ/ขาดงาน = จำนวนวัน) ช่องที่แก้ไขเองจะมีขอบสีส้ม กดปุ่ม ↺ เพื่อกลับไปใช้ค่าอัตโนมัติ</div></div>'
     + '<div class="ap-tablewrap"><table><thead><tr><th>พนักงาน</th><th class="c">สาย (ครั้ง)</th><th class="c">ลาป่วย (วัน)</th><th class="c">ลากิจ (วัน)</th><th class="c">ขาดงาน (ครั้ง)</th><th class="c">คะแนนสถิติ</th><th>การตักเตือน (วินัย)</th><th class="c">คะแนนวินัย</th><th></th></tr></thead><tbody id="ap-hrbody">' + (rows.map(hrRow).join('') || '<tr><td colspan="9" class="ap-empty">ไม่พบพนักงาน</td></tr>') + '</tbody></table></div></section>');
@@ -12104,7 +12108,7 @@ function publishPayload() {
     const ev = evs[p.id], pl = planFor(p);
     return {
       emp_code: p.id, evaluator_code: p.evaluatorId || '',
-      info: { name: p.name, position: p.position, dept: p.dept, company: p.company, level: p.level, levelName: levelOf(p.level).name, hireDate: p.hireDate, jobId: p.jobId,
+      info: { name: p.name, nick: nickOf(p), position: p.position, dept: p.dept, company: p.company, level: p.level, levelName: levelOf(p.level).name, hireDate: p.hireDate, jobId: p.jobId,
         compMax: competencyMax(p.level), kpiMax: kpiMax(p.level), behaviorMax: behaviorMax(p.level) },
       plan: withDefs({ comps: pl.comps, kpi: pl.kpis, strengths: '', develop: '', comment: '' }, p),
       ev: ev && ev.updatedAt ? Object.assign(withDefs(ev, p), { status: ev.status, updatedAt: ev.updatedAt, submittedAt: ev.submittedAt || '' }) : undefined,
@@ -12179,7 +12183,7 @@ function viewPortal() {
     + (portal.err ? '<div class="ap-note warn" style="margin-bottom:10px">' + ico('info') + '<div>โหลดสถานะบัญชีไม่ได้: ' + E(portal.err) + '</div></div>' : '')
     + '<div class="ap-tablewrap"><table><thead><tr><th>ผู้ประเมิน</th><th class="c">ต้องประเมิน</th><th class="c">ส่งแล้ว</th><th>บัญชี</th><th>เข้าระบบล่าสุด</th><th></th></tr></thead><tbody>'
     + (evs.map((e) => { const a = acc[e.id];
-        return '<tr><td><b>' + E((e.person || {}).name || e.id) + '</b><div class="ap-muted sm">User: ' + E(e.id) + ' · ' + E((e.person || {}).position || '') + '</div></td><td class="c num">' + e.list.length + '</td><td class="c num">' + e.done + '</td><td>' + accCell(e) + '</td>'
+        return '<tr><td><b>' + (e.person ? nameH(e.person) : E(e.id)) + '</b><div class="ap-muted sm">User: ' + E(e.id) + ' · ' + E((e.person || {}).position || '') + '</div></td><td class="c num">' + e.list.length + '</td><td class="c num">' + e.done + '</td><td>' + accCell(e) + '</td>'
           + '<td>' + (a && a.last_sign_in_at ? fmtD(a.last_sign_in_at) : '<span class="ap-muted">—</span>') + '</td>'
           + '<td>' + (portal.accounts ? (a ? '<button type="button" class="ap-btn sm" data-act="portal-reset" data-id="' + A(e.id) + '"' + (portal.busy ? ' disabled' : '') + '>คืนค่ารหัสผ่าน</button>'
             : '<button type="button" class="ap-btn sm" data-act="portal-create-one" data-id="' + A(e.id) + '"' + (portal.busy ? ' disabled' : '') + '>สร้างบัญชี</button>') : '') + '</td></tr>'; }).join('')
@@ -12192,7 +12196,7 @@ async function portalRun(label, fn) {
   try { await fn(); } catch (e) { flash(label + 'ไม่สำเร็จ: ' + e.message); }
   portal.busy = ''; if (ui.page === 'portal') render();
 }
-function accountsFor(ids) { return ids.map((id) => ({ code: id, name: (person(id) || {}).name || '' })); }
+function accountsFor(ids) { return ids.map((id) => ({ code: id, name: nameT(person(id)) })); }
 function resultsMsg(rs) { return rs.map((r) => (r.ok ? '✓ ' : '✗ ') + E(r.code) + ' — ' + E(r.note)).join('<br>'); }
 function portalClick(act, id) {
   if (act === 'portal-publish') return portalRun('กำลังส่งรายชื่อ', () => portalPublish(false)), true;
@@ -12206,7 +12210,7 @@ function portalClick(act, id) {
     return true;
   }
   if (act === 'portal-reset') {
-    const nm = (person(id) || {}).name || id;
+    const nm = nameT(person(id)) || id;
     if (!confirm('คืนค่ารหัสผ่านของ ' + nm + ' (' + id + ') เป็นรหัสเริ่มต้น?\nถ้ากำลังใช้งานอยู่จะถูกออกจากระบบ และต้องตั้งรหัสใหม่ตอนเข้าครั้งถัดไป')) return true;
     portalRun('กำลังคืนค่ารหัสผ่าน', async () => { const rs = await portalAccountAction('reset', accountsFor([id])); await portalAccounts(); portal.msg = resultsMsg(rs); });
     return true;
@@ -12264,7 +12268,7 @@ function onInput(e) {
   const t = e.target.closest('[data-in]'); if (!t || !root.contains(t)) return;
   const k = t.dataset.in;
   if (k === 'list-q') { ui.list.q = t.value; ui.list.page = 1; refreshTable(); return; }
-  if (k === 'hr-q') { ui.list.q = t.value; const rows = evaluatees().filter((p) => !t.value || (p.name + p.id + p.dept).toLowerCase().includes(t.value.toLowerCase())); root.querySelector('#ap-hrbody').innerHTML = rows.map(hrRow).join('') || '<tr><td colspan="9" class="ap-empty">ไม่พบพนักงาน</td></tr>'; return; }
+  if (k === 'hr-q') { ui.list.q = t.value; const rows = evaluatees().filter((p) => !t.value || (p.name + (p.nick || '') + p.id + p.dept).toLowerCase().includes(t.value.toLowerCase())); root.querySelector('#ap-hrbody').innerHTML = rows.map(hrRow).join('') || '<tr><td colspan="9" class="ap-empty">ไม่พบพนักงาน</td></tr>'; return; }
   if (k === 'text') { form[t.dataset.f] = t.value; return; }
   if (k === 'kpi-manual') { form.kpi[Number(t.dataset.i)][t.dataset.f] = t.value; refreshSummary(); return; }
   if (k === 'att') {

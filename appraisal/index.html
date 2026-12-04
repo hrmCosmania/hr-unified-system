@@ -48,7 +48,7 @@
   .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-card); padding: 22px; margin-bottom: 18px; }
   .card h2 { font-size: 19px; margin: 0 0 4px; font-weight: 600; color: var(--navy-800); }
   .card h3 { font-size: 15px; margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .muted { color: var(--ink-3); } .sm { font-size: 13px; }
+  .muted { color: var(--ink-3); } .sm { font-size: 13px; } .nick { font-weight: 500; color: var(--brand-600); }
   .page-title { margin: 0 0 18px; } .page-title h1 { font-size: 24px; font-weight: 600; color: var(--navy-800); margin: 0; } .page-title p { margin: 4px 0 0; color: var(--ink-3); font-size: 14px; }
 
   /* buttons (Button: primary / secondary / leaf / ghost) */
@@ -225,8 +225,9 @@ function demoApi() {
     { code: 'K1', name: 'ส่งรายงานประจำเดือนตรงเวลา', weight: 40, target: '12 ครั้ง/ปี', formula: 'จำนวนรายงานที่ส่งตรงเวลา', r: ['12 ครั้ง', '11 ครั้ง', '10 ครั้ง', '8-9 ครั้ง', 'ต่ำกว่า 8 ครั้ง'] },
     { code: 'K2', name: 'ความถูกต้องของข้อมูล', weight: 60, target: 'ผิดพลาดไม่เกิน 1%', formula: 'รายการที่ผิด ÷ รายการทั้งหมด', r: ['0%', 'ไม่เกิน 1%', 'ไม่เกิน 2%', 'ไม่เกิน 3%', 'มากกว่า 3%'] },
   ].map((k) => Object.assign({ rating: '' }, k));
+  const NICK = { 'D-101': 'ใจ', 'D-102': 'ขยัน', 'D-103': 'รัก' };   // ชื่อเล่นสมมติ ไว้ดูหน้าตาตอนเดโม
   const person = (code, name, position, dept, level, compMax, kpiMax, form) => ({ year: 2026, emp_code: code, status: 'none', updated_at: null,
-    info: { name, position, dept, company: 'ตัวอย่าง', level, levelName: '', hireDate: '2020-06-01', tenure: 6, compMax, kpiMax, behaviorMax: compMax + kpiMax }, form });
+    info: { name, nick: NICK[code] || '', position, dept, company: 'ตัวอย่าง', level, levelName: '', hireDate: '2020-06-01', tenure: 6, compMax, kpiMax, behaviorMax: compMax + kpiMax }, form });
   const state = {
     loggedIn: false, mustChange: true,
     items: [
@@ -311,6 +312,7 @@ function toast(msg, tone) {
   box.appendChild(t); setTimeout(() => t.remove(), 3200);
 }
 const demoNote = () => (DEMO ? '<div class="note demo">' + ic('info') + '<span><b>โหมดตัวอย่าง</b> — ใช้ข้อมูลสมมติ ไม่เชื่อมฐานข้อมูล กรอกรหัสอะไรก็ได้เพื่อทดลอง</span></div>' : '');
+const nm = (name, nick) => E(name) + (nick && nick !== name ? ' <span class="nick">(' + E(nick) + ')</span>' : '');
 const initial = (n) => String(n || '?').replace(/^(คุณ|นางสาว|นาง|นาย)\s*/, '').trim().charAt(0) || '?';
 function setWho() {
   const w = document.getElementById('who');
@@ -394,7 +396,7 @@ function viewList() {
     + '<section class="card"><h3>' + ic('clip', 18) + 'รายชื่อพนักงาน</h3><p class="muted sm" style="margin:-6px 0 8px">บันทึกร่างไว้ก่อนได้ เมื่อส่งแล้วจะแก้ไขไม่ได้ (ถ้าต้องแก้ ติดต่อ HR)</p>'
     + (items.length ? '<div class="plist">'
       + items.map((x, n) => { const label = x.status === 'submitted' || !r.open ? 'ดูแบบประเมิน' : x.status === 'draft' ? 'ประเมินต่อ' : 'เริ่มประเมิน';
-        return '<div class="prow"><span class="avatar" style="background:' + AV[n % AV.length] + '">' + E(initial(x.info.name)) + '</span><div class="who2"><b>' + E(x.info.name) + '</b><small>' + E(x.emp_code) + ' · ระดับ ' + E(x.info.level) + '</small></div>'
+        return '<div class="prow"><span class="avatar" style="background:' + AV[n % AV.length] + '">' + E(initial(x.info.name)) + '</span><div class="who2"><b>' + nm(x.info.name, x.info.nick) + '</b><small>' + E(x.emp_code) + ' · ระดับ ' + E(x.info.level) + '</small></div>'
           + '<div class="pos">' + E(x.info.position || '-') + '<small>' + E(x.info.dept || '') + '</small></div>' + pill(x.status)
           + '<button class="btn sm' + (x.status === 'none' && r.open ? ' primary' : '') + '" type="button" data-open="' + E(x.emp_code) + '">' + label + '</button></div>'; }).join('')
       + '</div>' : '<p class="muted">ยังไม่มีพนักงานที่ HR มอบหมายให้คุณประเมินในรอบนี้</p>') + '</section>';
@@ -449,7 +451,7 @@ function viewForm() {
   const x = current, i = x.info, dis = locked() ? ' disabled' : '';
   app.innerHTML = demoNote() + '<button class="btn ghost sm" type="button" id="back" style="margin-bottom:12px">' + ic('back') + 'กลับรายชื่อ</button>'
     + '<div class="formgrid"><div>'
-    + '<section class="card"><div class="emp"><span class="avatar">' + E(initial(i.name)) + '</span><div style="flex:1;min-width:0"><h2 style="margin:0">' + E(i.name) + '</h2><span class="muted sm">' + E(i.position || '-') + ' · ' + E(i.dept || '-') + '</span></div>' + pill(x.status) + '</div>'
+    + '<section class="card"><div class="emp"><span class="avatar">' + E(initial(i.name)) + '</span><div style="flex:1;min-width:0"><h2 style="margin:0">' + nm(i.name, i.nick) + '</h2><span class="muted sm">' + E(i.position || '-') + ' · ' + E(i.dept || '-') + '</span></div>' + pill(x.status) + '</div>'
     + '<div class="kv"><span><small>รหัสพนักงาน</small>' + E(x.emp_code) + '</span><span><small>ระดับ</small>' + E(i.level) + '</span><span><small>เริ่มงาน</small>' + thDate(i.hireDate) + '</span><span><small>คะแนนเต็มด้านผลงาน</small>' + fmt(i.behaviorMax) + '</span></div>'
     + (locked() ? '<div class="note" style="margin:14px 0 0">' + ic('lock') + '<span>' + (x.status === 'submitted' ? 'ส่งผลการประเมินแล้ว ' + (x.submitted_at ? 'เมื่อ ' + thDate(x.submitted_at) + ' ' : '') + '— ถ้าต้องแก้ไขให้ติดต่อ HR' : 'รอบการประเมินปิดแล้ว') + '</span></div>' : '') + '</section>'
     + '<section class="card"><h3><span class="sec-no">1</span>สมรรถนะและพฤติกรรม <span class="muted sm" style="font-weight:400">เต็ม ' + fmt(i.compMax) + ' คะแนน</span></h3>' + compsHTML() + '</section>'
@@ -486,7 +488,7 @@ async function onFormClick(e) {
   const submit = t.id === 'submit';
   if (submit) {
     if (!evaluate(current, form).ready) { toast('ยังให้คะแนนไม่ครบ (สมรรถนะทุกข้อ + KPI ทุกตัว และน้ำหนัก KPI รวม 100%) — บันทึกร่างไว้ก่อนได้', 'crit'); return; }
-    if (!confirm('ยืนยันส่งผลการประเมินของ ' + current.info.name + '?\nส่งแล้วแก้ไขไม่ได้ ถ้าต้องแก้ให้ติดต่อ HR')) return;
+    if (!confirm('ยืนยันส่งผลการประเมินของ ' + current.info.name + (current.info.nick ? ' (' + current.info.nick + ')' : '') + '?\nส่งแล้วแก้ไขไม่ได้ ถ้าต้องแก้ให้ติดต่อ HR')) return;
   }
   t.disabled = true;
   try {
