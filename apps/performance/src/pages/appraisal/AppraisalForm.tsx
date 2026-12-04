@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CircleCheck, ClipboardCheck, Clock, Info, Lock, Pencil, Plus, Send, TriangleExclamationPoint, X } from "lucide-react";
+import { ArrowLeft, CircleCheck, ClipboardCheck, Clock, Eraser, Info, Lock, Pencil, Plus, Send, TriangleExclamationPoint, X } from "lucide-react";
 import { Button, Card, Modal, cx } from "../../components/ui";
 import { normalizeForm, getAnnualApi, type AnnualForm, type AnnualItem, type CompRow, type KpiRow, type SaveResult } from "../../lib/annual";
 import { RATING_LABELS, behaviorMax, competencyScore, kpiScore, round } from "../../lib/annualScoring";
@@ -84,6 +84,15 @@ export interface FormEditorProps {
   backLabel?: string;
 }
 
+/** มีคะแนนหรือความเห็นกรอกไว้อย่างน้อย 1 ช่องหรือไม่ */
+const hasInput = (f: AnnualForm) =>
+  f.comps.some((c) => String(c.rating ?? "") !== "") || f.kpi.some((k) => String(k.rating ?? "") !== "")
+  || [f.strengths, f.develop, f.comment].some((t) => String(t ?? "").trim() !== "");
+/** ล้างคะแนนทุกข้อและความเห็นทั้งหมด (โครงแบบฟอร์มเดิม: รายการสมรรถนะ, KPI, ชื่อ/น้ำหนัก KPI ที่กรอกเองยังอยู่) */
+const blankForm = (f: AnnualForm): AnnualForm => ({
+  ...f, comps: f.comps.map((c) => ({ ...c, rating: "" })), kpi: f.kpi.map((k) => ({ ...k, rating: "" })), strengths: "", develop: "", comment: "",
+});
+
 /** แบบประเมิน 1 ฉบับ — ใช้ทั้งหน้าผู้ประเมิน (#/appraisal/:id) และ HR กรอกแทน (#/annual/form/:id/:slot) */
 export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, onSaved, exit, toast, asHr = false, backLabel = "กลับรายชื่อ" }: FormEditorProps) {
   const info = item.info;
@@ -98,8 +107,9 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
   const [form, setForm] = useState<AnnualForm>(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<"submit" | "leave" | null>(null);
+  const [confirm, setConfirm] = useState<"submit" | "leave" | "clear" | null>(null);
   const dirty = !locked && JSON.stringify(form) !== saved;
+  const canClear = hasInput(form) || hasInput(JSON.parse(saved) as AnnualForm);
 
   useEffect(() => {
     if (!dirty) return;
@@ -130,6 +140,21 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
       setForm(f); setSaved(JSON.stringify(f)); setConfirm(null);
       toast(submit ? "ส่งผลการประเมินแล้ว" : "บันทึกร่างแล้ว");
       if (submit) exit(); else then?.();
+    } catch (e) { setConfirm(null); toast(e instanceof Error ? e.message : String(e), "crit"); }
+    finally { setBusy(false); }
+  };
+  /** ล้างข้อมูลเพื่อเริ่มประเมินใหม่: ถ้าเคยบันทึกร่างไว้ จะบันทึกฉบับว่างทับทันที (สถานะยังเป็น "กำลังประเมิน")
+      ถ้ายังไม่เคยบันทึก แค่ล้างบนหน้าจอ (ไม่เรียกฐานข้อมูล → สถานะยังเป็น "ยังไม่เริ่ม") */
+  const clearAll = async () => {
+    const fresh = blankForm(form);
+    const done = () => { setConfirm(null); toast("ล้างข้อมูลแล้ว เริ่มประเมินใหม่ได้"); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    if (!hasInput(JSON.parse(saved) as AnnualForm)) { setForm(fresh); done(); return; }
+    setBusy(true);
+    try {
+      const res = await saveForm(fresh, false);
+      const f = normalizeForm(res.form);
+      onSaved?.(res);
+      setForm(f); setSaved(JSON.stringify(f)); done();
     } catch (e) { setConfirm(null); toast(e instanceof Error ? e.message : String(e), "crit"); }
     finally { setBusy(false); }
   };
@@ -232,6 +257,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
             </div>
             {!locked && (
               <div className="flex flex-wrap gap-2 justify-end mt-4">
+                <Button variant="danger" className="sm:mr-auto" disabled={busy || !canClear} onClick={() => setConfirm("clear")}><Eraser size={15} />ล้างข้อมูล</Button>
                 <Button variant="secondary" disabled={busy || !dirty} onClick={() => save(false)}><Pencil size={15} />บันทึกร่าง</Button>
                 <Button variant="leaf" disabled={busy} onClick={trySubmit}><Send size={15} />ส่งผลการประเมิน</Button>
               </div>
@@ -267,6 +293,12 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
         footer={<><Button variant="secondary" onClick={() => setConfirm(null)}>ยกเลิก</Button><Button variant="leaf" disabled={busy} onClick={() => save(true)}><Send size={15} />ยืนยันส่งผล</Button></>}>
         <p className="text-sm text-ink-2">ส่งผลการประเมินของ <b>{fullName}</b>?</p>
         <p className="text-sm text-ink-3 mt-1">{asHr ? "ส่งแล้วผู้ประเมินจะแก้ไม่ได้ (HR เปิดให้แก้ได้อีกครั้งจากหน้าผู้ประเมิน)" : "ส่งแล้วแก้ไขไม่ได้ ถ้าต้องแก้ให้ติดต่อ HR"}</p>
+      </Modal>
+      <Modal open={confirm === "clear"} onClose={() => setConfirm(null)} title="ล้างข้อมูลเพื่อประเมินใหม่"
+        footer={<><Button variant="secondary" onClick={() => setConfirm(null)}>ยกเลิก</Button><Button variant="danger" disabled={busy} onClick={clearAll}><Eraser size={15} />ล้างข้อมูล</Button></>}>
+        <p className="text-sm text-ink-2">ล้างคะแนนสมรรถนะ คะแนน KPI และความเห็นทั้งหมดของ <b>{fullName}</b> เพื่อเริ่มประเมินใหม่?</p>
+        {manual && <p className="text-sm text-ink-3 mt-1">ชื่อตัวชี้วัดและน้ำหนัก KPI ที่กรอกไว้จะยังอยู่ — ลบแถวเองได้ถ้าไม่ต้องการ</p>}
+        <p className="text-sm text-crit mt-2">ข้อมูลที่ล้างแล้วกู้คืนไม่ได้</p>
       </Modal>
       <Modal open={confirm === "leave"} onClose={() => setConfirm(null)} title="ยังไม่ได้บันทึก"
         footer={<>
