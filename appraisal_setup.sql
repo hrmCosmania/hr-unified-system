@@ -32,6 +32,26 @@ create table if not exists public.appr_items (
 );
 create index if not exists appr_items_evaluator on public.appr_items (year, evaluator_code);
 
+-- ผู้ประเมินคนที่ 2 (ถ้ามี): แบบฟอร์ม/สถานะแยกจากผู้ประเมินหลัก · weight2 = น้ำหนักของคนที่ 2 เป็น % (หลัก = 100 - weight2)
+-- ผู้ประเมินสองคนไม่เห็นคะแนนของกันและกัน (appr_my_items ส่งเฉพาะแบบฟอร์มของตัวเอง)
+alter table public.appr_items
+  add column if not exists evaluator2_code text not null default '',
+  add column if not exists weight2 numeric not null default 0,
+  add column if not exists form2 jsonb not null default '{}'::jsonb,
+  add column if not exists status2 text not null default 'none',
+  add column if not exists form2_updated_at timestamptz,
+  add column if not exists form2_updated_by text,
+  add column if not exists submitted2_at timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'appr_items_status2_check') then
+    alter table public.appr_items add constraint appr_items_status2_check check (status2 in ('none', 'draft', 'submitted'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'appr_items_weight2_check') then
+    alter table public.appr_items add constraint appr_items_weight2_check check (weight2 >= 0 and weight2 < 100);
+  end if;
+end $$;
+create index if not exists appr_items_evaluator2 on public.appr_items (year, evaluator2_code);
+
 create table if not exists public.appr_accounts (
   user_id uuid primary key references auth.users (id) on delete cascade,
   emp_code text not null unique,
@@ -97,9 +117,14 @@ begin
   a := public.appr_account();
   if a.must_change then raise exception 'กรุณาเปลี่ยนรหัสผ่านก่อน' using errcode = '42501'; end if;
   select year into y from public.appr_rounds order by year desc limit 1;
-  return coalesce((select jsonb_agg(jsonb_build_object('year', i.year, 'emp_code', i.emp_code, 'info', i.info, 'form', i.form,
-      'status', i.status, 'updated_at', i.form_updated_at, 'submitted_at', i.submitted_at) order by i.info ->> 'name')
-    from public.appr_items i where i.year = y and i.evaluator_code = a.emp_code), '[]'::jsonb);
+  -- role 1 = ผู้ประเมินหลัก · role 2 = ผู้ประเมินคนที่ 2 — ส่งเฉพาะแบบฟอร์มของตัวเอง (ไม่ส่งคะแนนของอีกคน และไม่ส่งน้ำหนัก)
+  return coalesce((select jsonb_agg(jsonb_build_object('year', i.year, 'emp_code', i.emp_code, 'info', i.info,
+      'role', case when i.evaluator_code = a.emp_code then 1 else 2 end,
+      'form', case when i.evaluator_code = a.emp_code then i.form else i.form2 end,
+      'status', case when i.evaluator_code = a.emp_code then i.status else i.status2 end,
+      'updated_at', case when i.evaluator_code = a.emp_code then i.form_updated_at else i.form2_updated_at end,
+      'submitted_at', case when i.evaluator_code = a.emp_code then i.submitted_at else i.submitted2_at end) order by i.info ->> 'name')
+    from public.appr_items i where i.year = y and (i.evaluator_code = a.emp_code or i.evaluator2_code = a.emp_code)), '[]'::jsonb);
 end $$;
 
 -- ค่าคะแนน 1-5 หรือ '' (ยังไม่ให้)
@@ -115,25 +140,30 @@ declare
   a public.appr_accounts; r public.appr_rounds; it public.appr_items;
   comps jsonb := '[]'::jsonb; kpi jsonb := '[]'::jsonb; f jsonb; x jsonb; i int; n int;
   manual boolean; wsum numeric := 0; missing int := 0; nm text; wt numeric;
+  slot int; base jsonb; cur_status text;
 begin
   a := public.appr_account();
   if a.must_change then raise exception 'กรุณาเปลี่ยนรหัสผ่านก่อน' using errcode = '42501'; end if;
   select * into r from public.appr_rounds where year = p_year;
   if r.year is null or not r.open then raise exception 'รอบการประเมินปิดแล้ว แก้ไขไม่ได้'; end if;
   select * into it from public.appr_items where year = p_year and emp_code = p_emp for update;
-  if it.emp_code is null or it.evaluator_code <> a.emp_code then raise exception 'ไม่ได้รับมอบหมายให้ประเมินพนักงานคนนี้' using errcode = '42501'; end if;
-  if it.status = 'submitted' then raise exception 'ส่งผลการประเมินแล้ว ถ้าต้องแก้ไขให้ติดต่อ HR'; end if;
+  if it.emp_code is null or (it.evaluator_code <> a.emp_code and it.evaluator2_code <> a.emp_code) then raise exception 'ไม่ได้รับมอบหมายให้ประเมินพนักงานคนนี้' using errcode = '42501'; end if;
+  -- slot 1 = ผู้ประเมินหลัก (form/status) · slot 2 = ผู้ประเมินคนที่ 2 (form2/status2) — แยกกันเด็ดขาด
+  slot := case when it.evaluator_code = a.emp_code then 1 else 2 end;
+  base := case when slot = 1 then it.form else it.form2 end;
+  cur_status := case when slot = 1 then it.status else it.status2 end;
+  if cur_status = 'submitted' then raise exception 'ส่งผลการประเมินแล้ว ถ้าต้องแก้ไขให้ติดต่อ HR'; end if;
 
   -- สมรรถนะ: โครงสร้างตามที่ HR ตั้ง รับเฉพาะคะแนน
-  n := coalesce(jsonb_array_length(it.form -> 'comps'), 0);
+  n := coalesce(jsonb_array_length(base -> 'comps'), 0);
   for i in 0 .. n - 1 loop
-    x := (it.form -> 'comps' -> i) || jsonb_build_object('rating', public.appr_rating(p_form -> 'comps' -> i -> 'rating'));
+    x := (base -> 'comps' -> i) || jsonb_build_object('rating', public.appr_rating(p_form -> 'comps' -> i -> 'rating'));
     if x ->> 'rating' = '' then missing := missing + 1; end if;
     comps := comps || jsonb_build_array(x);
   end loop;
 
   -- KPI: ถ้ามาจากระบบ (มี code) รับเฉพาะคะแนน · ถ้าทั้งชุดเป็นแบบกรอกเอง รับชื่อ/น้ำหนัก/คะแนน (สูงสุด 20 แถว)
-  manual := not exists (select 1 from jsonb_array_elements(coalesce(it.form -> 'kpi', '[]'::jsonb)) e where coalesce(e ->> 'code', '') <> '');
+  manual := not exists (select 1 from jsonb_array_elements(coalesce(base -> 'kpi', '[]'::jsonb)) e where coalesce(e ->> 'code', '') <> '');
   if manual then
     n := least(coalesce(jsonb_array_length(p_form -> 'kpi'), 0), 20);
     for i in 0 .. n - 1 loop
@@ -146,9 +176,9 @@ begin
     end loop;
     if n = 0 then missing := missing + 1; end if;
   else
-    n := coalesce(jsonb_array_length(it.form -> 'kpi'), 0);
+    n := coalesce(jsonb_array_length(base -> 'kpi'), 0);
     for i in 0 .. n - 1 loop
-      x := (it.form -> 'kpi' -> i) || jsonb_build_object('rating', public.appr_rating(p_form -> 'kpi' -> i -> 'rating'));
+      x := (base -> 'kpi' -> i) || jsonb_build_object('rating', public.appr_rating(p_form -> 'kpi' -> i -> 'rating'));
       wsum := wsum + coalesce((case when (x ->> 'weight') ~ '^\d+(\.\d+)?$' then (x ->> 'weight')::numeric end), 0);
       if x ->> 'rating' = '' then missing := missing + 1; end if;
       kpi := kpi || jsonb_build_array(x);
@@ -159,17 +189,26 @@ begin
     raise exception 'ยังให้คะแนนไม่ครบ (สมรรถนะทุกข้อ + KPI ทุกตัว และน้ำหนัก KPI รวม 100%%)';
   end if;
 
-  f := it.form || jsonb_build_object('comps', comps, 'kpi', kpi,
+  f := base || jsonb_build_object('comps', comps, 'kpi', kpi,
     'strengths', left(coalesce(p_form ->> 'strengths', ''), 4000),
     'develop', left(coalesce(p_form ->> 'develop', ''), 4000),
     'comment', left(coalesce(p_form ->> 'comment', ''), 4000));
-  update public.appr_items set form = f,
-    status = case when p_submit then 'submitted' else 'draft' end,
-    form_updated_at = now(), form_updated_by = 'evaluator:' || a.emp_code,
-    submitted_at = case when p_submit then now() else null end
+  if slot = 1 then
+    update public.appr_items set form = f,
+      status = case when p_submit then 'submitted' else 'draft' end,
+      form_updated_at = now(), form_updated_by = 'evaluator:' || a.emp_code,
+      submitted_at = case when p_submit then now() else null end
+    where year = p_year and emp_code = p_emp
+    returning * into it;
+    return jsonb_build_object('status', it.status, 'updated_at', it.form_updated_at, 'form', it.form);
+  end if;
+  update public.appr_items set form2 = f,
+    status2 = case when p_submit then 'submitted' else 'draft' end,
+    form2_updated_at = now(), form2_updated_by = 'evaluator:' || a.emp_code,
+    submitted2_at = case when p_submit then now() else null end
   where year = p_year and emp_code = p_emp
   returning * into it;
-  return jsonb_build_object('status', it.status, 'updated_at', it.form_updated_at, 'form', it.form);
+  return jsonb_build_object('status', it.status2, 'updated_at', it.form2_updated_at, 'form', it.form2);
 end $$;
 
 -- 4) ฝั่ง HR (แอปหลัก) ---------------------------------------------------------------------------
@@ -177,7 +216,8 @@ end $$;
 -- p_items: [{emp_code, evaluator_code, info, plan:{comps,kpi}, ev?:{...form, status, updatedAt}}]
 create or replace function public.appr_admin_publish(p_round jsonb, p_items jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare y int; x jsonb; ev jsonb; ts timestamptz; cur public.appr_items; up int := 0; hidden int := 0; codes text[];
+declare y int; x jsonb; ev jsonb; ts timestamptz; ev2 jsonb; ts2 timestamptz; ec2 text; w2 numeric;
+  cur public.appr_items; up int := 0; hidden int := 0; codes text[];
 begin
   if not public.appr_is_admin() then raise exception 'เฉพาะ HR' using errcode = '42501'; end if;
   y := (p_round ->> 'year')::int;
@@ -189,15 +229,26 @@ begin
     codes := array_append(codes, x ->> 'emp_code');
     ev := x -> 'ev';
     ts := nullif(ev ->> 'updatedAt', '')::timestamptz;
+    -- ผู้ประเมินคนที่ 2: คนเดียวเป็นทั้งสองบทบาทไม่ได้ · น้ำหนัก 0-99%
+    ev2 := x -> 'ev2';
+    ts2 := nullif(ev2 ->> 'updatedAt', '')::timestamptz;
+    ec2 := coalesce(x ->> 'evaluator2_code', '');
+    if ec2 = coalesce(x ->> 'evaluator_code', '') then ec2 := ''; end if;
+    w2 := case when ec2 = '' then 0 else least(99, greatest(0, coalesce(nullif(x ->> 'weight2', '')::numeric, 0))) end;
     select * into cur from public.appr_items where year = y and emp_code = x ->> 'emp_code' for update;
     if cur.emp_code is null then
-      insert into public.appr_items (year, emp_code, evaluator_code, info, form, status, form_updated_at, form_updated_by, submitted_at)
+      insert into public.appr_items (year, emp_code, evaluator_code, info, form, status, form_updated_at, form_updated_by, submitted_at,
+        evaluator2_code, weight2, form2, status2, form2_updated_at, form2_updated_by, submitted2_at)
       values (y, x ->> 'emp_code', coalesce(x ->> 'evaluator_code', ''), coalesce(x -> 'info', '{}'::jsonb),
         case when ev is not null then ev - 'status' - 'updatedAt' - 'submittedAt' - 'evaluatorId' - 'empId' else coalesce(x -> 'plan', '{}'::jsonb) end,
         case when ev is null then 'none' when ev ->> 'status' = 'submitted' then 'submitted' else 'draft' end,
-        ts, case when ev is null then null else 'hr' end, nullif(ev ->> 'submittedAt', '')::timestamptz);
+        ts, case when ev is null then null else 'hr' end, nullif(ev ->> 'submittedAt', '')::timestamptz,
+        ec2, w2,
+        case when ev2 is not null then ev2 - 'status' - 'updatedAt' - 'submittedAt' - 'evaluatorId' - 'empId' when ec2 <> '' then coalesce(x -> 'plan', '{}'::jsonb) else '{}'::jsonb end,
+        case when ev2 is null then 'none' when ev2 ->> 'status' = 'submitted' then 'submitted' else 'draft' end,
+        ts2, case when ev2 is null then null else 'hr' end, nullif(ev2 ->> 'submittedAt', '')::timestamptz);
     else
-      update public.appr_items set evaluator_code = coalesce(x ->> 'evaluator_code', ''), info = coalesce(x -> 'info', '{}'::jsonb) where year = y and emp_code = cur.emp_code;
+      update public.appr_items set evaluator_code = coalesce(x ->> 'evaluator_code', ''), evaluator2_code = ec2, weight2 = w2, info = coalesce(x -> 'info', '{}'::jsonb) where year = y and emp_code = cur.emp_code;
       if ev is not null and ts is not null and (cur.form_updated_at is null or ts > cur.form_updated_at) then
         -- HR แก้ล่าสุด -> ส่งให้ผู้ประเมินเห็น (ถ้า HR บันทึกเป็นร่าง = เปิดให้ผู้ประเมินแก้ต่อ)
         update public.appr_items set form = ev - 'status' - 'updatedAt' - 'submittedAt' - 'evaluatorId' - 'empId',
@@ -207,13 +258,22 @@ begin
       elsif ev is null and cur.status = 'none' and x ? 'plan' then
         update public.appr_items set form = x -> 'plan' where year = y and emp_code = cur.emp_code;   -- JD/KPI อาจเปลี่ยน
       end if;
+      -- ผู้ประเมินคนที่ 2: กติกาเดียวกัน (ฉบับที่แก้ล่าสุดชนะ · ถ้า HR บันทึกเป็นร่าง = เปิดให้แก้ต่อ)
+      if ev2 is not null and ts2 is not null and (cur.form2_updated_at is null or ts2 > cur.form2_updated_at) then
+        update public.appr_items set form2 = ev2 - 'status' - 'updatedAt' - 'submittedAt' - 'evaluatorId' - 'empId',
+          status2 = case when ev2 ->> 'status' = 'submitted' then 'submitted' else 'draft' end,
+          form2_updated_at = ts2, form2_updated_by = 'hr', submitted2_at = nullif(ev2 ->> 'submittedAt', '')::timestamptz
+        where year = y and emp_code = cur.emp_code;
+      elsif ev2 is null and cur.status2 = 'none' and ec2 <> '' and x ? 'plan' then
+        update public.appr_items set form2 = x -> 'plan' where year = y and emp_code = cur.emp_code;
+      end if;
     end if;
     up := up + 1;
   end loop;
 
   -- คนที่หลุดจากรอบ (ยกเว้น/ลาออก): ยังไม่เริ่ม = ลบ · มีคะแนนแล้ว = ซ่อนจากผู้ประเมิน (เก็บไว้)
   delete from public.appr_items where year = y and status = 'none' and not (emp_code = any (coalesce(codes, '{}')));
-  update public.appr_items set evaluator_code = '' where year = y and evaluator_code <> '' and not (emp_code = any (coalesce(codes, '{}')));
+  update public.appr_items set evaluator_code = '', evaluator2_code = '' where year = y and (evaluator_code <> '' or evaluator2_code <> '') and not (emp_code = any (coalesce(codes, '{}')));
   get diagnostics hidden = row_count;
   return jsonb_build_object('year', y, 'items', up, 'hidden', hidden);
 end $$;
@@ -223,8 +283,10 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 begin
   if not public.appr_is_admin() then raise exception 'เฉพาะ HR' using errcode = '42501'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('emp_code', emp_code, 'evaluator_code', evaluator_code, 'form', form, 'status', status,
-      'updated_at', form_updated_at, 'updated_by', form_updated_by, 'submitted_at', submitted_at))
-    from public.appr_items where year = p_year and form_updated_at is not null), '[]'::jsonb);
+      'updated_at', form_updated_at, 'updated_by', form_updated_by, 'submitted_at', submitted_at,
+      'evaluator2_code', evaluator2_code, 'form2', form2, 'status2', status2,
+      'updated2_at', form2_updated_at, 'updated2_by', form2_updated_by, 'submitted2_at', submitted2_at))
+    from public.appr_items where year = p_year and (form_updated_at is not null or form2_updated_at is not null)), '[]'::jsonb);
 end $$;
 
 create or replace function public.appr_admin_accounts()

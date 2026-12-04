@@ -215,7 +215,21 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   eq('ผลงานดิบรวม 41.5', r.behaviorRaw, 41.5); eq('มีสิทธิ์โบนัสและปรับเงินเดือน', [r.bonusEligible, r.raiseEligible], [true, true]);
   eq('อายุงานไม่ครบ 1 ปี ไม่มีสิทธิ์โบนัส', S.computeResult({ emp: { level: 'S1', hireDate: '2025-06-01' }, ev: { comps, kpi: kpis }, att: {}, discCode: 'none', cycleEnd: '2025-12-31' }).bonusEligible, false);
   eq('ทดลองงานไม่ได้ปรับเงินเดือน', S.computeResult({ emp: { level: 'S1', hireDate: '2020-01-01', status: 'probation' }, ev: { comps, kpi: kpis }, att: {}, discCode: 'none', cycleEnd: '2025-12-31' }).raiseEligible, false);
-  if (!fails) ok('คะแนนประเมินประจำปี: ผ่านการทดสอบ 26 ข้อ (ชุดเดียวกับแอปต้นฉบับ)');
+  // ผู้ประเมิน 2 คน: เฉลี่ยตามน้ำหนัก (S1: สมรรถนะเต็ม 15 + KPI เต็ม 35 = 50)
+  const emp2 = { level: 'S1', hireDate: '2020-01-01' };
+  const two = (ev, ev2, w2) => S.computeResult({ emp: emp2, ev, ev2, w2, att: {}, discCode: 'none', cycleEnd: '2025-12-31' });
+  const all = (n) => ({ comps: comps.map((x) => Object.assign({}, x, { rating: n })), kpi: kpis.map((x) => Object.assign({}, x, { rating: n })) });
+  eq('2 ผู้ประเมินให้คะแนนเท่ากัน = เท่าคนเดียว', two({ comps, kpi: kpis }, { comps, kpi: kpis }, 40).behaviorRaw, 41.5);
+  const b = two(all(5), all(3), 40);
+  eq('หลักให้ 5 / คนที่ 2 ให้ 3 น้ำหนัก 40% = 50×0.6 + 30×0.4 = 42', b.behaviorRaw, 42);
+  eq('เฉลี่ยแล้วถือว่าพร้อมคิดเกรด', [b.blended, b.ready], [true, true]);
+  eq('น้ำหนัก 50/50 = 40', two(all(5), all(3), 50).behaviorRaw, 40);
+  const inc = two(all(5), { comps: all(3).comps, kpi: [] }, 40);
+  eq('คนที่ 2 ให้ไม่ครบ = ยังไม่พร้อม (คนหลักครบแล้ว)', [inc.ready, inc.readyPrimary, inc.blended], [false, true, false]);
+  eq('มีคนที่ 2 แต่ยังไม่ส่งอะไรเลย = ยังไม่พร้อม', two(all(5), null, 40).ready, false);
+  eq('ไม่มีคนที่ 2 (w2=0) = เหมือนเดิม', [two(all(5), null, 0).ready, two(all(5), null, 0).behaviorRaw], [true, 50]);
+  eq('น้ำหนักเกิน 99 ถูกจำกัดที่ 99', two(all(5), all(3), 150).second.weight, 99);
+  if (!fails) ok('คะแนนประเมินประจำปี: ผ่านการทดสอบ 34 ข้อ (ชุดเดียวกับแอปต้นฉบับ + ผู้ประเมิน 2 คน)');
 })();
 
 /* ---------- 3d) ขาด ลา มาสาย จากระบบเงินเดือน → รูปแบบบันทึกของระบบ HR ---------- */
