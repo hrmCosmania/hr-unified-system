@@ -374,36 +374,124 @@ button,.btn{font-weight:500!important;letter-spacing:-.006em}.btn-primary,.btn-g
 .org-card .org-name{font-size:11.5px;line-height:1.45}.org-card .org-dept{font-size:10.5px;font-weight:500}
 @media(max-width:600px){.brand h1{font-size:17px!important}body{letter-spacing:0}.card h2{font-size:15.5px}}
 </style>
+<style id="login-v2">
+/* ===== หน้าล็อกอินแบบสองฝั่ง (ฝั่งซ้ายแบรนด์ / ฝั่งขวาการ์ดล็อกอิน) — เฉพาะหน้าตา ไม่แตะ logic ===== */
+html body #authGate#authGate.hidden{display:none!important}
+html body #authGate#authGate:not(.hidden){display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(24px,4vw,64px)!important;padding:clamp(16px,3vw,48px)!important;overflow:auto!important;font-family:'Prompt','IBM Plex Sans Thai',system-ui,sans-serif!important;
+  background:
+   linear-gradient(90deg,rgba(255,255,255,.0) 0 11%,rgba(147,197,253,.22) 11% 11.4%,rgba(255,255,255,0) 11.4% 30%,rgba(147,197,253,.2) 30% 30.4%,rgba(255,255,255,0) 30.4% 52%,rgba(147,197,253,.2) 52% 52.4%,rgba(255,255,255,0) 52.4%),
+   radial-gradient(900px 520px at 18% 12%,#fff 0,rgba(255,255,255,0) 70%),
+   radial-gradient(700px 500px at 100% 100%,#7dd3fc 0,rgba(125,211,252,0) 65%),
+   linear-gradient(160deg,#eaf4ff 0,#d6e9fb 55%,#bfdcf7 100%)!important}
+html body #authGate#authGate .auth-hero{flex:1 1 56%!important;max-width:760px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;color:#063B78!important;min-width:0!important}
+html body #authGate#authGate .ah-top{display:flex!important;align-items:center!important;gap:18px!important}
+html body #authGate#authGate .ah-logo,html body #authGate#authGate .auth-gate-brand{position:relative!important;width:64px!important;height:64px!important;border-radius:18px!important;background:linear-gradient(145deg,#1d4ed8,#063B78)!important;color:#fff!important;font-weight:800!important;font-size:26px!important;letter-spacing:-.02em!important;display:flex!important;align-items:center!important;justify-content:center!important;box-shadow:0 10px 24px -8px rgba(11,42,107,.55)!important}
+html body #authGate#authGate .ah-logo svg,html body #authGate#authGate .auth-gate-brand svg{position:absolute!important;left:50%!important;bottom:9px!important;width:36px!important;height:9px!important;transform:translateX(-50%)!important}
+html body #authGate#authGate .ah-rule{width:1px!important;height:44px!important;background:#9db4d6!important}
+html body #authGate#authGate .ah-tag{font-size:18px!important;color:#063B78!important}html body #authGate#authGate .ah-tag i{color:#00B8D9!important;font-style:normal!important;margin:0 3px!important}
+html body #authGate#authGate .ah-title{margin:clamp(14px,3vh,34px) 0 0!important;font-size:clamp(34px,4.6vw,60px)!important;font-weight:700!important;line-height:1.15!important;color:#063B78!important;letter-spacing:-.01em!important}
+html body #authGate#authGate .ah-title b{color:#00B8D9!important}
+html body #authGate#authGate .ah-lead{margin:10px 0 0!important;font-size:clamp(17px,2vw,26px)!important;line-height:1.5!important;color:#063B78!important;position:relative!important}
+html body #authGate#authGate .ah-lead svg{display:block!important;width:180px!important;height:24px!important;margin:-2px 0 0 clamp(60px,10vw,170px)!important}
+html body #authGate#authGate .ah-people{width:min(100%,520px)!important;margin:clamp(6px,2vh,22px) 0 0!important;filter:drop-shadow(0 18px 24px rgba(11,42,107,.18))!important}
+html body #authGate#authGate .ah-cards{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:14px!important;width:100%!important;max-width:640px!important;margin-top:-30px!important;position:relative!important}
+html body #authGate#authGate .ah-card{background:rgba(255,255,255,.62)!important;-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;border:1px solid rgba(255,255,255,.8)!important;border-radius:18px!important;padding:14px 12px 13px!important;text-align:center!important;box-shadow:0 10px 26px -14px rgba(11,42,107,.35)!important}
+html body #authGate#authGate .ah-card svg{width:30px!important;height:30px!important;fill:none!important;stroke:#00B8D9!important;stroke-width:1.6!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+html body #authGate#authGate .ah-card b{display:block!important;font-size:14px!important;color:#063B78!important;margin-top:2px!important}
+html body #authGate#authGate .ah-card small{display:block!important;font-size:11.5px!important;line-height:1.45!important;color:#4A6285!important;margin-top:3px!important}
+html body #authGate#authGate .ah-script{margin:clamp(12px,3vh,30px) 0 0 clamp(20px,4vw,60px)!important;font-family:'Segoe Script','Snell Roundhand','Brush Script MT','Bradley Hand',cursive!important;font-style:italic!important;font-size:22px!important;color:#12337a!important}
+html body #authGate#authGate .auth-gate-box{flex:0 1 480px!important;width:100%!important;max-width:480px!important;box-sizing:border-box!important;background:#fff!important;border:0!important;border-radius:36px!important;padding:clamp(28px,4vw,44px) clamp(24px,3.4vw,44px)!important;box-shadow:0 30px 70px -24px rgba(11,42,107,.35)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-align:center!important;color:#063B78!important}
+html body #authGate#authGate .auth-gate-brand{width:76px!important;height:76px!important;margin:0 auto 18px!important;border-radius:22px!important;font-size:30px!important}
+html body #authGate#authGate .auth-gate-brand svg{width:44px!important;bottom:11px!important}
+html body #authGate#authGate .auth-gate-box h2{margin:0 0 8px!important;font-size:clamp(22px,2.4vw,28px)!important;font-weight:700!important;color:#063B78!important}
+html body #authGate#authGate .auth-gate-sub{margin:0 0 26px!important;font-size:14.5px!important;color:#4A6285!important}
+html body #authGate#authGate .ag-field{text-align:left!important;margin:0 0 18px!important}
+html body #authGate#authGate .ag-field label{display:flex!important;align-items:center!important;gap:10px!important;margin:0 0 9px!important;font-size:16px!important;font-weight:600!important;color:#063B78!important}
+html body #authGate#authGate .ag-field label svg{width:24px!important;height:24px!important;fill:none!important;stroke:#063B78!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;flex:none!important}
+html body #authGate#authGate .ag-field input{display:block!important;width:100%!important;box-sizing:border-box!important;height:56px!important;padding:0 18px!important;border-radius:18px!important;border:1.5px solid #dbe5f2!important;background:#f3f7fc!important;color:#063B78!important;font-size:16px!important;box-shadow:inset 0 2px 4px rgba(11,42,107,.05)!important;outline:none!important;transition:border-color .15s,box-shadow .15s,background .15s!important}
+html body #authGate#authGate .ag-field input::placeholder{color:#8aa0bf!important}
+html body #authGate#authGate .ag-field input:focus{border-color:#00B8D9!important;background:#fff!important;box-shadow:0 0 0 4px rgba(0,184,217,.18)!important}
+html body #authGate#authGate .ag-pw{position:relative!important}html body #authGate#authGate .ag-pw input{padding-right:56px!important}
+html body #authGate#authGate .ag-eye{position:absolute!important;right:8px!important;top:50%!important;transform:translateY(-50%)!important;width:42px!important;height:42px!important;padding:0!important;border-radius:12px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:#063B78!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important}
+html body #authGate#authGate .ag-eye:hover{background:rgba(0,184,217,.1)!important}
+html body #authGate#authGate .ag-eye svg{width:24px!important;height:24px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+html body #authGate#authGate .ag-eye:not(.on) .slash{display:block!important}html body #authGate#authGate .ag-eye.on .slash{display:none!important}
+html body #authGate#authGate .auth-gate-error{min-height:18px!important;margin:2px 0 6px!important;font-size:13px!important;color:#b42323!important;text-align:left!important}
+html body #authGate#authGate .ag-submit{width:100%!important;height:60px!important;margin:6px 0 0!important;border:0!important;border-radius:999px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;font-size:19px!important;font-weight:600!important;color:#fff!important;cursor:pointer!important;background:linear-gradient(90deg,#00B8D9,#0877C9 55%,#063B78)!important;box-shadow:0 14px 26px -12px rgba(2,132,199,.75)!important;transition:transform .12s,box-shadow .12s,filter .12s!important}
+html body #authGate#authGate .ag-submit:hover{filter:brightness(1.05)!important;transform:translateY(-1px)!important}
+html body #authGate#authGate .ag-submit:active{transform:translateY(0)!important}
+html body #authGate#authGate .ag-submit svg{width:22px!important;height:22px!important;fill:none!important;stroke:#fff!important;stroke-width:2.2!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+html body #authGate#authGate .auth-gate-status{min-height:16px!important;margin-top:14px!important;font-size:12.5px!important;color:#4A6285!important}
+html body #authGate#authGate .auth-gate-loading{color:#063B78!important}
+html.auth-checking #authGate#authGate .auth-hero{display:none!important}
+@media(max-width:900px){
+  html body #authGate#authGate{flex-direction:column!important;justify-content:flex-start!important;padding:20px 16px 32px!important;gap:18px!important}
+  html body #authGate#authGate .auth-hero{flex:none!important;width:100%!important;align-items:center!important;text-align:center!important}
+  html body #authGate#authGate .ah-top{justify-content:center!important}html body #authGate#authGate .ah-logo{width:48px!important;height:48px!important;font-size:20px!important;border-radius:14px!important}html body #authGate#authGate .ah-logo svg{width:28px!important;bottom:7px!important}html body #authGate#authGate .ah-rule{height:32px!important}html body #authGate#authGate .ah-tag{font-size:15px!important}
+  html body #authGate#authGate .ah-title{margin-top:12px!important;font-size:32px!important}html body #authGate#authGate .ah-lead{font-size:16px!important;margin-top:6px!important}html body #authGate#authGate .ah-lead svg,html body #authGate#authGate .ah-people,html body #authGate#authGate .ah-cards,html body #authGate#authGate .ah-script{display:none!important}
+  html body #authGate#authGate .auth-gate-box{flex:none!important;border-radius:28px!important}
+  html body #authGate#authGate .auth-gate-brand{display:none!important}
+}
+@media(min-width:901px) and (max-height:760px){html body #authGate#authGate .ah-people{width:min(100%,380px)!important}html body #authGate#authGate .ah-cards{margin-top:-20px!important}}
+@media(prefers-reduced-motion:reduce){html body #authGate#authGate .ag-submit{transition:none!important}}
+html body #authGate#authGate .ag-pane{display:none!important}
+html body #authGate#authGate .auth-gate-box[data-mode=login] .ag-pane[data-pane=login],html body #authGate#authGate .auth-gate-box[data-mode=forgot] .ag-pane[data-pane=forgot],html body #authGate#authGate .auth-gate-box[data-mode=reset] .ag-pane[data-pane=reset]{display:block!important}
+html body #authGate#authGate .ag-row{display:flex!important;justify-content:flex-end!important;margin:-6px 0 4px!important}
+html body #authGate#authGate .ag-link{background:none!important;border:0!important;box-shadow:none!important;padding:4px 2px!important;color:#0877C9!important;font-size:14.5px!important;font-weight:600!important;cursor:pointer!important;border-radius:6px!important}
+html body #authGate#authGate .ag-link:hover{text-decoration:underline!important}
+html body #authGate#authGate .ag-back{display:block!important;margin:14px auto 0!important;color:#4A6285!important;font-weight:500!important}
+html body #authGate#authGate .ag-submit:disabled{opacity:.6!important;cursor:wait!important;transform:none!important}
+html body #authGate#authGate .auth-gate-status{line-height:1.55!important}
+html body #authGate#authGate .ah-photo{display:none!important}
+@media(min-width:901px){
+  html body #authGate#authGate:not(.hidden){padding:0!important;gap:0!important;justify-content:flex-start!important;align-items:stretch!important;background:linear-gradient(160deg,#F3F9FF 0,#EAF4FF 50%,#D9ECFF 100%)!important}
+  html body #authGate#authGate .auth-hero{flex:0 0 50vw!important;width:50vw!important;max-width:50vw!important;min-height:max(100vh,680px)!important;position:relative!important;overflow:hidden!important;background:linear-gradient(180deg,#e2f0fe 0,#e2f0fe 50%,#004589 50%,#014f92 100%)!important}
+  html body #authGate#authGate .auth-hero>:not(.ah-photo){display:none!important}
+  /* ภาพเต็มครึ่งซ้าย: ขยายให้เต็มความสูง แต่บังคับให้เห็นช่วงเนื้อหา (โลโก้ → การ์ด 3 ใบ) ครบเสมอ */
+  html body #authGate#authGate .ah-photo{--w:min(max(calc(max(100vh,680px) * 1.7768),calc(50vw * 1.8475)),calc(50vw * 2.2));display:block!important;position:absolute!important;width:var(--w)!important;aspect-ratio:1672/941!important;height:auto!important;left:calc(var(--w) * -0.0568)!important;top:50%!important;transform:translateY(-50%)!important;background:url(/login-assets/login-hero.webp) 0 0/100% 100% no-repeat!important}
+  html body #authGate#authGate .auth-hero::after{content:''!important;position:absolute!important;inset:0 0 0 auto!important;width:10%!important;background:linear-gradient(90deg,rgba(234,244,255,0),#EAF4FF)!important;pointer-events:none!important}
+  html body #authGate#authGate .auth-gate-box{flex:0 0 auto!important;width:clamp(380px,36.5vw,520px)!important;max-width:520px!important;margin:auto!important;align-self:center!important;border-radius:28px!important}
+}
+@media(min-width:901px) and (max-height:860px){
+  html body #authGate#authGate .auth-gate-box{padding:26px 36px 22px!important}
+  html body #authGate#authGate .auth-gate-brand{width:60px!important;height:60px!important;margin-bottom:12px!important;font-size:24px!important;border-radius:18px!important}
+  html body #authGate#authGate .auth-gate-brand svg{width:34px!important;bottom:8px!important}
+  html body #authGate#authGate .auth-gate-sub{margin-bottom:18px!important}
+  html body #authGate#authGate .ag-field{margin-bottom:12px!important}
+  html body #authGate#authGate .ag-field input{height:50px!important}
+  html body #authGate#authGate .ag-submit{height:54px!important}
+}
+html body #authGate#authGate .ag-row{justify-content:space-between!important;align-items:center!important;margin:-2px 0 6px!important;gap:12px!important}
+html body #authGate#authGate .ag-check{display:inline-flex!important;align-items:center!important;gap:10px!important;font-size:14.5px!important;color:#063B78!important;cursor:pointer!important;user-select:none!important;margin:0!important;font-weight:500!important}
+html body #authGate#authGate .ag-check input{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;pointer-events:none!important}
+html body #authGate#authGate .ag-box{width:22px!important;height:22px!important;border-radius:6px!important;border:2px solid #0877C9!important;background:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;flex:none!important;transition:background .15s!important}
+html body #authGate#authGate .ag-box svg{width:15px!important;height:15px!important;fill:none!important;stroke:#fff!important;stroke-width:3!important;stroke-linecap:round!important;stroke-linejoin:round!important;opacity:0!important}
+html body #authGate#authGate .ag-check input:checked+.ag-box{background:#0877C9!important}
+html body #authGate#authGate .ag-check input:checked+.ag-box svg{opacity:1!important}
+html body #authGate#authGate .ag-check input:focus-visible+.ag-box{box-shadow:0 0 0 4px rgba(0,184,217,.25)!important}
+html body #authGate#authGate .ag-foot{display:flex!important;align-items:center!important;gap:16px!important;margin-top:16px!important;font-size:13.5px!important;color:#063B78!important;font-weight:500!important}
+html body #authGate#authGate .ag-foot::before,html body #authGate#authGate .ag-foot::after{content:''!important;flex:1!important;height:1px!important;background:#cfdcec!important}
+html body #authGate#authGate .auth-gate-box[data-mode=reset] .ag-foot,html body #authGate#authGate .auth-gate-box[data-mode=forgot] .ag-foot{margin-top:10px!important}
+</style>
 </head>
 <body>
 <div id="authGate" class="auth-gate">
   <div class="auth-gate-loading" id="authGateLoading" role="status" aria-live="polite"><div class="agl-mark">HR</div><div class="agl-spin" aria-hidden="true"></div><div class="agl-text" id="authGateLoadingText">กำลังโหลดข้อมูล…</div></div>
-  <div class="auth-hero" aria-hidden="false">
+  <div class="auth-hero">
+    <div class="ah-photo" role="img" aria-label="ระบบ HR รวมศูนย์ — เชื่อมโยงทุกคนในองค์กร สู่การเติบโตไปด้วยกัน · People First | Growth Together | A Better Workplace · สำหรับพนักงาน ผู้จัดการ และผู้บริหาร"></div>
     <div class="ah-top"><div class="ah-logo">HR<svg viewBox="0 0 40 10" aria-hidden="true"><path d="M3 3c8 8 24 8 34-2" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/></svg></div><div class="ah-rule"></div><div class="ah-tag">People <i>·</i> Growth <i>·</i> Together</div></div>
     <h1 class="ah-title">ระบบ <b>HR</b> รวมศูนย์</h1>
     <p class="ah-lead">เชื่อมโยงทุกคนในองค์กร<br>สู่การเติบโตไปด้วยกัน<svg viewBox="0 0 180 24" aria-hidden="true"><path d="M2 20C50 24 120 14 178 2" fill="none" stroke="#22b8cf" stroke-width="2.2" stroke-linecap="round"/></svg></p>
-    <svg class="ah-people" viewBox="0 0 520 250" aria-hidden="true">
-      <defs><linearGradient id="ahG1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#172554"/></linearGradient><linearGradient id="ahG2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93c5fd"/><stop offset="1" stop-color="#60a5fa"/></linearGradient><linearGradient id="ahG3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dbeafe"/></linearGradient></defs>
-      <g><path d="M10 250c0-62 38-96 92-96s92 34 92 96z" fill="url(#ahG1)"/><circle cx="102" cy="96" r="42" fill="#f6d2b8"/><path d="M60 92c-2-44 30-62 60-56 30 4 44 28 38 56-8-22-24-32-50-32s-40 12-48 32z" fill="#1b1b2f"/></g>
-      <g><path d="M326 250c0-62 38-96 92-96s92 34 92 96z" fill="url(#ahG2)"/><circle cx="418" cy="100" r="40" fill="#f6d2b8"/><path d="M376 100c-6-46 26-66 56-58 30 8 38 40 28 70-4-26-14-44-38-44s-40 12-46 32z" fill="#1b1b2f"/><path d="M458 104c26 6 38 40 30 70l-16-6c6-22-2-44-14-50z" fill="#1b1b2f"/></g>
-      <g><path d="M140 250c0-66 42-100 100-100s100 34 100 100z" fill="url(#ahG3)"/><circle cx="240" cy="108" r="44" fill="#f8d9c4"/><path d="M194 112c-8-52 28-72 58-66 32 6 44 38 34 66-6-24-18-40-44-40s-40 14-48 40z" fill="#3a2a22"/><circle cx="228" cy="112" r="3" fill="#3a2a22"/><circle cx="254" cy="112" r="3" fill="#3a2a22"/><path d="M228 128c8 8 18 8 26 0" fill="none" stroke="#c0564a" stroke-width="3" stroke-linecap="round"/></g>
-    </svg>
-    <div class="ah-cards">
-      <div class="ah-card"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><path d="M6.5 19c0-3.2 2.4-5.2 5.5-5.2s5.5 2 5.5 5.2M1.8 18.5c0-2.4 1.6-3.9 3.7-3.9M22.2 18.5c0-2.4-1.6-3.9-3.7-3.9"/></svg><b>สำหรับพนักงาน</b><small>ดูข้อมูล จัดการสิทธิ์<br>และพัฒนาตนเอง</small></div>
-      <div class="ah-card"><svg viewBox="0 0 24 24"><circle cx="9.5" cy="7.5" r="3.3"/><path d="M3 20c0-3.6 2.8-6 6.5-6 1.4 0 2.6.3 3.6.9M17.5 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/></svg><b>สำหรับผู้จัดการ</b><small>บริหารทีมและติดตาม<br>ผลการทำงาน</small></div>
-      <div class="ah-card"><svg viewBox="0 0 24 24"><path d="M3.5 8l4.5 4 4-6.5 4 6.5 4.5-4-1.8 10.5H5.3zM5.5 21h13"/></svg><b>สำหรับผู้บริหาร</b><small>มองเห็นภาพรวมองค์กร<br>ด้วยข้อมูลเชิงลึก</small></div>
-    </div>
-    <div class="ah-script">Building a Better Workplace</div>
   </div>
   <div class="auth-gate-box" id="authGateBox" data-mode="login">
     <div class="auth-gate-brand">HR<svg viewBox="0 0 40 10" aria-hidden="true"><path d="M3 3c8 8 24 8 34-2" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/></svg></div>
     <h2 id="agTitle">เข้าสู่ระบบ HR รวมศูนย์</h2>
-    <p class="auth-gate-sub" id="agSub">ล็อกอินด้วยบัญชี HR เพื่อเข้าถึงฐานข้อมูลกลาง</p>
+    <p class="auth-gate-sub" id="agSub">ล็อกอินด้วยอีเมล HR เพื่อเข้าสู่ฐานข้อมูลกลาง</p>
     <div class="ag-pane" data-pane="login">
     <div class="field ag-field"><label for="authGateEmail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>อีเมล</label><input id="authGateEmail" type="email" autocomplete="username" placeholder="example@company.com"></div>
     <div class="field ag-field"><label for="authGatePassword"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5M12 14.5v2.5"/></svg>รหัสผ่าน</label>
       <div class="ag-pw"><input id="authGatePassword" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน"><button type="button" class="ag-eye" id="authGateEye" aria-label="แสดงรหัสผ่าน" aria-pressed="false" onclick="var i=document.getElementById('authGatePassword'),h=i.type==='password';i.type=h?'text':'password';this.setAttribute('aria-pressed',h);this.setAttribute('aria-label',h?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');this.classList.toggle('on',h)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div></div>
-    <div class="ag-row"><button type="button" class="ag-link" onclick="authGateMode('forgot')">ลืมรหัสผ่าน?</button></div>
+    <div class="ag-row"><label class="ag-check" for="authGateRemember"><input type="checkbox" id="authGateRemember" checked><span class="ag-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>จดจำการเข้าสู่ระบบ</label><button type="button" class="ag-link" onclick="authGateMode('forgot')">ลืมรหัสผ่าน?</button></div>
     </div>
     <div class="ag-pane" data-pane="forgot">
     <div class="field ag-field"><label for="authGateForgotEmail"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>อีเมลที่ใช้เข้าระบบ</label><input id="authGateForgotEmail" type="email" autocomplete="username" placeholder="example@company.com"></div>
@@ -424,6 +512,7 @@ button,.btn{font-weight:500!important;letter-spacing:-.006em}.btn-primary,.btn-g
     <button class="btn-primary ag-submit" type="button" id="authGateResetBtn" onclick="authGateSaveNewPassword()"><span>บันทึกรหัสผ่านใหม่</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
     </div>
     <div id="authGateStatus" class="auth-gate-status"></div>
+    <div class="ag-foot"><span>HR for a Better Tomorrow</span></div>
   </div>
 </div>
 <div class="gs-bg"></div>
@@ -7018,6 +7107,7 @@ body{background:transparent!important}
     supabaseClient.auth.signInWithPassword({email:email, password:password}).then(function(res){
       setAuthStatus('');
       if(res.error){ setAuthError('เข้าสู่ระบบไม่สำเร็จ: ' + res.error.message); return; }
+      authGateRememberApply();
       onAuthenticated();
     });
   };
@@ -7065,7 +7155,7 @@ body{background:transparent!important}
 
   /* ---------- ลืมรหัสผ่าน (Supabase: ส่งลิงก์ทางอีเมล → เปิดลิงก์ → ตั้งรหัสผ่านใหม่) ---------- */
   var AG_TEXT = {
-    login:  ['เข้าสู่ระบบ HR รวมศูนย์', 'ล็อกอินด้วยบัญชี HR เพื่อเข้าถึงฐานข้อมูลกลาง'],
+    login:  ['เข้าสู่ระบบ HR รวมศูนย์', 'ล็อกอินด้วยอีเมล HR เพื่อเข้าสู่ฐานข้อมูลกลาง'],
     forgot: ['ลืมรหัสผ่าน', 'กรอกอีเมลที่ใช้เข้าระบบ เราจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้'],
     reset:  ['ตั้งรหัสผ่านใหม่', 'กรอกรหัสผ่านใหม่ที่ต้องการใช้ แล้วกดบันทึก']
   };
@@ -7114,12 +7204,27 @@ body{background:transparent!important}
   ['authGateNewPw','authGateNewPw2'].forEach(function(id){ document.getElementById(id).addEventListener('keydown', function(e){ if(e.key==='Enter') authGateSaveNewPassword(); }); });
   document.getElementById('authGateForgotEmail').addEventListener('keydown', function(e){ if(e.key==='Enter') authGateSendReset(); });
 
+  /* จดจำการเข้าสู่ระบบ: ไม่ติ๊ก = ปิดเบราว์เซอร์แล้วต้องล็อกอินใหม่
+     (คุกกี้ hr_auth_alive ไม่มีวันหมดอายุ → เบราว์เซอร์ลบเองเมื่อปิด; ใช้ร่วมกันทุกแท็บ) */
+  var REMEMBER_OFF_KEY = 'hr_auth_noremember';
+  function authAliveCookie(){ return /(?:^|;\s*)hr_auth_alive=1/.test(document.cookie); }
+  window.authGateRememberApply = function(){
+    var cb = document.getElementById('authGateRemember');
+    try{
+      if(cb && !cb.checked){ localStorage.setItem(REMEMBER_OFF_KEY, '1'); document.cookie = 'hr_auth_alive=1; path=/; SameSite=Lax'; }
+      else { localStorage.removeItem(REMEMBER_OFF_KEY); document.cookie = 'hr_auth_alive=; path=/; max-age=0; SameSite=Lax'; }
+    }catch(e){}
+  };
+  var forgetSession = false;
+  try{ forgetSession = localStorage.getItem(REMEMBER_OFF_KEY) === '1' && !authAliveCookie() && !window.__hrAuthRecovery; }catch(e){}
+  if(forgetSession){ try{ localStorage.removeItem(REMEMBER_OFF_KEY); }catch(e){} }
+
   setSyncLabel('กำลังตรวจสอบสถานะเข้าสู่ระบบ...');
   // เครือข่ายช้า: บอกผู้ใช้ · ถ้าตรวจ session ไม่เสร็จใน 15 วินาที ให้แสดงฟอร์มล็อกอิน (ถ้ามี session แล้ว รอโหลดข้อมูลต่อ)
   var slowTimer = setTimeout(function(){ var t = document.getElementById('authGateLoadingText'); if(t) t.textContent = 'เครือข่ายช้า กำลังโหลดข้อมูล…'; }, 4000);
   var sessionKnown = false;
   var giveUpTimer = setTimeout(function(){ if(!sessionKnown) showAuthGate(); }, 15000);
-  supabaseClient.auth.getSession().then(function(res){
+  (forgetSession ? supabaseClient.auth.signOut({ scope: 'local' }).catch(function(){}) : Promise.resolve()).then(function(){ return supabaseClient.auth.getSession(); }).then(function(res){
     sessionKnown = true;
     if(window.__hrAuthLinkError && !(res.data && res.data.session)){
       clearTimeout(slowTimer); clearTimeout(giveUpTimer); setSyncLabel('ยังไม่ได้เข้าสู่ระบบ'); showAuthGate(); authGateMode('forgot');
@@ -13461,75 +13566,6 @@ html.theme-soft body :is(.badge.CIL,.badge.active){background:#E3F6F7!important;
 html.theme-soft body .cf-btn.active[data-c="CMN"]{background:var(--corp-blue-1)!important;color:#fff!important}
 html.theme-soft body .cf-btn.active[data-c="CIL"]{background:var(--corp-teal-1)!important;color:#fff!important}
 html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!important;color:#fff!important}
-</style>
-<style id="login-v2">
-/* ===== หน้าล็อกอินแบบสองฝั่ง (ฝั่งซ้ายแบรนด์ / ฝั่งขวาการ์ดล็อกอิน) — เฉพาะหน้าตา ไม่แตะ logic ===== */
-html body #authGate#authGate.hidden{display:none!important}
-html body #authGate#authGate:not(.hidden){display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(24px,4vw,64px)!important;padding:clamp(16px,3vw,48px)!important;overflow:auto!important;font-family:'IBM Plex Sans Thai','Prompt',system-ui,sans-serif!important;
-  background:
-   linear-gradient(90deg,rgba(255,255,255,.0) 0 11%,rgba(147,197,253,.22) 11% 11.4%,rgba(255,255,255,0) 11.4% 30%,rgba(147,197,253,.2) 30% 30.4%,rgba(255,255,255,0) 30.4% 52%,rgba(147,197,253,.2) 52% 52.4%,rgba(255,255,255,0) 52.4%),
-   radial-gradient(900px 520px at 18% 12%,#fff 0,rgba(255,255,255,0) 70%),
-   radial-gradient(700px 500px at 100% 100%,#7dd3fc 0,rgba(125,211,252,0) 65%),
-   linear-gradient(160deg,#eaf4ff 0,#d6e9fb 55%,#bfdcf7 100%)!important}
-html body #authGate#authGate .auth-hero{flex:1 1 56%!important;max-width:760px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;color:#0b2a6b!important;min-width:0!important}
-html body #authGate#authGate .ah-top{display:flex!important;align-items:center!important;gap:18px!important}
-html body #authGate#authGate .ah-logo,html body #authGate#authGate .auth-gate-brand{position:relative!important;width:64px!important;height:64px!important;border-radius:18px!important;background:linear-gradient(145deg,#1d4ed8,#0b2a6b)!important;color:#fff!important;font-weight:800!important;font-size:26px!important;letter-spacing:-.02em!important;display:flex!important;align-items:center!important;justify-content:center!important;box-shadow:0 10px 24px -8px rgba(11,42,107,.55)!important}
-html body #authGate#authGate .ah-logo svg,html body #authGate#authGate .auth-gate-brand svg{position:absolute!important;left:50%!important;bottom:9px!important;width:36px!important;height:9px!important;transform:translateX(-50%)!important}
-html body #authGate#authGate .ah-rule{width:1px!important;height:44px!important;background:#9db4d6!important}
-html body #authGate#authGate .ah-tag{font-size:18px!important;color:#0b2a6b!important}html body #authGate#authGate .ah-tag i{color:#0ea5e9!important;font-style:normal!important;margin:0 3px!important}
-html body #authGate#authGate .ah-title{margin:clamp(14px,3vh,34px) 0 0!important;font-size:clamp(34px,4.6vw,60px)!important;font-weight:700!important;line-height:1.15!important;color:#0b2a6b!important;letter-spacing:-.01em!important}
-html body #authGate#authGate .ah-title b{color:#0ea5e9!important}
-html body #authGate#authGate .ah-lead{margin:10px 0 0!important;font-size:clamp(17px,2vw,26px)!important;line-height:1.5!important;color:#0b2a6b!important;position:relative!important}
-html body #authGate#authGate .ah-lead svg{display:block!important;width:180px!important;height:24px!important;margin:-2px 0 0 clamp(60px,10vw,170px)!important}
-html body #authGate#authGate .ah-people{width:min(100%,520px)!important;margin:clamp(6px,2vh,22px) 0 0!important;filter:drop-shadow(0 18px 24px rgba(11,42,107,.18))!important}
-html body #authGate#authGate .ah-cards{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:14px!important;width:100%!important;max-width:640px!important;margin-top:-30px!important;position:relative!important}
-html body #authGate#authGate .ah-card{background:rgba(255,255,255,.62)!important;-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;border:1px solid rgba(255,255,255,.8)!important;border-radius:18px!important;padding:14px 12px 13px!important;text-align:center!important;box-shadow:0 10px 26px -14px rgba(11,42,107,.35)!important}
-html body #authGate#authGate .ah-card svg{width:30px!important;height:30px!important;fill:none!important;stroke:#0ea5e9!important;stroke-width:1.6!important;stroke-linecap:round!important;stroke-linejoin:round!important}
-html body #authGate#authGate .ah-card b{display:block!important;font-size:14px!important;color:#0b2a6b!important;margin-top:2px!important}
-html body #authGate#authGate .ah-card small{display:block!important;font-size:11.5px!important;line-height:1.45!important;color:#3b5683!important;margin-top:3px!important}
-html body #authGate#authGate .ah-script{margin:clamp(12px,3vh,30px) 0 0 clamp(20px,4vw,60px)!important;font-family:'Segoe Script','Snell Roundhand','Brush Script MT','Bradley Hand',cursive!important;font-style:italic!important;font-size:22px!important;color:#12337a!important}
-html body #authGate#authGate .auth-gate-box{flex:0 1 480px!important;width:100%!important;max-width:480px!important;box-sizing:border-box!important;background:#fff!important;border:0!important;border-radius:36px!important;padding:clamp(28px,4vw,44px) clamp(24px,3.4vw,44px)!important;box-shadow:0 30px 70px -24px rgba(11,42,107,.35)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-align:center!important;color:#0b2a6b!important}
-html body #authGate#authGate .auth-gate-brand{width:76px!important;height:76px!important;margin:0 auto 18px!important;border-radius:22px!important;font-size:30px!important}
-html body #authGate#authGate .auth-gate-brand svg{width:44px!important;bottom:11px!important}
-html body #authGate#authGate .auth-gate-box h2{margin:0 0 8px!important;font-size:clamp(22px,2.4vw,28px)!important;font-weight:700!important;color:#0b2a6b!important}
-html body #authGate#authGate .auth-gate-sub{margin:0 0 26px!important;font-size:14.5px!important;color:#3b5683!important}
-html body #authGate#authGate .ag-field{text-align:left!important;margin:0 0 18px!important}
-html body #authGate#authGate .ag-field label{display:flex!important;align-items:center!important;gap:10px!important;margin:0 0 9px!important;font-size:16px!important;font-weight:600!important;color:#0b2a6b!important}
-html body #authGate#authGate .ag-field label svg{width:24px!important;height:24px!important;fill:none!important;stroke:#0b2a6b!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;flex:none!important}
-html body #authGate#authGate .ag-field input{display:block!important;width:100%!important;box-sizing:border-box!important;height:56px!important;padding:0 18px!important;border-radius:18px!important;border:1.5px solid #dbe5f2!important;background:#f3f7fc!important;color:#0b2a6b!important;font-size:16px!important;box-shadow:inset 0 2px 4px rgba(11,42,107,.05)!important;outline:none!important;transition:border-color .15s,box-shadow .15s,background .15s!important}
-html body #authGate#authGate .ag-field input::placeholder{color:#8aa0bf!important}
-html body #authGate#authGate .ag-field input:focus{border-color:#0ea5e9!important;background:#fff!important;box-shadow:0 0 0 4px rgba(14,165,233,.18)!important}
-html body #authGate#authGate .ag-pw{position:relative!important}html body #authGate#authGate .ag-pw input{padding-right:56px!important}
-html body #authGate#authGate .ag-eye{position:absolute!important;right:8px!important;top:50%!important;transform:translateY(-50%)!important;width:42px!important;height:42px!important;padding:0!important;border-radius:12px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:#0b2a6b!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important}
-html body #authGate#authGate .ag-eye:hover{background:rgba(14,165,233,.1)!important}
-html body #authGate#authGate .ag-eye svg{width:24px!important;height:24px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
-html body #authGate#authGate .ag-eye:not(.on) .slash{display:block!important}html body #authGate#authGate .ag-eye.on .slash{display:none!important}
-html body #authGate#authGate .auth-gate-error{min-height:18px!important;margin:2px 0 6px!important;font-size:13px!important;color:#b42323!important;text-align:left!important}
-html body #authGate#authGate .ag-submit{width:100%!important;height:60px!important;margin:6px 0 0!important;border:0!important;border-radius:999px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;font-size:19px!important;font-weight:600!important;color:#fff!important;cursor:pointer!important;background:linear-gradient(90deg,#06b6d4,#0284c7 55%,#0b4fa8)!important;box-shadow:0 14px 26px -12px rgba(2,132,199,.75)!important;transition:transform .12s,box-shadow .12s,filter .12s!important}
-html body #authGate#authGate .ag-submit:hover{filter:brightness(1.05)!important;transform:translateY(-1px)!important}
-html body #authGate#authGate .ag-submit:active{transform:translateY(0)!important}
-html body #authGate#authGate .ag-submit svg{width:22px!important;height:22px!important;fill:none!important;stroke:#fff!important;stroke-width:2.2!important;stroke-linecap:round!important;stroke-linejoin:round!important}
-html body #authGate#authGate .auth-gate-status{min-height:16px!important;margin-top:14px!important;font-size:12.5px!important;color:#3b5683!important}
-html body #authGate#authGate .auth-gate-loading{color:#0b2a6b!important}
-html.auth-checking #authGate#authGate .auth-hero{display:none!important}
-@media(max-width:900px){
-  html body #authGate#authGate{flex-direction:column!important;justify-content:flex-start!important;padding:20px 16px 32px!important;gap:18px!important}
-  html body #authGate#authGate .auth-hero{flex:none!important;width:100%!important;align-items:center!important;text-align:center!important}
-  html body #authGate#authGate .ah-top{justify-content:center!important}html body #authGate#authGate .ah-logo{width:48px!important;height:48px!important;font-size:20px!important;border-radius:14px!important}html body #authGate#authGate .ah-logo svg{width:28px!important;bottom:7px!important}html body #authGate#authGate .ah-rule{height:32px!important}html body #authGate#authGate .ah-tag{font-size:15px!important}
-  html body #authGate#authGate .ah-title{margin-top:12px!important;font-size:32px!important}html body #authGate#authGate .ah-lead{font-size:16px!important;margin-top:6px!important}html body #authGate#authGate .ah-lead svg,html body #authGate#authGate .ah-people,html body #authGate#authGate .ah-cards,html body #authGate#authGate .ah-script{display:none!important}
-  html body #authGate#authGate .auth-gate-box{flex:none!important;border-radius:28px!important}
-  html body #authGate#authGate .auth-gate-brand{display:none!important}
-}
-@media(min-width:901px) and (max-height:760px){html body #authGate#authGate .ah-people{width:min(100%,380px)!important}html body #authGate#authGate .ah-cards{margin-top:-20px!important}}
-@media(prefers-reduced-motion:reduce){html body #authGate#authGate .ag-submit{transition:none!important}}
-html body #authGate#authGate .ag-pane{display:none!important}
-html body #authGate#authGate .auth-gate-box[data-mode=login] .ag-pane[data-pane=login],html body #authGate#authGate .auth-gate-box[data-mode=forgot] .ag-pane[data-pane=forgot],html body #authGate#authGate .auth-gate-box[data-mode=reset] .ag-pane[data-pane=reset]{display:block!important}
-html body #authGate#authGate .ag-row{display:flex!important;justify-content:flex-end!important;margin:-6px 0 4px!important}
-html body #authGate#authGate .ag-link{background:none!important;border:0!important;box-shadow:none!important;padding:4px 2px!important;color:#0284c7!important;font-size:14.5px!important;font-weight:600!important;cursor:pointer!important;border-radius:6px!important}
-html body #authGate#authGate .ag-link:hover{text-decoration:underline!important}
-html body #authGate#authGate .ag-back{display:block!important;margin:14px auto 0!important;color:#3b5683!important;font-weight:500!important}
-html body #authGate#authGate .ag-submit:disabled{opacity:.6!important;cursor:wait!important;transform:none!important}
-html body #authGate#authGate .auth-gate-status{line-height:1.55!important}
 </style>
 </body>
 </html>
