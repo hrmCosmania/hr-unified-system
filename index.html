@@ -13033,40 +13033,115 @@ html.theme-soft #orgChartCanvas .org-card.unassigned{background:#fff!important;b
 </style>
 <style id="app-launcher-style">
 /* หน้าเลือกหมวดงาน (5 แอพย่อย) — ใช้ฐานข้อมูลเดียวกันทั้งหมด */
-#appLauncher{display:none;padding:118px 28px 56px;max-width:1320px;margin:0 auto;color:var(--v4-text)}
+/* ===== หน้ารวมแอพ (Launcher) — หัวเว็บขาว + hero ฟ้า + การ์ดโมดูล + คลื่นท้ายหน้า (ตามรูปอ้างอิง) ===== */
+#appLauncher{display:none;max-width:none;margin:0;padding:0;color:#0b2b5c;position:relative;z-index:1}
 body.app-home #appLauncher{display:block}
-body.app-home .app-shell{display:none!important}
-@media(max-width:900px){#appLauncher{padding:22px 16px 40px}}
-.al-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
-.al-hero h2{margin:0;font-size:28px;font-weight:800;letter-spacing:-.01em}
-.al-hero p{margin:6px 0 0;color:var(--v4-muted);font-size:15px}
-.al-stats{display:flex;gap:10px;flex-wrap:wrap}
-.al-stat{background:var(--v4-surface);border:1px solid var(--v4-border);border-radius:14px;padding:10px 16px;min-width:110px}
-.al-stat b{display:block;font-size:22px}
-.al-stat span{font-size:12.5px;color:var(--v4-muted)}
-.al-panel{background:var(--v4-surface);border:1px solid var(--v4-border);border-radius:26px;padding:30px 24px 26px}
-.al-panel + .al-panel{margin-top:18px}
-.al-panel h3{margin:0 0 18px;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--v4-muted)}
-.al-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 16px;max-width:980px;margin:0 auto}  /* 4 คอลัมน์ (จอเล็กเหลือ 3) */
-.al-app{position:relative;display:flex!important;flex-direction:column;align-items:center!important;text-align:center!important;gap:0;font-family:inherit;color:inherit;cursor:pointer;
-  background:transparent!important;border:0!important;box-shadow:none!important;padding:6px 4px;border-radius:18px;white-space:normal!important;-webkit-tap-highlight-color:transparent}
-.al-app *{text-align:center!important;white-space:normal!important}
-.al-app img{display:block;width:104px;height:104px;border-radius:24px;box-shadow:0 14px 26px -10px var(--c),0 4px 10px rgba(15,23,42,.14);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
-.al-app:hover img,.al-app:focus-visible img{transform:translateY(-5px) scale(1.04);box-shadow:0 22px 34px -12px var(--c),0 6px 14px rgba(15,23,42,.16)}
-.al-app:active img{transform:scale(.96)}
-.al-app:focus-visible{outline:2px solid var(--c);outline-offset:4px}
-.al-app .al-num{margin-top:14px;font-size:14px;font-weight:800;color:var(--v4-text);opacity:.9}
-.al-app .al-title{font-size:15.5px;font-weight:800;line-height:1.35;margin-top:2px;max-width:200px}
-.al-app .al-en{font-size:12px;color:var(--v4-muted);margin-top:3px;line-height:1.35;max-width:200px}
-.al-app .al-link{position:absolute;top:2px;right:calc(50% - 64px);width:22px;height:22px;border-radius:50%;background:var(--v4-surface);border:1px solid var(--v4-border);font-size:12px;line-height:20px;color:var(--v4-muted)}
-.al-cell{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
-.al-tools{grid-template-columns:repeat(5,minmax(0,1fr))}
-.al-tools .al-app img{width:76px;height:76px;border-radius:18px;box-shadow:0 10px 20px -10px var(--c),0 3px 8px rgba(15,23,42,.12)}
-.al-tools .al-app .al-num{margin-top:10px;font-size:13px}
-.al-tools .al-app .al-title{font-size:14.5px}
-@media(max-width:900px){.al-grid,.al-tools{grid-template-columns:repeat(3,minmax(0,1fr))}.al-panel{padding:22px 10px 20px;border-radius:22px}.al-app img{width:80px;height:80px;border-radius:19px}.al-tools .al-app img{width:64px;height:64px;border-radius:15px}.al-app .al-title{font-size:14px}.al-app .al-link{right:calc(50% - 50px)}}
-@media(max-width:600px){.al-grid{gap:18px 6px}.al-app img{width:70px;height:70px;border-radius:17px}.al-tools .al-app img{width:56px;height:56px;border-radius:14px}.al-app .al-title{font-size:13px}.al-app .al-en{font-size:11px}.al-app .al-link{right:calc(50% - 46px)}}
-@media(max-width:330px){.al-app img{width:60px;height:60px}}  /* คง 3x3 บนจอเล็ก */
+body.app-home .app-shell,body.app-home .topbar,body.app-home .gs-bg,body.app-home .gs-orb{display:none!important}
+html body.app-home{background:#e6f4fd!important;color:#0b2b5c!important}
+#appLauncher *{box-sizing:border-box}
+#appLauncher button{font-family:inherit}
+/* หัวเว็บ */
+.hl-top{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:18px;padding:12px 40px;background:rgba(250,253,255,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 #e3edf8,0 8px 24px -16px rgba(20,90,170,.35)}
+.hl-brand{display:flex;align-items:center;gap:14px;flex:none;padding-right:20px;border-right:2px solid #cfe0f2}
+.hl-logo{position:relative;width:54px;height:54px;border-radius:16px;background:linear-gradient(145deg,#1b86e6,#0a4fb3);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:25px;letter-spacing:-.02em;box-shadow:0 8px 18px -8px rgba(10,79,179,.7)}
+.hl-logo svg{position:absolute;left:12px;right:12px;bottom:8px;width:30px;height:9px}
+.hl-brand b{display:block;font-size:19px;font-weight:700;color:#0b3a7a;line-height:1.2}
+.hl-brand small{display:block;font-size:13px;color:#1b5fb0;margin-top:2px}
+.hl-co{flex:none;font-weight:800;font-size:21px;line-height:1.05;color:#0b3a7a;padding-right:18px;border-right:2px solid #cfe0f2;letter-spacing:.01em}.hl-co i{font-style:normal;color:#e07a1f}
+.hl-nav{display:flex;align-items:center;gap:10px;flex:none;position:relative}
+#appLauncher .hl-pill{display:inline-flex!important;align-items:center;gap:8px;height:52px;padding:0 24px 0 20px;border-radius:999px;border:0!important;font-size:16px;font-weight:600;cursor:pointer;white-space:nowrap;box-shadow:none}
+#appLauncher .hl-pill.home{background:linear-gradient(135deg,#1479dc,#0a56bd)!important;color:#fff!important;box-shadow:0 8px 18px -8px rgba(10,86,189,.8)!important}
+#appLauncher .hl-pill.all{background:#eef5fc!important;color:#0b3a7a!important}
+#appLauncher .hl-pill svg{width:22px;height:22px;flex:none}
+.hl-menu{position:absolute;z-index:80;top:calc(100% + 10px);background:#fff;border:1px solid #dbe8f5;border-radius:18px;box-shadow:0 24px 50px -16px rgba(10,60,130,.35);padding:8px;min-width:300px;max-height:min(70vh,520px);overflow:auto}
+.hl-menu[hidden]{display:none}
+#appLauncher .hl-menu button{display:flex!important;align-items:center;gap:12px;width:100%;text-align:left;border:0!important;background:transparent!important;padding:9px 12px;border-radius:12px;cursor:pointer;color:#0b2b5c!important;font-size:14.5px;font-weight:600;box-shadow:none!important}
+#appLauncher .hl-menu button:hover,#appLauncher .hl-menu button:focus-visible{background:#eef5fc!important;outline:none}
+.hl-menu img{width:34px;height:34px;border-radius:10px;flex:none}
+.hl-menu small{display:block;font-weight:400;font-size:12px;color:#5a7595}
+.hl-menu .hl-n{font-size:12px;font-weight:700;color:#1b7fe0;width:20px;flex:none}
+.hl-search{position:relative;flex:1 1 auto;min-width:0;max-width:520px;margin-left:8px;padding-left:20px;border-left:2px solid #cfe0f2}
+.hl-search>svg{position:absolute;left:38px;top:50%;transform:translateY(-50%);width:22px;height:22px;color:#1b6fcf;pointer-events:none}
+#appLauncher .hl-search input{width:100%;height:52px;border-radius:999px;border:1px solid transparent;background:#eef5fc!important;padding:0 20px 0 52px;font-size:15px;color:#0b2b5c;outline:none;box-shadow:none!important}
+#appLauncher .hl-search input::placeholder{color:#8fa6c2}
+#appLauncher .hl-search input:focus{border-color:#7fb4ec;background:#fff!important;box-shadow:0 0 0 4px rgba(27,134,230,.14)!important}
+.hl-search .hl-menu{left:20px;right:0;min-width:0}
+.hl-search .hl-menu .hl-none{padding:12px 14px;color:#5a7595;font-size:14px}
+.hl-right{display:flex;align-items:center;gap:14px;margin-left:auto;flex:none;position:relative}
+#appLauncher .hl-bell{position:relative;width:54px;height:54px;border-radius:50%;border:0!important;background:#eef5fc!important;color:#1b6fcf!important;display:flex!important;align-items:center;justify-content:center;cursor:pointer;box-shadow:none!important;padding:0}
+.hl-bell svg{width:26px;height:26px}
+.hl-bell i{position:absolute;top:4px;right:2px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef3b3b;color:#fff;font-style:normal;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.hl-bell i[hidden]{display:none}
+#appLauncher .hl-user{display:flex!important;align-items:center;gap:12px;border:0!important;background:transparent!important;cursor:pointer;padding:2px 4px;color:#0b2b5c!important;text-align:left;box-shadow:none!important}
+.hl-avatar{width:54px;height:54px;border-radius:50%;background:linear-gradient(145deg,#4aa6f0,#1b5fc4);color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 4px 12px -4px rgba(10,80,170,.5)}
+.hl-user b{display:block;font-size:16px;font-weight:700;line-height:1.25;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hl-user small{display:block;font-size:12.5px;color:#5a7595}
+.hl-user svg{width:18px;height:18px;color:#0b2b5c;flex:none}
+.hl-right .hl-menu{right:0;min-width:220px}
+/* hero */
+.hl-hero{position:relative;aspect-ratio:1536/291;background:url(/login-assets/home-bg.webp) 0 14.46%/100% auto no-repeat;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+/* หัวข้อ/คำโปรย/แท็กไลน์อยู่ในภาพแล้ว (เดสก์ท็อป): ซ่อนจากสายตา แต่ยังให้โปรแกรมอ่านหน้าจออ่านได้ — มือถือแสดงเป็นข้อความจริง */
+.hl-hero-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hl-hero h2{margin:0;font-size:inherit}
+.hl-hero h2 em{font-style:normal}
+.hl-hero p{margin:0}
+.hl-meta{position:relative;z-index:2;max-width:1560px;margin:-6px auto 18px;padding:0 44px;font-size:13.5px;color:#38608f;display:flex;flex-wrap:wrap;gap:6px 18px}
+.hl-meta b{color:#0b3a7a}
+/* การ์ดโมดูล */
+.hl-grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;padding:0 40px;max-width:1560px;margin:0 auto}
+#appLauncher .hl-card{position:relative;display:grid!important;grid-template-columns:auto 1fr;grid-template-areas:"icon head" "desc desc";gap:14px 18px;align-items:start;text-align:left!important;white-space:normal!important;min-height:210px;padding:22px 22px 20px;border:1px solid rgba(255,255,255,.9)!important;border-radius:24px;background:rgba(255,255,255,.97)!important;color:#0b2b5c!important;cursor:pointer;box-shadow:0 18px 40px -22px rgba(20,90,170,.45),0 2px 8px -2px rgba(20,90,170,.08)!important;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+#appLauncher .hl-card:hover,#appLauncher .hl-card:focus-visible{transform:translateY(-4px);box-shadow:0 26px 46px -20px rgba(20,90,170,.55),0 4px 12px -2px rgba(20,90,170,.12)!important;outline:none}
+#appLauncher .hl-card:focus-visible{box-shadow:0 0 0 3px #7fb4ec,0 18px 40px -22px rgba(20,90,170,.45)!important}
+.hl-card *{text-align:left!important}
+.hl-card img{grid-area:icon;width:100px;height:100px;border-radius:26px;display:block;box-shadow:0 14px 24px -12px var(--c),0 3px 8px rgba(15,23,42,.12)}
+.hl-head{grid-area:head;min-width:0;padding-top:2px}
+.hl-num{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;color:#1b7fe0;line-height:1}
+.hl-num::after{content:'';flex:1;height:1px;background:#d4e2f2}
+.hl-title{display:block;margin-top:12px;font-size:19px;font-weight:700;line-height:1.3;color:#0a2a5a}
+.hl-en{display:block;margin-top:4px;font-size:14px;line-height:1.35;color:#465f80;font-weight:400}
+.hl-desc{grid-area:desc;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;align-self:end;font-size:14px;line-height:1.45;color:#18345f;font-weight:500}
+.hl-go{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid #b9d3f0;color:#1b6fcf;display:flex;align-items:center;justify-content:center;background:#fff;transition:background .2s,color .2s}
+.hl-go svg{width:20px;height:20px}
+.hl-card:hover .hl-go{background:#1b6fcf;color:#fff;border-color:#1b6fcf}
+/* ข้อที่ 9 (ตั้งค่าองค์กร): แถวเดียวเต็มความกว้าง */
+#appLauncher .hl-card.wide{grid-column:1/-1;grid-template-columns:auto minmax(0,1.1fr) minmax(0,1.4fr);grid-template-areas:"icon head desc";min-height:0;align-items:center;padding:16px 24px}
+.hl-card.wide img{width:72px;height:72px;border-radius:20px}
+.hl-card.wide .hl-desc{align-self:center}
+/* ท้ายหน้า */
+.hl-foot{position:relative;aspect-ratio:1536/134;margin-top:40px;background:url(/login-assets/home-bg.webp) 0 100%/100% auto no-repeat;-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%);pointer-events:none}
+/* แท็บเล็ต / มือถือ */
+@media(max-width:1200px){
+  .hl-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 28px}
+  .hl-top{padding:12px 24px;gap:12px;flex-wrap:wrap}
+  .hl-search{order:5;flex:1 0 100%;max-width:none;margin:0;padding:0;border:0}
+  .hl-search>svg{left:18px}.hl-search .hl-menu{left:0}
+  #appLauncher .hl-card.wide{grid-template-columns:auto 1fr;grid-template-areas:"icon head" "desc desc"}
+}
+@media(max-width:900px){
+  .hl-brand{border-right:0;padding-right:0}.hl-co{display:none}#appLauncher #hlChgCo{display:none!important}
+  .hl-user div{display:none}
+  .hl-user svg{display:none}
+}
+@media(max-width:640px){
+  .hl-top{padding:10px 14px;gap:10px}
+  .hl-brand small{display:none}.hl-brand b{font-size:16px}.hl-logo{width:44px;height:44px;font-size:20px;border-radius:13px}.hl-logo svg{left:9px;right:9px;bottom:6px;width:26px}
+  .hl-nav{order:4;flex:1 1 100%}
+  #appLauncher .hl-pill{height:44px;padding:0 16px 0 14px;font-size:14.5px}
+  .hl-search{order:5}
+  #appLauncher .hl-search input{height:46px}
+  .hl-bell,.hl-avatar{width:44px!important;height:44px!important}
+  .hl-hero{aspect-ratio:auto;height:auto;background:none;-webkit-mask-image:none;mask-image:none}
+  .hl-hero::after{content:'';display:block;height:160px;background:url(/login-assets/home-bg.webp) -368px -53px/auto 512px no-repeat;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+  .hl-hero-text{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;padding:20px 18px 0;max-width:none}
+  .hl-hero h2{font-size:26px;font-weight:800;color:#0a2a5a;line-height:1.2}.hl-hero h2 em{color:#1493f2;font-size:1.15em}
+  .hl-hero p{font-size:14px;margin-top:8px;color:#0d2f62}
+  .hl-meta{padding:0 16px;margin-top:0}
+  .hl-grid{grid-template-columns:1fr;padding:0 14px;gap:14px;margin-top:0}
+  #appLauncher .hl-card{min-height:0;padding:16px;gap:10px 14px}
+  .hl-card img{width:76px;height:76px;border-radius:20px}
+  .hl-title{font-size:17px;margin-top:8px}
+  .hl-foot{aspect-ratio:auto;height:64px;background-size:auto 150px;background-position:left bottom}
+}
 /* เมนูซ้าย: ใช้ไอคอนชุดเดียวกับหน้าเลือกหมวดงาน (แทนอีโมจิ) */
 .tabbar > .tab-btn > span[aria-hidden]:first-child{display:inline-block;flex:none;width:26px;height:26px;border-radius:7px;background-size:cover;background-position:center;box-shadow:0 2px 6px rgba(15,23,42,.18)}
 .tabbar > .tab-btn[data-tab="recruitment"] > span[aria-hidden]:first-child{font-size:0;color:transparent;background-image:url(/app-icons/rec.png)}
@@ -13089,7 +13164,6 @@ body.app-home .app-shell{display:none!important}
 .al-cur-name i{font-style:normal;width:36px;height:36px;flex:none;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;background:color-mix(in srgb,var(--al-c,#2f6fe4) 18%,transparent)}
 .al-cur-name small{display:block;font-weight:500;font-size:11.5px;color:var(--v4-muted)}
 @media(max-width:900px){.al-current{flex-direction:row;align-items:center;border-bottom:0;padding:0 8px 0 0;margin:0;flex:none}.al-cur-name small{display:none}}
-html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-shadow:var(--neu-up)}
 </style>
 <style id="app-launcher-filter"></style>
 <script id="app-launcher-script">
@@ -13121,7 +13195,8 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
   var DOCS = { key:'docs', icon:'📄', c:'#f59e0b', th:'เอกสารอัตโนมัติ', en:'Document Automation', tabs:['documents'] };
   /* ตั้งค่าองค์กร = ตั้งค่าระบบ + ผังองค์กร + จัดการตำแหน่งงาน (ปุ่มที่ 9 ในเครื่องมือส่วนกลาง) */
   var ORG = { key:'org', icon:'⚙️', c:'#6b7280', th:'ตั้งค่าองค์กร', en:'Organization Settings', tabs:['settings','orgchart','jobpositions'] };
-  var ALL = APPS.concat([EMP, ANA, DOCS, ORG]);
+  /* ลำดับการ์ดหน้ารวมแอพ: ฐานข้อมูลพนักงานเป็นอันดับ 2 */
+  var ALL = [APPS[0], EMP].concat(APPS.slice(1), [ANA, DOCS, ORG]);
   /* ไอคอนแบบ Apple (ไฟล์ในโฟลเดอร์ /app-icons/ ตัดจากภาพต้นแบบของเจ้าของระบบ) */
   var ICON = function(k){ return '/app-icons/' + ({ emp:'employees', analytics:'reports', docs:'documents', org:'settings' }[k] || k) + '.png'; };
   var TOOL_INFO = { employees:['ฐานข้อมูลพนักงาน','Employee Database','#4f46e5'], reports:['วิเคราะห์ข้อมูล HR','HR Analytics','#0f766e'], documents:['เอกสารอัตโนมัติ','Document Automation','#f59e0b'], settings:['ตั้งค่าองค์กร','ผังองค์กร · ตำแหน่งงาน · ระบบ','#6b7280'] };
@@ -13188,39 +13263,104 @@ html.theme-soft .al-panel,html.theme-soft .al-stat{border-color:transparent;box-
     var prof = document.getElementById('sidebarProfile'); if(prof) prof.style.order = '999';
   }
 
-  function stats(){
+  /* ===== หน้ารวมแอพ: หัวเว็บ + hero + การ์ดโมดูล + ท้ายหน้า ===== */
+  var DESC = { rec:'ค้นหาบุคลากรที่ใช่ ร่วมสร้างทีมที่แข็งแกร่ง', cb:'ดูแลสิทธิประโยชน์ เพื่อคุณภาพชีวิตที่ดีกว่า', pm:'ประเมินผลอย่างโปร่งใส สร้างการเติบโตในสายอาชีพ', ld:'พัฒนาศักยภาพ พร้อมก้าวสู่ความสำเร็จ', er:'ร่วมสร้างบรรยากาศการทำงานที่อบอุ่น', emp:'ข้อมูลพนักงาน ครบถ้วน แม่นยำ ปลอดภัย', analytics:'ข้อมูลเชิงลึก เพื่อการบริหารบุคลากรอย่างมีประสิทธิภาพ', docs:'จัดการเอกสาร HR ได้อย่างสะดวก รวดเร็ว', org:'ผังองค์กร ตำแหน่งงาน และตั้งค่าระบบ' };
+  var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  /* การ์ด 01–09: ลำดับ/ลิงก์/ข้อมูลมาจาก APPS + EMP/ANA/DOCS/ORG เดิม (hrSelectApp ตัวเดิม) */
+  function cardList(){
+    return ALL.map(function(a, i){ return { a:a, n:i + 1, tab:(a === EMP || a === ANA || a === DOCS || a === ORG) ? a.tabs[0] : '' }; });
+  }
+  function cardHtml(o){
+    var a = o.a, wide = o.n > 8;
+    return '<button type="button" class="hl-card'+(wide ? ' wide' : '')+'" style="--c:'+a.c+'" onclick="hrSelectApp(\''+a.key+'\''+(o.tab ? ',\''+o.tab+'\'' : '')+')"'
+      + ' title="'+E((a.items || []).join(' · '))+(a.link ? ' (เปิดแอปแยก)' : '')+'">'
+      + '<img src="'+ICON(a.key)+'" alt="" width="100" height="100">'
+      + '<span class="hl-head"><span class="hl-num">'+String(o.n).padStart(2,'0')+'</span><span class="hl-title">'+E(a.th)+'</span><span class="hl-en">'+E(a.en)+'</span></span>'
+      + '<span class="hl-desc"><span>'+E(DESC[a.key] || '')+'</span><span class="hl-go" aria-hidden="true">'+ARROW+'</span></span></button>';
+  }
+  function topHtml(){
+    return '<header class="hl-top">'
+      + '<div class="hl-brand"><div class="hl-logo">HR<svg viewBox="0 0 30 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M2 2c6 6 20 6 26 0"/></svg></div><div><b>HR Unified System</b><small>People · Growth · Together</small></div></div>'
+      + '<div class="hl-co" id="hlCo"></div>'
+      + '<nav class="hl-nav"><button type="button" class="hl-pill home" onclick="hrOpenLauncher()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg>หน้าหลัก</button>'
+      + '<button type="button" class="hl-pill all" id="hlAllBtn" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>เมนูทั้งหมด<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="width:15px;height:15px"><path d="m6 9 6 6 6-6"/></svg></button>'
+      + '<div class="hl-menu" id="hlAllMenu" hidden>' + cardList().map(function(o){
+          return '<button type="button" data-k="'+o.a.key+'" data-t="'+o.tab+'"><span class="hl-n">'+String(o.n).padStart(2,'0')+'</span><img src="'+ICON(o.a.key)+'" alt=""><span>'+E(o.a.th)+'<small>'+E(o.a.en)+'</small></span></button>';
+        }).join('') + '</div><button type="button" class="hl-pill all" id="hlChgCo">เปลี่ยนบริษัท</button></nav>'
+      + '<div class="hl-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+      + '<input id="hlSearch" type="search" placeholder="ค้นหาฟังก์ชัน / ค้นรหัส..." autocomplete="off" aria-label="ค้นหาฟังก์ชัน"><div class="hl-menu" id="hlSearchMenu" hidden></div></div>'
+      + '<div class="hl-right"><button type="button" class="hl-bell" id="hlBell" title="เคส Onboarding ที่ยังไม่ปิด" aria-label="การแจ้งเตือน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><i id="hlBellN" hidden>0</i></button>'
+      + '<button type="button" class="hl-user" id="hlUserBtn" aria-haspopup="true" aria-expanded="false"><span class="hl-avatar" id="hlAvatar">HR</span><div><b id="hlName">ผู้ใช้งาน</b><small id="hlRole"></small></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg></button>'
+      + '<div class="hl-menu" id="hlUserMenu" hidden><button type="button" data-x="company"><span>⇄ เปลี่ยนบริษัท</span></button><button type="button" data-x="logout"><span>ออกจากระบบ</span></button></div></div>'
+      + '</header>';
+  }
+  function bodyHtml(){
+    return '<section class="hl-hero"><div class="hl-hero-text"><h2>ระบบ <em>HR</em> รวมศูนย์</h2><p>เชื่อมโยงทุกคนในองค์กร สู่การเติบโตไปด้วยกัน</p></div></section>'
+      + '<div class="hl-meta" id="hlMeta"></div>'
+      + '<main class="hl-grid" id="hlGrid">' + cardList().map(cardHtml).join('') + '</main>'
+      + '<footer class="hl-foot" aria-hidden="true"></footer>';
+  }
+  function whoAmI(){
+    try {
+      supabaseClient.auth.getSession().then(function(r){
+        var u = r && r.data && r.data.session && r.data.session.user; if(!u) return;
+        var nm = String((u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || (u.email || '').split('@')[0] || 'ผู้ใช้งาน');
+        var n = document.getElementById('hlName'), av = document.getElementById('hlAvatar');
+        if(n) n.textContent = nm; if(av) av.textContent = nm.charAt(0).toUpperCase();
+      });
+    } catch(e){}
+  }
+  function updateDynamic(){
     var cf = 'ALL'; try { cf = companyFilter; } catch(e){}
+    var date = new Date().toLocaleDateString('th-TH', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
     var emps = ((typeof DB !== 'undefined' && DB.employees) || []).filter(function(e){ return cf === 'ALL' || e.company === cf; });
-    var active = emps.filter(function(e){ return e.status !== 'Inactive'; }).length;
-    var m = new Date().getMonth() + 1, bd = emps.filter(function(e){
-      if(e.status === 'Inactive') return false;
-      var d = typeof parseDate === 'function' ? parseDate(e.birthDate || e.dob || e.birthday) : null;
-      return d && d.getMonth() + 1 === m;
-    }).length;
-    return '<div class="al-stat"><b>'+active.toLocaleString('th-TH')+'</b><span>พนักงานปัจจุบัน</span></div>'
-      + '<div class="al-stat"><b>'+bd+'</b><span>วันเกิดเดือนนี้</span></div>';
+    var active = emps.filter(function(e){ return e.status !== 'Inactive'; }).length, m = new Date().getMonth() + 1;
+    var bd = emps.filter(function(e){ if(e.status === 'Inactive') return false; var d = typeof parseDate === 'function' ? parseDate(e.birthDate || e.dob || e.birthday) : null; return d && d.getMonth() + 1 === m; }).length;
+    var meta = document.getElementById('hlMeta');
+    if(meta) meta.innerHTML = '<span>'+E(date)+' · '+(cf === 'ALL' ? 'ทุกบริษัท (CMN + CIL)' : 'บริษัท '+E(cf))+'</span><span>พนักงานปัจจุบัน <b>'+active.toLocaleString('th-TH')+'</b></span><span>วันเกิดเดือนนี้ <b>'+bd+'</b></span>';
+    var co = document.getElementById('hlCo'); if(co) co.innerHTML = cf === 'ALL' ? 'CMN<br><i>&amp; CIL</i>' : E(cf);
+    var role = document.getElementById('hlRole'); if(role) role.textContent = cf === 'ALL' ? 'CMN & CIL' : 'บริษัท '+cf;
+    var bn = document.getElementById('hlBellN'), n = 0;
+    try { if(typeof onboardingOpenCasesCount === 'function' && DB && DB.employees) n = onboardingOpenCasesCount(); } catch(e){}
+    if(bn){ bn.textContent = n > 99 ? '99+' : String(n); bn.hidden = !n; }
+  }
+  function closeMenus(except){
+    [].forEach.call(document.querySelectorAll('#appLauncher .hl-menu'), function(m){ if(m !== except) m.hidden = true; });
+    [].forEach.call(document.querySelectorAll('#hlAllBtn,#hlUserBtn'), function(b){ b.setAttribute('aria-expanded', 'false'); });
+  }
+  function bindTop(box){
+    var allBtn = box.querySelector('#hlAllBtn'), allMenu = box.querySelector('#hlAllMenu'), uBtn = box.querySelector('#hlUserBtn'), uMenu = box.querySelector('#hlUserMenu');
+    var sIn = box.querySelector('#hlSearch'), sMenu = box.querySelector('#hlSearchMenu');
+    function toggle(btn, menu){ var open = menu.hidden; closeMenus(open ? menu : null); menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }
+    allBtn.onclick = function(e){ e.stopPropagation(); toggle(allBtn, allMenu); };
+    uBtn.onclick = function(e){ e.stopPropagation(); toggle(uBtn, uMenu); };
+    allMenu.onclick = function(e){ var b = e.target.closest('button[data-k]'); if(b){ closeMenus(); window.hrSelectApp(b.dataset.k, b.dataset.t || undefined); } };
+    uMenu.onclick = function(e){ var b = e.target.closest('button[data-x]'); if(!b) return; closeMenus();
+      if(b.dataset.x === 'company' && window.hrChangeCompany) window.hrChangeCompany();
+      if(b.dataset.x === 'logout' && window.authGateLogout) window.authGateLogout(); };
+    box.querySelector('#hlChgCo').onclick = function(){ if(window.hrChangeCompany) window.hrChangeCompany(); };
+    box.querySelector('#hlBell').onclick = function(){ window.hrSelectApp('rec', 'onboarding'); };
+    function runSearch(){
+      var q = sIn.value.trim().toLowerCase();
+      if(!q){ sMenu.hidden = true; return; }
+      var hits = cardList().filter(function(o){ return [o.a.th, o.a.en, DESC[o.a.key]].concat(o.a.items || []).join(' ').toLowerCase().indexOf(q) >= 0; });
+      sMenu.innerHTML = hits.length ? hits.map(function(o){
+        return '<button type="button" data-k="'+o.a.key+'" data-t="'+o.tab+'"><span class="hl-n">'+String(o.n).padStart(2,'0')+'</span><img src="'+ICON(o.a.key)+'" alt=""><span>'+E(o.a.th)+'<small>'+E((o.a.items || []).slice(0, 3).join(' · ') || o.a.en)+'</small></span></button>';
+      }).join('') : '<div class="hl-none">ไม่พบฟังก์ชันที่ตรงกับ "'+E(sIn.value.trim())+'"</div>';
+      closeMenus(sMenu); sMenu.hidden = false;
+    }
+    sIn.oninput = runSearch; sIn.onfocus = runSearch;
+    sIn.onkeydown = function(e){ if(e.key === 'Enter'){ var f = sMenu.querySelector('button[data-k]'); if(f) f.click(); } if(e.key === 'Escape'){ sMenu.hidden = true; sIn.blur(); } };
+    sMenu.onclick = function(e){ var b = e.target.closest('button[data-k]'); if(b){ sMenu.hidden = true; sIn.value = ''; window.hrSelectApp(b.dataset.k, b.dataset.t || undefined); } };
+    if(!window.__hlDocBound){ window.__hlDocBound = true; document.addEventListener('click', function(e){ if(!e.target.closest('#appLauncher .hl-menu')) closeMenus(); }); }
   }
   function renderLauncher(){
     var box = document.getElementById('appLauncher'); if(!box) return;
-    var now = new Date();
-    var cf = 'ALL'; try { cf = companyFilter; } catch(e){}
-    var date = now.toLocaleDateString('th-TH', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-    box.innerHTML = '<div class="al-hero"><div><h2>เลือกหมวดงาน HR</h2><p>'+E(date)+' · '+(cf === 'ALL' ? 'ทุกบริษัท (CMN + CIL)' : 'บริษัท '+E(cf))+' · ทุกหมวดใช้ฐานข้อมูลพนักงานชุดเดียวกัน</p></div><div class="al-stats">'+stats()+'</div></div>'
-      /* หมวดงานและเครื่องมือส่วนกลางอยู่ในแผงเดียวกัน (01–09) */
-      + '<section class="al-panel"><div class="al-grid">' + APPS.map(function(a){
-          return '<div class="al-cell"><button type="button" class="al-app" style="--c:'+a.c+'" onclick="hrSelectApp(\''+a.key+'\')" title="'+E(a.items.join(' · '))+(a.link ? ' (เปิดแอปแยก)' : '')+'">'
-            + '<img src="'+ICON(a.key)+'" alt="" width="104" height="104">'
-            + (a.link ? '<span class="al-link" aria-hidden="true">↗</span>' : '')
-            + '<span class="al-num">'+String(a.n).padStart(2,'0')+'</span>'
-            + '<span class="al-title">'+E(a.th)+'</span><span class="al-en">'+E(a.en)+'</span></button>'
-            + '</div>';
-        }).join('') + TOOLS.map(function(t, i){
-          var info = TOOL_INFO[t[0]] || [t[1], '', '#64748b'];
-          return '<div class="al-cell"><button type="button" class="al-app" style="--c:'+info[2]+'" onclick="hrSelectApp(\''+t[2]+'\',\''+t[0]+'\')">'
-            + '<img src="'+ICON(t[0])+'" alt="" width="104" height="104">'
-            + '<span class="al-num">'+String(APPS.length + i + 1).padStart(2,'0')+'</span>'
-            + '<span class="al-title">'+E(info[0])+'</span><span class="al-en">'+E(info[1])+'</span></button></div>';
-        }).join('') + '</div></section>';
+    if(!box.querySelector('.hl-top')){   // สร้างครั้งแรกเท่านั้น (รีเฟรชทีหลังอัปเดตเฉพาะตัวเลข/ข้อความ ไม่ล้างช่องค้นหา)
+      box.innerHTML = topHtml() + bodyHtml();
+      bindTop(box); whoAmI();
+    }
+    updateDynamic();
   }
 
   var realShowTab = null;
