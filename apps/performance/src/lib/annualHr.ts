@@ -4,6 +4,7 @@
 import { supabase } from "./supabase";
 import { DEMO, cleanDemoForm, demoComps, demoKpis, normalizeForm, type AnnualForm, type AnnualInfo, type FormStatus, type SaveResult } from "./annual";
 import { DISCIPLINE_DEFAULT, computeResult, type Att, type DisciplineRow } from "./annualScoring";
+import type { PublishItem, Roster } from "./annualRoster";
 import { autoAttByCode, allAttendanceRecords, effectiveAtt, payrollAttendanceFromDocs, type AttCounts, type AttRecord, type PlDoc } from "./annualAttendance";
 
 export interface HrSettings {
@@ -37,6 +38,9 @@ export interface HrApi {
   saveForm(planId: string, slot: 1 | 2, form: AnnualForm, submit: boolean): Promise<SaveResult>;
   reopen(planId: string, slot: 1 | 2): Promise<boolean>;
   importPortal(year?: number): Promise<ImportResult>;
+  /** ทะเบียนพนักงาน + กรอบสมรรถนะ/KPI จากแอปหลัก (ใช้สร้างแบบฟอร์มของคนที่ดึงเข้ารอบ) */
+  roster(): Promise<Roster>;
+  addToRound(items: PublishItem[]): Promise<number>;
   accounts(): Promise<AccountRow[]>;
   accountAction(action: "create" | "reset", people: { code: string; name: string }[]): Promise<AccountResult[]>;
 }
@@ -127,6 +131,14 @@ function realApi(): HrApi {
     saveForm: (planId, slot, form, submit) => rpc<SaveResult>("annual_hr_save_form", { p_plan: planId, p_slot: slot, p_form: form, p_submit: submit }),
     async reopen(planId, slot) { return !!(await rpc<{ reopened: boolean }>("annual_hr_reopen", { p_plan: planId, p_slot: slot })).reopened; },
     importPortal: (year) => rpc<ImportResult>("annual_import_portal", { p_year: year ?? null }),
+    async roster() {
+      const { data, error } = await sb.schema("public").from("hr_db").select("employees:data->employees, comps:data->competencies, kpis:data->kpiDefinitions, dict:data->competencyDictionary").eq("id", "main").maybeSingle();
+      if (error) throw new Error(error.message);
+      const d = (data ?? {}) as any;
+      const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+      return { employees: arr(d.employees), fw: { competencies: arr(d.comps), kpis: arr(d.kpis), dict: arr(d.dict) } };
+    },
+    async addToRound(items) { return (await rpc<{ items: number }>("annual_hr_publish", { p_items: items })).items; },
     async accounts() { return (await rpc<AccountRow[] | null>("appr_admin_accounts", {}, "public")) ?? []; },
     async accountAction(action, people) {
       const { data, error } = await sb.functions.invoke("appr-accounts", { body: { action, people } });
@@ -198,6 +210,15 @@ function demoApi(): HrApi {
     { emp_code: "M02", name: nameOf("M02")!.name, must_change: true, reset_at: at(3), changed_at: null, last_sign_in_at: null },
   ];
   let imported = false;
+  const demoRoster: Roster = {
+    fw: { competencies: [], kpis: [], dict: [] },
+    employees: [
+      { empCode: "D011", fullName: "เก่ง เพิ่งครบปี", nickname: "เก่ง", company: "CMN", department: "ฝ่ายขาย", position: "เจ้าหน้าที่ขาย", level: "O1", startDate: `${year}-01-10`, status: "Active" },
+      { empCode: "D012", fullName: "ใหม่ เริ่มงานปีนี้", nickname: "ใหม่", company: "CMN", department: "ฝ่ายบัญชี", position: "เจ้าหน้าที่บัญชี", level: "O1", startDate: `${year}-03-01`, status: "Active" },
+      { empCode: "D013", fullName: "ขาด วันเริ่มงาน", nickname: "ขาด", company: "CIL", department: "ฝ่ายผลิต", position: "พนักงาน", level: "S1", startDate: "", status: "Active" },
+      { empCode: "D014", fullName: "เก่า ยังไม่เข้ารอบ", nickname: "เก่า", company: "CMN", department: "ฝ่ายขาย", position: "เจ้าหน้าที่ขาย", level: "O1", startDate: `${year - 3}-02-01`, status: "Active" },
+    ],
+  };
   const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms));
   const find = (planId: string) => { const p = people.find((x) => x.plan_id === planId); if (!p) throw new Error("ไม่พบข้อมูลรายคนของแผนนี้"); return p; };
   const ensureForms = (p: HrPerson) => {
@@ -212,6 +233,19 @@ function demoApi(): HrApi {
   };
 
   return {
+    async roster() { await wait(150); return JSON.parse(JSON.stringify(demoRoster)); },
+    async addToRound(items) {
+      await wait();
+      items.forEach((it) => {
+        const n = people.length + 1;
+        people.push({
+          plan_id: "demo-plan-" + n, employee_id: "demo-emp-" + n, emp_code: it.emp_code, info: it.info as HrPerson["info"],
+          evaluator_code: it.evaluator_code || null, evaluator2_code: null, weight2: 0, exempt: false, line_lead: null, special_raise: false, att: {}, disc_code: "none",
+          forms: it.evaluator_code ? [{ slot: 1, status: "none", updated_at: null, updated_by: null, submitted_at: null, form: it.plan as unknown as AnnualForm }] : [],
+        });
+      });
+      return items.length;
+    },
     async overview() { await wait(); return JSON.parse(JSON.stringify({ cycle_id: "demo-cycle", year, settings, people })); },
     async employees() { await wait(80); return dir; },
     async attendance() { await wait(120); return { records, periods: [`${year}-10`, `${year}-11`] }; },

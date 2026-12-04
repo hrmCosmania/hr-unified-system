@@ -6,12 +6,13 @@ import { DEFAULT_W2, inRound, isLineLead, isOut, isResigned, overallStatus, type
 import { fmtDate } from "../appraisal/helpers";
 import { PersonName, StatusBadge } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
+import RosterCard from "./RosterCard";
 
 const PAGE = 20;
 type Filter = "all" | "todo" | "done" | "unassigned" | "exempt";
 
 /** เลือกผู้ประเมินแบบค้นหาได้: พิมพ์ชื่อจริง นามสกุล ชื่อเล่น หรือรหัสพนักงาน */
-function EvaluatorSelect({ value, onChange, exclude, disabled, label, none, gone }: { value: string | null; onChange: (code: string) => void; exclude?: string | null; disabled: boolean; label: string; none: string; gone?: boolean }) {
+export function EvaluatorSelect({ value, onChange, exclude, disabled, label, none, gone }: { value: string | null; onChange: (code: string) => void; exclude?: string | null; disabled: boolean; label: string; none: string; gone?: boolean }) {
   const { dir } = useHr();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -213,6 +214,7 @@ export default function PeopleTab() {
           <Button variant="ghost" size="sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label="หน้าถัดไป"><ChevronRight size={16} /></Button>
         </div>
       </div>
+      <RosterCard />
       {optPerson && <PersonOptions key={optPerson.plan_id} p={optPerson} onClose={() => setOpt(null)} />}
     </div>
   );

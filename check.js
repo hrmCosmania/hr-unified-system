@@ -252,6 +252,15 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   else bad('สถิติขาด ลา มาสายอัตโนมัติ (GrowTogether, TypeScript) ไม่ผ่าน:\n' + ((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => /✖|not ok|Error|ไม่ตรง/.test(l)).slice(0, 8).join('\n'));
 })();
 
+/* ---------- 3c-3) ดึงพนักงานเข้ารอบประเมิน (apps/performance/src/lib/annualRoster.ts) ---------- */
+(function annualRosterTsTests() {
+  const file = path.join('apps', 'performance', 'tests', 'annualRoster.test.ts');
+  if (!fs.existsSync(file)) return;
+  const r = require('child_process').spawnSync(process.execPath, [file], { encoding: 'utf8' });
+  if (r.status === 0) ok('ดึงพนักงานเข้ารอบประเมิน (GrowTogether, TypeScript): ผ่านการทดสอบ');
+  else bad('ดึงพนักงานเข้ารอบประเมิน (GrowTogether, TypeScript) ไม่ผ่าน:\n' + ((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => /✖|not ok|Error|ไม่ตรง/.test(l)).slice(0, 8).join('\n'));
+})();
+
 /* ---------- 3d) ขาด ลา มาสาย จากระบบเงินเดือน → รูปแบบบันทึกของระบบ HR ---------- */
 (function payrollAttendanceTests() {
   const blk = main.find((s) => s.code.includes('payrollAttendanceFromDocs = function'));
