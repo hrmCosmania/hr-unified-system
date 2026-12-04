@@ -19,7 +19,12 @@ try{if(localStorage.getItem("sb-zkqewnwulnugbhndtnkr-auth-token"))document.docum
 <script>
   var SUPABASE_URL = 'https://zkqewnwulnugbhndtnkr.supabase.co';
   var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0';
+  /* ลืมรหัสผ่าน: จำไว้ก่อนว่าเปิดมาจากลิงก์ในอีเมลรีเซ็ตรหัสผ่าน (Supabase จะลบค่าใน URL ทิ้งหลังอ่าน) */
+  (function(){ var h = (location.hash||'').replace(/^#/,''), q = new URLSearchParams(h);
+    window.__hrAuthRecovery = q.get('type') === 'recovery';
+    window.__hrAuthLinkError = q.get('error_code') || q.get('error') || ''; })();
   var supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  supabaseClient.auth.onAuthStateChange(function(ev){ if(ev === 'PASSWORD_RECOVERY'){ window.__hrAuthRecovery = true; if(window.authGateShowReset) window.authGateShowReset(); } });
 </script>
 <style>
   :root{
@@ -368,18 +373,56 @@ button,.btn{font-weight:500!important;letter-spacing:-.006em}.btn-primary,.btn-g
 .field input,.field select,.field textarea,.search-input,select,input,textarea{font-size:13.75px!important;line-height:1.45}
 .org-card .org-name{font-size:11.5px;line-height:1.45}.org-card .org-dept{font-size:10.5px;font-weight:500}
 @media(max-width:600px){.brand h1{font-size:17px!important}body{letter-spacing:0}.card h2{font-size:15.5px}}
-</style></head>
+</style>
+</head>
 <body>
 <div id="authGate" class="auth-gate">
   <div class="auth-gate-loading" id="authGateLoading" role="status" aria-live="polite"><div class="agl-mark">HR</div><div class="agl-spin" aria-hidden="true"></div><div class="agl-text" id="authGateLoadingText">กำลังโหลดข้อมูล…</div></div>
-  <div class="auth-gate-box">
-    <div class="auth-gate-brand">HR</div>
-    <h2>เข้าสู่ระบบ HR รวมศูนย์</h2>
-    <p class="auth-gate-sub">ล็อกอินด้วยบัญชี HR เพื่อเข้าถึงฐานข้อมูลกลาง</p>
-    <div class="field"><label>อีเมล</label><input id="authGateEmail" type="email" autocomplete="username"></div>
-    <div class="field" style="margin-top:10px"><label>รหัสผ่าน</label><input id="authGatePassword" type="password" autocomplete="current-password"></div>
+  <div class="auth-hero" aria-hidden="false">
+    <div class="ah-top"><div class="ah-logo">HR<svg viewBox="0 0 40 10" aria-hidden="true"><path d="M3 3c8 8 24 8 34-2" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/></svg></div><div class="ah-rule"></div><div class="ah-tag">People <i>·</i> Growth <i>·</i> Together</div></div>
+    <h1 class="ah-title">ระบบ <b>HR</b> รวมศูนย์</h1>
+    <p class="ah-lead">เชื่อมโยงทุกคนในองค์กร<br>สู่การเติบโตไปด้วยกัน<svg viewBox="0 0 180 24" aria-hidden="true"><path d="M2 20C50 24 120 14 178 2" fill="none" stroke="#22b8cf" stroke-width="2.2" stroke-linecap="round"/></svg></p>
+    <svg class="ah-people" viewBox="0 0 520 250" aria-hidden="true">
+      <defs><linearGradient id="ahG1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#172554"/></linearGradient><linearGradient id="ahG2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93c5fd"/><stop offset="1" stop-color="#60a5fa"/></linearGradient><linearGradient id="ahG3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dbeafe"/></linearGradient></defs>
+      <g><path d="M10 250c0-62 38-96 92-96s92 34 92 96z" fill="url(#ahG1)"/><circle cx="102" cy="96" r="42" fill="#f6d2b8"/><path d="M60 92c-2-44 30-62 60-56 30 4 44 28 38 56-8-22-24-32-50-32s-40 12-48 32z" fill="#1b1b2f"/></g>
+      <g><path d="M326 250c0-62 38-96 92-96s92 34 92 96z" fill="url(#ahG2)"/><circle cx="418" cy="100" r="40" fill="#f6d2b8"/><path d="M376 100c-6-46 26-66 56-58 30 8 38 40 28 70-4-26-14-44-38-44s-40 12-46 32z" fill="#1b1b2f"/><path d="M458 104c26 6 38 40 30 70l-16-6c6-22-2-44-14-50z" fill="#1b1b2f"/></g>
+      <g><path d="M140 250c0-66 42-100 100-100s100 34 100 100z" fill="url(#ahG3)"/><circle cx="240" cy="108" r="44" fill="#f8d9c4"/><path d="M194 112c-8-52 28-72 58-66 32 6 44 38 34 66-6-24-18-40-44-40s-40 14-48 40z" fill="#3a2a22"/><circle cx="228" cy="112" r="3" fill="#3a2a22"/><circle cx="254" cy="112" r="3" fill="#3a2a22"/><path d="M228 128c8 8 18 8 26 0" fill="none" stroke="#c0564a" stroke-width="3" stroke-linecap="round"/></g>
+    </svg>
+    <div class="ah-cards">
+      <div class="ah-card"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="18.5" cy="10" r="2.2"/><path d="M6.5 19c0-3.2 2.4-5.2 5.5-5.2s5.5 2 5.5 5.2M1.8 18.5c0-2.4 1.6-3.9 3.7-3.9M22.2 18.5c0-2.4-1.6-3.9-3.7-3.9"/></svg><b>สำหรับพนักงาน</b><small>ดูข้อมูล จัดการสิทธิ์<br>และพัฒนาตนเอง</small></div>
+      <div class="ah-card"><svg viewBox="0 0 24 24"><circle cx="9.5" cy="7.5" r="3.3"/><path d="M3 20c0-3.6 2.8-6 6.5-6 1.4 0 2.6.3 3.6.9M17.5 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/></svg><b>สำหรับผู้จัดการ</b><small>บริหารทีมและติดตาม<br>ผลการทำงาน</small></div>
+      <div class="ah-card"><svg viewBox="0 0 24 24"><path d="M3.5 8l4.5 4 4-6.5 4 6.5 4.5-4-1.8 10.5H5.3zM5.5 21h13"/></svg><b>สำหรับผู้บริหาร</b><small>มองเห็นภาพรวมองค์กร<br>ด้วยข้อมูลเชิงลึก</small></div>
+    </div>
+    <div class="ah-script">Building a Better Workplace</div>
+  </div>
+  <div class="auth-gate-box" id="authGateBox" data-mode="login">
+    <div class="auth-gate-brand">HR<svg viewBox="0 0 40 10" aria-hidden="true"><path d="M3 3c8 8 24 8 34-2" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+    <h2 id="agTitle">เข้าสู่ระบบ HR รวมศูนย์</h2>
+    <p class="auth-gate-sub" id="agSub">ล็อกอินด้วยบัญชี HR เพื่อเข้าถึงฐานข้อมูลกลาง</p>
+    <div class="ag-pane" data-pane="login">
+    <div class="field ag-field"><label for="authGateEmail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>อีเมล</label><input id="authGateEmail" type="email" autocomplete="username" placeholder="example@company.com"></div>
+    <div class="field ag-field"><label for="authGatePassword"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5M12 14.5v2.5"/></svg>รหัสผ่าน</label>
+      <div class="ag-pw"><input id="authGatePassword" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน"><button type="button" class="ag-eye" id="authGateEye" aria-label="แสดงรหัสผ่าน" aria-pressed="false" onclick="var i=document.getElementById('authGatePassword'),h=i.type==='password';i.type=h?'text':'password';this.setAttribute('aria-pressed',h);this.setAttribute('aria-label',h?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');this.classList.toggle('on',h)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div></div>
+    <div class="ag-row"><button type="button" class="ag-link" onclick="authGateMode('forgot')">ลืมรหัสผ่าน?</button></div>
+    </div>
+    <div class="ag-pane" data-pane="forgot">
+    <div class="field ag-field"><label for="authGateForgotEmail"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>อีเมลที่ใช้เข้าระบบ</label><input id="authGateForgotEmail" type="email" autocomplete="username" placeholder="example@company.com"></div>
+    </div>
+    <div class="ag-pane" data-pane="reset">
+    <div class="field ag-field"><label for="authGateNewPw"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5M12 14.5v2.5"/></svg>รหัสผ่านใหม่</label><div class="ag-pw"><input id="authGateNewPw" type="password" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร"></div></div>
+    <div class="field ag-field"><label for="authGateNewPw2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>ยืนยันรหัสผ่านใหม่</label><div class="ag-pw"><input id="authGateNewPw2" type="password" autocomplete="new-password" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"></div></div>
+    </div>
     <div id="authGateError" class="auth-gate-error"></div>
-    <button class="btn-primary" style="width:100%;margin-top:14px" onclick="authGateLogin()">เข้าสู่ระบบ</button>
+    <div class="ag-pane" data-pane="login">
+    <button class="btn-primary ag-submit" type="button" onclick="authGateLogin()"><span>เข้าสู่ระบบ</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="ag-pane" data-pane="forgot">
+    <button class="btn-primary ag-submit" type="button" id="authGateForgotBtn" onclick="authGateSendReset()"><span>ส่งลิงก์ตั้งรหัสผ่านใหม่</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+    <button type="button" class="ag-link ag-back" onclick="authGateMode('login')">← กลับไปหน้าเข้าสู่ระบบ</button>
+    </div>
+    <div class="ag-pane" data-pane="reset">
+    <button class="btn-primary ag-submit" type="button" id="authGateResetBtn" onclick="authGateSaveNewPassword()"><span>บันทึกรหัสผ่านใหม่</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+    </div>
     <div id="authGateStatus" class="auth-gate-status"></div>
   </div>
 </div>
@@ -7020,6 +7063,57 @@ body{background:transparent!important}
 
   document.getElementById('authGatePassword').addEventListener('keydown', function(e){ if(e.key==='Enter') authGateLogin(); });
 
+  /* ---------- ลืมรหัสผ่าน (Supabase: ส่งลิงก์ทางอีเมล → เปิดลิงก์ → ตั้งรหัสผ่านใหม่) ---------- */
+  var AG_TEXT = {
+    login:  ['เข้าสู่ระบบ HR รวมศูนย์', 'ล็อกอินด้วยบัญชี HR เพื่อเข้าถึงฐานข้อมูลกลาง'],
+    forgot: ['ลืมรหัสผ่าน', 'กรอกอีเมลที่ใช้เข้าระบบ เราจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้'],
+    reset:  ['ตั้งรหัสผ่านใหม่', 'กรอกรหัสผ่านใหม่ที่ต้องการใช้ แล้วกดบันทึก']
+  };
+  window.authGateMode = function(mode){
+    var box = document.getElementById('authGateBox'); if(!box) return;
+    box.setAttribute('data-mode', mode);
+    document.getElementById('agTitle').textContent = AG_TEXT[mode][0];
+    document.getElementById('agSub').textContent = AG_TEXT[mode][1];
+    setAuthError(''); setAuthStatus('');
+    if(mode === 'forgot'){ var fe = document.getElementById('authGateForgotEmail'); fe.value = fe.value || document.getElementById('authGateEmail').value; setTimeout(function(){ fe.focus(); }, 0); }
+    if(mode === 'login') setTimeout(function(){ document.getElementById('authGateEmail').focus(); }, 0);
+    if(mode === 'reset') setTimeout(function(){ document.getElementById('authGateNewPw').focus(); }, 0);
+  };
+  window.authGateSendReset = function(){
+    var email = (document.getElementById('authGateForgotEmail').value || '').trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ setAuthError('กรุณากรอกอีเมลให้ถูกต้อง'); return; }
+    var btn = document.getElementById('authGateForgotBtn'); btn.disabled = true;
+    setAuthError(''); setAuthStatus('กำลังส่งลิงก์...');
+    supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' }).then(function(res){
+      btn.disabled = false;
+      if(res.error){ setAuthStatus(''); setAuthError('ส่งลิงก์ไม่สำเร็จ: ' + res.error.message); return; }
+      // ไม่บอกว่ามีบัญชีนี้หรือไม่ (กันคนสุ่มเดาอีเมล)
+      setAuthStatus('ถ้าอีเมลนี้มีบัญชีอยู่ในระบบ จะได้รับอีเมลพร้อมลิงก์ตั้งรหัสผ่านใหม่ภายในไม่กี่นาที (ตรวจในกล่องจดหมายขยะด้วย)');
+    }, function(){ btn.disabled = false; setAuthStatus(''); setAuthError('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง'); });
+  };
+  window.authGateShowReset = function(){
+    clearTimeout(slowTimer); clearTimeout(giveUpTimer);
+    showAuthGate(); authGateMode('reset');
+    setSyncLabel('รอตั้งรหัสผ่านใหม่');
+  };
+  window.authGateSaveNewPassword = function(){
+    var p1 = document.getElementById('authGateNewPw').value || '', p2 = document.getElementById('authGateNewPw2').value || '';
+    if(p1.length < 8){ setAuthError('รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร'); return; }
+    if(p1 !== p2){ setAuthError('รหัสผ่านทั้งสองช่องไม่ตรงกัน'); return; }
+    var btn = document.getElementById('authGateResetBtn'); btn.disabled = true;
+    setAuthError(''); setAuthStatus('กำลังบันทึกรหัสผ่านใหม่...');
+    supabaseClient.auth.updateUser({ password: p1 }).then(function(res){
+      btn.disabled = false;
+      if(res.error){ setAuthStatus(''); setAuthError('บันทึกไม่สำเร็จ: ' + res.error.message + ' (ถ้าลิงก์หมดอายุ ให้กด "ลืมรหัสผ่าน?" เพื่อขอลิงก์ใหม่)'); return; }
+      window.__hrAuthRecovery = false;
+      document.getElementById('authGateNewPw').value = ''; document.getElementById('authGateNewPw2').value = '';
+      setAuthStatus('ตั้งรหัสผ่านใหม่เรียบร้อย กำลังเข้าสู่ระบบ...');
+      onAuthenticated();
+    }, function(){ btn.disabled = false; setAuthStatus(''); setAuthError('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง'); });
+  };
+  ['authGateNewPw','authGateNewPw2'].forEach(function(id){ document.getElementById(id).addEventListener('keydown', function(e){ if(e.key==='Enter') authGateSaveNewPassword(); }); });
+  document.getElementById('authGateForgotEmail').addEventListener('keydown', function(e){ if(e.key==='Enter') authGateSendReset(); });
+
   setSyncLabel('กำลังตรวจสอบสถานะเข้าสู่ระบบ...');
   // เครือข่ายช้า: บอกผู้ใช้ · ถ้าตรวจ session ไม่เสร็จใน 15 วินาที ให้แสดงฟอร์มล็อกอิน (ถ้ามี session แล้ว รอโหลดข้อมูลต่อ)
   var slowTimer = setTimeout(function(){ var t = document.getElementById('authGateLoadingText'); if(t) t.textContent = 'เครือข่ายช้า กำลังโหลดข้อมูล…'; }, 4000);
@@ -7027,6 +7121,13 @@ body{background:transparent!important}
   var giveUpTimer = setTimeout(function(){ if(!sessionKnown) showAuthGate(); }, 15000);
   supabaseClient.auth.getSession().then(function(res){
     sessionKnown = true;
+    if(window.__hrAuthLinkError && !(res.data && res.data.session)){
+      clearTimeout(slowTimer); clearTimeout(giveUpTimer); setSyncLabel('ยังไม่ได้เข้าสู่ระบบ'); showAuthGate(); authGateMode('forgot');
+      setAuthError('ลิงก์ตั้งรหัสผ่านใหม่หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่อีกครั้ง');
+      try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+      return;
+    }
+    if(res.data && res.data.session && window.__hrAuthRecovery){ authGateShowReset(); return; }
     if(res.data && res.data.session){ onAuthenticated(); }
     else { clearTimeout(slowTimer); clearTimeout(giveUpTimer); setSyncLabel('ยังไม่ได้เข้าสู่ระบบ'); showAuthGate(); }
   }).catch(function(){ clearTimeout(slowTimer); clearTimeout(giveUpTimer); showAuthGate(); });
@@ -12545,7 +12646,7 @@ window.payrollAttendanceFromDocs = function(docs, hrCodes){
   var next = new URLSearchParams(location.search).get('next') || '';
   if(/^\/(payroll|training|performance|relations)\//.test(next)){
     var st = document.getElementById('authGateStatus'); if(st) st.textContent = /^\/training\//.test(next) ? 'เข้าสู่ระบบเพื่อไปที่ระบบฝึกอบรมและพัฒนา' : /^\/performance\//.test(next) ? 'เข้าสู่ระบบเพื่อไปที่ GrowTogether (บริหารผลการปฏิบัติงาน)' : /^\/relations\//.test(next) ? 'เข้าสู่ระบบเพื่อไปที่ PeopleConnect (พนักงานสัมพันธ์)' : 'เข้าสู่ระบบเพื่อไปที่ระบบเงินเดือน';
-    supabaseClient.auth.onAuthStateChange(function(ev, session){ if(session && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) location.replace(next); });
+    supabaseClient.auth.onAuthStateChange(function(ev, session){ if(session && !window.__hrAuthRecovery && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) location.replace(next); });
   }
   function install(){
     var tabbar = document.getElementById('tabbar');
@@ -13360,6 +13461,75 @@ html.theme-soft body :is(.badge.CIL,.badge.active){background:#E3F6F7!important;
 html.theme-soft body .cf-btn.active[data-c="CMN"]{background:var(--corp-blue-1)!important;color:#fff!important}
 html.theme-soft body .cf-btn.active[data-c="CIL"]{background:var(--corp-teal-1)!important;color:#fff!important}
 html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!important;color:#fff!important}
+</style>
+<style id="login-v2">
+/* ===== หน้าล็อกอินแบบสองฝั่ง (ฝั่งซ้ายแบรนด์ / ฝั่งขวาการ์ดล็อกอิน) — เฉพาะหน้าตา ไม่แตะ logic ===== */
+html body #authGate#authGate.hidden{display:none!important}
+html body #authGate#authGate:not(.hidden){display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(24px,4vw,64px)!important;padding:clamp(16px,3vw,48px)!important;overflow:auto!important;font-family:'IBM Plex Sans Thai','Prompt',system-ui,sans-serif!important;
+  background:
+   linear-gradient(90deg,rgba(255,255,255,.0) 0 11%,rgba(147,197,253,.22) 11% 11.4%,rgba(255,255,255,0) 11.4% 30%,rgba(147,197,253,.2) 30% 30.4%,rgba(255,255,255,0) 30.4% 52%,rgba(147,197,253,.2) 52% 52.4%,rgba(255,255,255,0) 52.4%),
+   radial-gradient(900px 520px at 18% 12%,#fff 0,rgba(255,255,255,0) 70%),
+   radial-gradient(700px 500px at 100% 100%,#7dd3fc 0,rgba(125,211,252,0) 65%),
+   linear-gradient(160deg,#eaf4ff 0,#d6e9fb 55%,#bfdcf7 100%)!important}
+html body #authGate#authGate .auth-hero{flex:1 1 56%!important;max-width:760px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;color:#0b2a6b!important;min-width:0!important}
+html body #authGate#authGate .ah-top{display:flex!important;align-items:center!important;gap:18px!important}
+html body #authGate#authGate .ah-logo,html body #authGate#authGate .auth-gate-brand{position:relative!important;width:64px!important;height:64px!important;border-radius:18px!important;background:linear-gradient(145deg,#1d4ed8,#0b2a6b)!important;color:#fff!important;font-weight:800!important;font-size:26px!important;letter-spacing:-.02em!important;display:flex!important;align-items:center!important;justify-content:center!important;box-shadow:0 10px 24px -8px rgba(11,42,107,.55)!important}
+html body #authGate#authGate .ah-logo svg,html body #authGate#authGate .auth-gate-brand svg{position:absolute!important;left:50%!important;bottom:9px!important;width:36px!important;height:9px!important;transform:translateX(-50%)!important}
+html body #authGate#authGate .ah-rule{width:1px!important;height:44px!important;background:#9db4d6!important}
+html body #authGate#authGate .ah-tag{font-size:18px!important;color:#0b2a6b!important}html body #authGate#authGate .ah-tag i{color:#0ea5e9!important;font-style:normal!important;margin:0 3px!important}
+html body #authGate#authGate .ah-title{margin:clamp(14px,3vh,34px) 0 0!important;font-size:clamp(34px,4.6vw,60px)!important;font-weight:700!important;line-height:1.15!important;color:#0b2a6b!important;letter-spacing:-.01em!important}
+html body #authGate#authGate .ah-title b{color:#0ea5e9!important}
+html body #authGate#authGate .ah-lead{margin:10px 0 0!important;font-size:clamp(17px,2vw,26px)!important;line-height:1.5!important;color:#0b2a6b!important;position:relative!important}
+html body #authGate#authGate .ah-lead svg{display:block!important;width:180px!important;height:24px!important;margin:-2px 0 0 clamp(60px,10vw,170px)!important}
+html body #authGate#authGate .ah-people{width:min(100%,520px)!important;margin:clamp(6px,2vh,22px) 0 0!important;filter:drop-shadow(0 18px 24px rgba(11,42,107,.18))!important}
+html body #authGate#authGate .ah-cards{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:14px!important;width:100%!important;max-width:640px!important;margin-top:-30px!important;position:relative!important}
+html body #authGate#authGate .ah-card{background:rgba(255,255,255,.62)!important;-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;border:1px solid rgba(255,255,255,.8)!important;border-radius:18px!important;padding:14px 12px 13px!important;text-align:center!important;box-shadow:0 10px 26px -14px rgba(11,42,107,.35)!important}
+html body #authGate#authGate .ah-card svg{width:30px!important;height:30px!important;fill:none!important;stroke:#0ea5e9!important;stroke-width:1.6!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+html body #authGate#authGate .ah-card b{display:block!important;font-size:14px!important;color:#0b2a6b!important;margin-top:2px!important}
+html body #authGate#authGate .ah-card small{display:block!important;font-size:11.5px!important;line-height:1.45!important;color:#3b5683!important;margin-top:3px!important}
+html body #authGate#authGate .ah-script{margin:clamp(12px,3vh,30px) 0 0 clamp(20px,4vw,60px)!important;font-family:'Segoe Script','Snell Roundhand','Brush Script MT','Bradley Hand',cursive!important;font-style:italic!important;font-size:22px!important;color:#12337a!important}
+html body #authGate#authGate .auth-gate-box{flex:0 1 480px!important;width:100%!important;max-width:480px!important;box-sizing:border-box!important;background:#fff!important;border:0!important;border-radius:36px!important;padding:clamp(28px,4vw,44px) clamp(24px,3.4vw,44px)!important;box-shadow:0 30px 70px -24px rgba(11,42,107,.35)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-align:center!important;color:#0b2a6b!important}
+html body #authGate#authGate .auth-gate-brand{width:76px!important;height:76px!important;margin:0 auto 18px!important;border-radius:22px!important;font-size:30px!important}
+html body #authGate#authGate .auth-gate-brand svg{width:44px!important;bottom:11px!important}
+html body #authGate#authGate .auth-gate-box h2{margin:0 0 8px!important;font-size:clamp(22px,2.4vw,28px)!important;font-weight:700!important;color:#0b2a6b!important}
+html body #authGate#authGate .auth-gate-sub{margin:0 0 26px!important;font-size:14.5px!important;color:#3b5683!important}
+html body #authGate#authGate .ag-field{text-align:left!important;margin:0 0 18px!important}
+html body #authGate#authGate .ag-field label{display:flex!important;align-items:center!important;gap:10px!important;margin:0 0 9px!important;font-size:16px!important;font-weight:600!important;color:#0b2a6b!important}
+html body #authGate#authGate .ag-field label svg{width:24px!important;height:24px!important;fill:none!important;stroke:#0b2a6b!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;flex:none!important}
+html body #authGate#authGate .ag-field input{display:block!important;width:100%!important;box-sizing:border-box!important;height:56px!important;padding:0 18px!important;border-radius:18px!important;border:1.5px solid #dbe5f2!important;background:#f3f7fc!important;color:#0b2a6b!important;font-size:16px!important;box-shadow:inset 0 2px 4px rgba(11,42,107,.05)!important;outline:none!important;transition:border-color .15s,box-shadow .15s,background .15s!important}
+html body #authGate#authGate .ag-field input::placeholder{color:#8aa0bf!important}
+html body #authGate#authGate .ag-field input:focus{border-color:#0ea5e9!important;background:#fff!important;box-shadow:0 0 0 4px rgba(14,165,233,.18)!important}
+html body #authGate#authGate .ag-pw{position:relative!important}html body #authGate#authGate .ag-pw input{padding-right:56px!important}
+html body #authGate#authGate .ag-eye{position:absolute!important;right:8px!important;top:50%!important;transform:translateY(-50%)!important;width:42px!important;height:42px!important;padding:0!important;border-radius:12px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:#0b2a6b!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important}
+html body #authGate#authGate .ag-eye:hover{background:rgba(14,165,233,.1)!important}
+html body #authGate#authGate .ag-eye svg{width:24px!important;height:24px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+html body #authGate#authGate .ag-eye:not(.on) .slash{display:block!important}html body #authGate#authGate .ag-eye.on .slash{display:none!important}
+html body #authGate#authGate .auth-gate-error{min-height:18px!important;margin:2px 0 6px!important;font-size:13px!important;color:#b42323!important;text-align:left!important}
+html body #authGate#authGate .ag-submit{width:100%!important;height:60px!important;margin:6px 0 0!important;border:0!important;border-radius:999px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;font-size:19px!important;font-weight:600!important;color:#fff!important;cursor:pointer!important;background:linear-gradient(90deg,#06b6d4,#0284c7 55%,#0b4fa8)!important;box-shadow:0 14px 26px -12px rgba(2,132,199,.75)!important;transition:transform .12s,box-shadow .12s,filter .12s!important}
+html body #authGate#authGate .ag-submit:hover{filter:brightness(1.05)!important;transform:translateY(-1px)!important}
+html body #authGate#authGate .ag-submit:active{transform:translateY(0)!important}
+html body #authGate#authGate .ag-submit svg{width:22px!important;height:22px!important;fill:none!important;stroke:#fff!important;stroke-width:2.2!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+html body #authGate#authGate .auth-gate-status{min-height:16px!important;margin-top:14px!important;font-size:12.5px!important;color:#3b5683!important}
+html body #authGate#authGate .auth-gate-loading{color:#0b2a6b!important}
+html.auth-checking #authGate#authGate .auth-hero{display:none!important}
+@media(max-width:900px){
+  html body #authGate#authGate{flex-direction:column!important;justify-content:flex-start!important;padding:20px 16px 32px!important;gap:18px!important}
+  html body #authGate#authGate .auth-hero{flex:none!important;width:100%!important;align-items:center!important;text-align:center!important}
+  html body #authGate#authGate .ah-top{justify-content:center!important}html body #authGate#authGate .ah-logo{width:48px!important;height:48px!important;font-size:20px!important;border-radius:14px!important}html body #authGate#authGate .ah-logo svg{width:28px!important;bottom:7px!important}html body #authGate#authGate .ah-rule{height:32px!important}html body #authGate#authGate .ah-tag{font-size:15px!important}
+  html body #authGate#authGate .ah-title{margin-top:12px!important;font-size:32px!important}html body #authGate#authGate .ah-lead{font-size:16px!important;margin-top:6px!important}html body #authGate#authGate .ah-lead svg,html body #authGate#authGate .ah-people,html body #authGate#authGate .ah-cards,html body #authGate#authGate .ah-script{display:none!important}
+  html body #authGate#authGate .auth-gate-box{flex:none!important;border-radius:28px!important}
+  html body #authGate#authGate .auth-gate-brand{display:none!important}
+}
+@media(min-width:901px) and (max-height:760px){html body #authGate#authGate .ah-people{width:min(100%,380px)!important}html body #authGate#authGate .ah-cards{margin-top:-20px!important}}
+@media(prefers-reduced-motion:reduce){html body #authGate#authGate .ag-submit{transition:none!important}}
+html body #authGate#authGate .ag-pane{display:none!important}
+html body #authGate#authGate .auth-gate-box[data-mode=login] .ag-pane[data-pane=login],html body #authGate#authGate .auth-gate-box[data-mode=forgot] .ag-pane[data-pane=forgot],html body #authGate#authGate .auth-gate-box[data-mode=reset] .ag-pane[data-pane=reset]{display:block!important}
+html body #authGate#authGate .ag-row{display:flex!important;justify-content:flex-end!important;margin:-6px 0 4px!important}
+html body #authGate#authGate .ag-link{background:none!important;border:0!important;box-shadow:none!important;padding:4px 2px!important;color:#0284c7!important;font-size:14.5px!important;font-weight:600!important;cursor:pointer!important;border-radius:6px!important}
+html body #authGate#authGate .ag-link:hover{text-decoration:underline!important}
+html body #authGate#authGate .ag-back{display:block!important;margin:14px auto 0!important;color:#3b5683!important;font-weight:500!important}
+html body #authGate#authGate .ag-submit:disabled{opacity:.6!important;cursor:wait!important;transform:none!important}
+html body #authGate#authGate .auth-gate-status{line-height:1.55!important}
 </style>
 </body>
 </html>
