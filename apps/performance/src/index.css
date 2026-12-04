@@ -76,4 +76,5 @@ textarea.input { resize: vertical; min-height: 72px; }
 }
 
 @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.fade-up { animation: fade-up .25s ease-out both; }
+/* backwards (ไม่ใช่ both): ไม่ค้าง transform หลังจบ — ไม่งั้น position:fixed ของ Modal ที่อยู่ในนี้จะอ้างอิงตามหน้าแทนหน้าจอ */
+.fade-up { animation: fade-up .25s ease-out backwards; }

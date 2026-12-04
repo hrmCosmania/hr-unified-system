@@ -232,6 +232,26 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   if (!fails) ok('คะแนนประเมินประจำปี: ผ่านการทดสอบ 34 ข้อ (ชุดเดียวกับแอปต้นฉบับ + ผู้ประเมิน 2 คน)');
 })();
 
+/* ---------- 3c) คะแนนประเมินประจำปีฝั่ง GrowTogether (apps/performance/src/lib/annualScoring.ts) ----------
+   ทดสอบด้วยชุดเดิม + เทียบผลกับโค้ดเดิมใน index.html ด้วยข้อมูลสุ่ม (ต้องใช้ Node ที่รันไฟล์ .ts ได้ เช่น 22.6+) */
+(function annualScoringTsTests() {
+  const file = path.join('apps', 'performance', 'tests', 'annualScoring.test.ts');
+  if (!fs.existsSync(file)) return;
+  const r = require('child_process').spawnSync(process.execPath, [file], { encoding: 'utf8' });
+  if (r.status === 0) ok('คะแนนประเมินประจำปี (GrowTogether, TypeScript): ผ่านการทดสอบ + ตรงกับโค้ดเดิมทุกตัวเลข');
+  else bad('คะแนนประเมินประจำปี (GrowTogether, TypeScript) ไม่ผ่าน:\n' + ((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => /✖|not ok|Error|ไม่ตรง/.test(l)).slice(0, 8).join('\n'));
+})();
+
+/* ---------- 3c-2) สถิติขาด ลา มาสายอัตโนมัติฝั่ง GrowTogether (apps/performance/src/lib/annualAttendance.ts) ----------
+   เทียบกับฟังก์ชันเดิมใน index.html ด้วยข้อมูลสุ่ม */
+(function annualAttendanceTsTests() {
+  const file = path.join('apps', 'performance', 'tests', 'annualAttendance.test.ts');
+  if (!fs.existsSync(file)) return;
+  const r = require('child_process').spawnSync(process.execPath, [file], { encoding: 'utf8' });
+  if (r.status === 0) ok('สถิติขาด ลา มาสายอัตโนมัติ (GrowTogether, TypeScript): ผ่านการทดสอบ + ตรงกับโค้ดเดิมทุกกรณี');
+  else bad('สถิติขาด ลา มาสายอัตโนมัติ (GrowTogether, TypeScript) ไม่ผ่าน:\n' + ((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => /✖|not ok|Error|ไม่ตรง/.test(l)).slice(0, 8).join('\n'));
+})();
+
 /* ---------- 3d) ขาด ลา มาสาย จากระบบเงินเดือน → รูปแบบบันทึกของระบบ HR ---------- */
 (function payrollAttendanceTests() {
   const blk = main.find((s) => s.code.includes('payrollAttendanceFromDocs = function'));

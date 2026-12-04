@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   House, Target, MessagesSquare, MessageSquareHeart, ClipboardCheck, Radar, Route, GraduationCap, Users, Grid3x3,
-  ChartColumn, Settings, Bell, Search, LogOut, Menu, X, ChevronDown, CircleCheck, TriangleExclamationPoint, Info, User, ArrowLeft, Database,
+  ChartColumn, Award, Settings, Bell, Search, LogOut, Menu, X, ChevronDown, CircleCheck, TriangleExclamationPoint, Info, User, ArrowLeft, Database,
 } from "lucide-react";
 import { useStore } from "../data/store";
 import type { Role } from "../data/types";
@@ -47,6 +47,7 @@ const nav: { group: string; items: NavItem[] }[] = [
     group: "HR & ผู้บริหาร", items: [
       { to: "/calibration", label: "Calibration (9-Box)", icon: <Grid3x3 size={18} />, roles: ["hr"] },
       { to: "/analytics", label: "Analytics", icon: <ChartColumn size={18} />, roles: ["hr"] },
+      { to: "/annual", label: "ประเมินประจำปี", icon: <Award size={18} />, roles: ["hr"] },
       { to: "/admin", label: "ตั้งค่าระบบ", icon: <Settings size={18} />, roles: ["hr"] },
     ],
   },
@@ -80,7 +81,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
 
 /** หน้าที่ใช้ข้อมูลจริงแล้ว (HR บันทึกแทนพนักงาน) — หน้าอื่นยังเป็นข้อมูลตัวอย่าง */
 // ทุกหน้าใช้ข้อมูลจริงเมื่อเชื่อมฐานข้อมูลแล้ว · แถบ "บันทึกให้" แสดงในหน้าที่บันทึกข้อมูลรายคน
-const LIVE_ROUTES = ["/", "/goals", "/checkin", "/review", "/feedback", "/360", "/idp", "/career", "/team", "/calibration", "/analytics", "/admin"];
+const LIVE_ROUTES = ["/", "/goals", "/checkin", "/review", "/feedback", "/360", "/idp", "/career", "/team", "/calibration", "/analytics", "/annual", "/admin"];
 const PER_PERSON = ["/goals", "/checkin", "/review", "/feedback", "/360", "/idp", "/career"];
 
 /** บริษัทที่ทำงาน + ปุ่มเปลี่ยนบริษัท (ร่วมกับระบบ HR รวมศูนย์ — /shared/company.js) */

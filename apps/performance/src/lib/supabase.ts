@@ -8,6 +8,8 @@ const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || HR_URL;
 const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || HR_KEY;
 /** ตาราง PM อยู่ใน schema แยก "pm" (ต้องเพิ่มใน Dashboard › Data API › Exposed schemas) */
 const schema = (import.meta.env.VITE_SUPABASE_SCHEMA as string | undefined) ?? "pm";
+/** ใช้สร้าง client แยกสำหรับผู้ประเมินประจำปี (src/lib/annual.ts) — เก็บ session แยก ไม่ชนกับ session ของ HR */
+export const SUPABASE = { url, key };
 
 /** Supabase client — null ถ้ายังไม่ได้ใส่ URL/Key ใน .env.local */
 export const supabase: SupabaseClient<any, any, any> | null =

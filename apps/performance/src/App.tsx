@@ -16,6 +16,9 @@ import Team from "./pages/Team";
 import Calibration from "./pages/Calibration";
 import Analytics from "./pages/Analytics";
 import Admin from "./pages/Admin";
+import AppraisalApp from "./pages/appraisal/AppraisalApp";
+import AnnualHr from "./pages/annual/AnnualHr";
+import AnnualHrForm from "./pages/annual/AnnualHrForm";
 import type { Role } from "./data/types";
 
 function Guard({ children, roles }: { children: ReactNode; roles?: Role[] }) {
@@ -25,12 +28,23 @@ function Guard({ children, roles }: { children: ReactNode; roles?: Role[] }) {
   return <>{children}</>;
 }
 
+/** หน้าผู้ประเมินประจำปี (#/appraisal) มีล็อกอินของตัวเอง (รหัสพนักงาน + รหัสผ่าน) — ไม่ผ่านการล็อกอินของ HR */
+const onAppraisalRoute = () => /^#\/appraisal(\/|$)/.test(location.hash);
+
 /** ล็อกอินเดียวกับระบบ HR: ยังไม่ล็อกอิน → ไปหน้าล็อกอินของระบบ HR แล้วกลับมา · ล็อกอินแล้ว → เข้าแอปเลย (มุมมอง HR) */
 function HostGate({ children }: { children: ReactNode }) {
   const { signedIn, signIn } = useStore();
+  const [appraisal, setAppraisal] = useState(onAppraisalRoute);
   const [ready, setReady] = useState(!hosted);
   useEffect(() => {
+    const h = () => setAppraisal(onAppraisalRoute());
+    window.addEventListener("hashchange", h);
+    return () => window.removeEventListener("hashchange", h);
+  }, []);
+  useEffect(() => {
     if (!hosted || !supabase) return;
+    if (appraisal) { setReady(true); return; }
+    setReady(false);
     supabase.auth.getSession().then(({ data }) => {
       if (!data.session) {
         location.replace(HOST.login + "?next=" + encodeURIComponent("/performance/" + location.hash));
@@ -39,7 +53,7 @@ function HostGate({ children }: { children: ReactNode }) {
       if (!signedIn) signIn("hr");
       setReady(true);
     });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appraisal]); // eslint-disable-line react-hooks/exhaustive-deps
   return ready ? <>{children}</> : null;
 }
 
@@ -50,6 +64,7 @@ export default function App() {
       <HashRouter>
         <Routes>
           <Route path="/login" element={hosted ? <Navigate to="/" replace /> : <Login />} />
+          <Route path="/appraisal/*" element={<AppraisalApp />} />
           <Route element={<Guard><Layout /></Guard>}>
             <Route index element={<Home />} />
             <Route path="goals" element={<Goals />} />
@@ -62,6 +77,8 @@ export default function App() {
             <Route path="team" element={<Guard roles={["manager", "hr"]}><Team /></Guard>} />
             <Route path="calibration" element={<Guard roles={["hr"]}><Calibration /></Guard>} />
             <Route path="analytics" element={<Guard roles={["hr"]}><Analytics /></Guard>} />
+            <Route path="annual" element={<Guard roles={["hr"]}><AnnualHr /></Guard>} />
+            <Route path="annual/form/:planId/:slot" element={<Guard roles={["hr"]}><AnnualHrForm /></Guard>} />
             <Route path="admin" element={<Guard roles={["hr"]}><Admin /></Guard>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
