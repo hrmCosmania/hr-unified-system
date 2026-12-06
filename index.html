@@ -11821,8 +11821,8 @@ function flash(msg) {
   clearTimeout(flashTimer); flashTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 const COMP_TYPE_PILL = { Core: ['blue', 'Core'], Functional: ['green', 'Functional'], Managerial: ['amber', 'Managerial'] };
-const CORE_FALLBACK = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06'];
-const CORE_WEIGHTS = [17, 17, 17, 17, 16, 16];
+/* ไม่มีกรอบตามรหัสตำแหน่ง = Core 2570 (CC70) 5 ข้อตามกลุ่มระดับ P = S1–S3, O = O1–O2, M = O3/M1 ขึ้นไป · ข้อละ 20 · คาดหวังระดับ 4 (เหมือน GrowTogether annualRoster.ts) */
+function coreFallback(level) { const l = String(level || '').split(',')[0].trim().toUpperCase(); const g = l.startsWith('S') ? 'P' : (l === 'O1' || l === 'O2' || !l) ? 'O' : 'M'; return [1, 2, 3, 4, 5].map((i) => 'CC70-0' + i + '-' + g); }
 
 /* ---------- ข้อมูล / ที่เก็บ (DB.annualAppraisal) ---------- */
 function defaultSettings(year) {
@@ -11982,7 +11982,7 @@ function planFor(p) {
     matchedKpi: kp.length > 0,
     comps: comps.length
       ? comps.map((c) => ({ id: c.code, type: c.type, name: c.name || compInfo(c.code).th, weight: Number(c.weight) || 0, expected: Number(c.expectedLevel) || '', rating: '' }))
-      : CORE_FALLBACK.map((id, i) => ({ id, type: 'Core', name: compInfo(id).th, weight: CORE_WEIGHTS[i], expected: 3, rating: '' })),
+      : coreFallback(p.level).map((id) => ({ id, type: 'Core', name: compInfo(id).th, weight: 20, expected: 4, rating: '' })),
     kpis: kp.length ? kp.map((k) => ({ code: k.code, name: k.name, weight: Number(k.weight) || 0, rating: '' })) : [1, 2, 3].map(() => ({ code: '', name: '', weight: '', rating: '' })),
   };
 }

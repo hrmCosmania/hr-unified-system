@@ -11,8 +11,12 @@ export interface Framework { competencies: any[]; kpis: any[]; dict: any[] }
 export interface Roster { employees: RegEmp[]; fw: Framework }
 export interface PublishItem { emp_code: string; info: Record<string, unknown>; plan: Record<string, unknown>; evaluator_code: string; evaluator2_code: string; weight2: number }
 
-const CORE_FALLBACK = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06']
-const CORE_WEIGHTS = [17, 17, 17, 17, 16, 16]
+/** ไม่มีกรอบตามรหัสตำแหน่ง = Core Competency 2570 (CC70) 5 ข้อตามกลุ่มระดับ: P = S1–S3, O = O1–O2, M = O3/M1 ขึ้นไป · น้ำหนักข้อละ 20 · คาดหวังระดับ 4 */
+export function coreGroup(level: unknown): 'P' | 'O' | 'M' {
+  const l = String(level || '').split(',')[0].trim().toUpperCase()
+  return l.startsWith('S') ? 'P' : l === 'O1' || l === 'O2' || !l ? 'O' : 'M'
+}
+export const coreFallback = (level: unknown) => [1, 2, 3, 4, 5].map((i) => `CC70-0${i}-${coreGroup(level)}`)
 
 export function normLevel(l: unknown): string {
   const c = String(l || '').split(',')[0].trim().toUpperCase()
@@ -68,7 +72,7 @@ export function buildPlan(emp: RegEmp, fw: Framework) {
   const kp = fw.kpis.filter((k) => jobId && k.jobCode === jobId).sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')))
   const compRows = (comps.length
     ? comps.map((c) => ({ id: c.code, type: c.type, name: c.name || compInfo(c.code).th, weight: Number(c.weight) || 0, expected: Number(c.expectedLevel) || '', rating: '' as string | number }))
-    : CORE_FALLBACK.map((id, i) => ({ id, type: 'Core', name: compInfo(id).th, weight: CORE_WEIGHTS[i], expected: 3 as number | string, rating: '' as string | number }))
+    : coreFallback(emp.level).map((id) => ({ id, type: 'Core', name: compInfo(id).th, weight: 20, expected: 4 as number | string, rating: '' as string | number }))
   ).map((c) => { const i = compInfo(c.id); return { ...c, def: i.def, lv: i.lv, name: c.name || i.th } })
   const kpiRows = (kp.length
     ? kp.map((k) => ({ code: k.code, name: k.name, weight: Number(k.weight) || 0, rating: '' as string | number }))
