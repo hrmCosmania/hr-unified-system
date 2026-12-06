@@ -5,6 +5,7 @@ import { ATTENDANCE_RULES, attendanceScore, disciplineScore, type AttKey, type D
 import { inRound, type HrPerson } from "../../lib/annualHr";
 import { PersonName } from "../appraisal/helpers";
 import { useHr } from "./ctx";
+import { FilterRow, Pick, SearchBox, deptsOf, matchText } from "./filters";
 
 const KEYS = Object.keys(ATTENDANCE_RULES) as AttKey[];
 const PAGE = 25;
@@ -84,11 +85,32 @@ function DisciplineTable() {
 }
 
 export default function AttendanceTab() {
-  const { ov, attSrc } = useHr();
+  const { ov, attSrc, autoAtt } = useHr();
   const [q, setQ] = useState("");
+  const [dept, setDept] = useState("");
+  const [stat, setStat] = useState("");
+  const [disc, setDisc] = useState("");
   const [page, setPage] = useState(0);
   const people = useMemo(() => ov.people.filter(inRound), [ov.people]);
-  const rows = useMemo(() => { const t = q.trim().toLowerCase(); return t ? people.filter((p) => `${p.emp_code} ${p.info.name ?? ""} ${p.info.nick ?? ""}`.toLowerCase().includes(t)) : people; }, [people, q]);
+  const depts = useMemo(() => deptsOf(people), [people]);
+  const table = ov.settings.discipline_table;
+  const discOf = (p: HrPerson) => (table.some((r) => r.code === p.disc_code) ? p.disc_code : "none");
+  const rows = useMemo(() => people.filter((p) => {
+    if (!matchText(p, q)) return false;
+    if (dept && (p.info.dept?.trim() ?? "") !== dept) return false;
+    if (disc && discOf(p) !== disc) return false;
+    if (stat) {
+      const auto = autoAtt[p.emp_code] ?? { late: 0, sick: 0, personal: 0, absent: 0 };
+      const manual = KEYS.some((k) => p.att[k] != null && p.att[k] !== "");
+      const eff = { ...auto, ...Object.fromEntries(KEYS.filter((k) => p.att[k] != null && p.att[k] !== "").map((k) => [k, Number(p.att[k])])) };
+      const full = attendanceScore(eff).total >= 50;
+      if (stat === "deduct" && full) return false;
+      if (stat === "full" && !full) return false;
+      if (stat === "manual" && !manual) return false;
+    }
+    return true;
+  }), [people, q, dept, stat, disc, autoAtt, table]);
+  const reset = (fn: () => void) => { fn(); setPage(0); };
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), cur = Math.min(page, pages - 1);
   return (
     <div className="space-y-4">
@@ -99,10 +121,13 @@ export default function AttendanceTab() {
           : <p className="flex gap-2 text-sm text-ink-2"><Info size={16} className="shrink-0 mt-0.5 text-brand-600" /><span>ค่าอัตโนมัติมาจากระบบเงินเดือนงวด {attSrc.periods.join(", ")} ในช่วง {ov.settings.cycle_start} ถึง {ov.settings.cycle_end}</span></p>}
         <p className="mt-2 text-[13px] text-ink-3">ช่องที่กรอกเอง (สีน้ำเงิน) ชนะค่าอัตโนมัติ · ล้างช่องให้ว่างเพื่อกลับไปใช้ค่าอัตโนมัติ · สาย/ขาดนับเป็นครั้ง ลานับเป็นวัน</p>
       </Card>
-      <div className="relative max-w-sm">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-        <input className="input pl-9" placeholder="ค้นหาชื่อ / รหัส" aria-label="ค้นหา" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-      </div>
+      <FilterRow active={!!(q || dept || stat || disc)} onClear={() => reset(() => { setQ(""); setDept(""); setStat(""); setDisc(""); })}>
+        <SearchBox value={q} onChange={(v) => reset(() => setQ(v))} />
+        <Pick label="ฝ่าย" value={dept} onChange={(v) => reset(() => setDept(v))} all="ทุกฝ่าย" options={depts.map((d) => ({ value: d, label: d }))} />
+        <Pick label="สถิติ" value={stat} onChange={(v) => reset(() => setStat(v))} all="สถิติทั้งหมด"
+          options={[{ value: "deduct", label: "ถูกหักคะแนนสถิติ" }, { value: "full", label: "สถิติเต็ม 50" }, { value: "manual", label: "HR กรอกเอง" }]} />
+        <Pick label="วินัย" value={disc} onChange={(v) => reset(() => setDisc(v))} all="วินัยทุกระดับ" options={table.map((r) => ({ value: r.code, label: `${r.label} (${r.score})` }))} />
+      </FilterRow>
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-xs text-ink-3 bg-canvas">

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, Eraser, Pencil, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
-import { Button, Card, Empty, Modal, Segmented } from "../../components/ui";
+import { Button, Card, Empty, Modal } from "../../components/ui";
 import { DEFAULT_W2, inRound, isLineLead, isOut, isResigned, overallStatus, type HrPerson } from "../../lib/annualHr";
 import { fmtDate } from "../appraisal/helpers";
 import { PersonName, StatusBadge } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
 import RosterCard from "./RosterCard";
+import { FilterRow, Pick, SearchBox, deptsOf, matchText } from "./filters";
 
 const PAGE = 20;
 type Filter = "all" | "todo" | "done" | "unassigned" | "exempt";
@@ -135,16 +136,24 @@ export default function PeopleTab() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [company, setCompany] = useState("");
+  const [dept, setDept] = useState("");
+  const [evalr, setEvalr] = useState("");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [opt, setOpt] = useState<string | null>(null);
 
   const companies = useMemo(() => [...new Set(ov.people.map((p) => p.info.company).filter(Boolean) as string[])].sort(), [ov.people]);
+  const depts = useMemo(() => deptsOf(ov.people), [ov.people]);
+  const evaluators = useMemo(() => {
+    const codes = [...new Set(ov.people.flatMap((p) => [p.evaluator_code, p.evaluator2_code]).filter(Boolean) as string[])];
+    return codes.map((c) => ({ value: c, label: nameLabel(dir.find((d) => d.code === c), c) })).sort((x, y) => x.label.localeCompare(y.label, "th"));
+  }, [ov.people, dir]);
   const rows = useMemo(() => {
-    const t = q.trim().toLowerCase();
     return ov.people.filter((p) => {
       if (company && p.info.company !== company) return false;
-      if (t && !`${p.emp_code} ${p.info.name ?? ""} ${p.info.nick ?? ""} ${p.info.position ?? ""} ${p.info.dept ?? ""}`.toLowerCase().includes(t)) return false;
+      if (dept && (p.info.dept?.trim() ?? "") !== dept) return false;
+      if (evalr && p.evaluator_code !== evalr && p.evaluator2_code !== evalr) return false;
+      if (!matchText(p, q)) return false;
       if (filter === "exempt") return isOut(p);
       if (isOut(p)) return filter === "all";
       if (filter === "unassigned") return !p.evaluator_code;
@@ -152,7 +161,9 @@ export default function PeopleTab() {
       if (filter === "todo") return !!p.evaluator_code && overallStatus(p) !== "done";
       return true;
     });
-  }, [ov.people, q, filter, company]);
+  }, [ov.people, q, filter, company, dept, evalr]);
+  const reset = (fn: () => void) => { fn(); setPage(0); };
+  const active = !!(q || company || dept || evalr || filter !== "all");
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const cur = Math.min(page, pages - 1);
   const slice = rows.slice(cur * PAGE, cur * PAGE + PAGE);
@@ -161,20 +172,15 @@ export default function PeopleTab() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-          <input className="input pl-9" placeholder="ค้นหาชื่อ / รหัส / ตำแหน่ง" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} aria-label="ค้นหา" />
-        </div>
-        {companies.length > 1 && (
-          <select className="input w-auto" aria-label="บริษัท" value={company} onChange={(e) => { setCompany(e.target.value); setPage(0); }}>
-            <option value="">ทุกบริษัท</option>{companies.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        )}
-        <Segmented<Filter> value={filter} onChange={(v) => { setFilter(v); setPage(0); }} items={[
-          { value: "all", label: "ทั้งหมด" }, { value: "todo", label: "ยังไม่ส่ง" }, { value: "done", label: "ส่งครบ" }, { value: "unassigned", label: "ไม่มีผู้ประเมิน" }, { value: "exempt", label: "ไม่อยู่ในเกณฑ์" },
-        ]} />
-      </div>
+      <FilterRow active={active} onClear={() => reset(() => { setQ(""); setCompany(""); setDept(""); setEvalr(""); setFilter("all"); })}>
+        <SearchBox value={q} onChange={(v) => reset(() => setQ(v))} />
+        {companies.length > 1 && <Pick label="บริษัท" value={company} onChange={(v) => reset(() => setCompany(v))} all="ทุกบริษัท" options={companies.map((c) => ({ value: c, label: c }))} />}
+        <Pick label="ฝ่าย" value={dept} onChange={(v) => reset(() => setDept(v))} all="ทุกฝ่าย" options={depts.map((d) => ({ value: d, label: d }))} />
+        <Pick label="ผู้ประเมิน" value={evalr} onChange={(v) => reset(() => setEvalr(v))} all="ทุกผู้ประเมิน" options={evaluators} />
+        <select className={`input w-auto ${filter !== "all" ? "border-brand-500 bg-brand-50" : ""}`} aria-label="สถานะ" value={filter} onChange={(e) => reset(() => setFilter(e.target.value as Filter))}>
+          <option value="all">ทุกสถานะ</option><option value="todo">ยังไม่ส่ง</option><option value="done">ส่งครบ</option><option value="unassigned">ไม่มีผู้ประเมิน</option><option value="exempt">ไม่อยู่ในเกณฑ์ / ลาออก</option>
+        </select>
+      </FilterRow>
 
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
