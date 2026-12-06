@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Eraser, Pencil, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { Button, Card, Empty, Modal, Segmented } from "../../components/ui";
 import { DEFAULT_W2, inRound, isLineLead, isOut, isResigned, overallStatus, type HrPerson } from "../../lib/annualHr";
 import { fmtDate } from "../appraisal/helpers";
@@ -58,8 +58,20 @@ export function EvaluatorSelect({ value, onChange, exclude, disabled, label, non
 }
 
 function PersonOptions({ p, onClose }: { p: HrPerson; onClose: () => void }) {
-  const { api, updatePerson, setOv, toast } = useHr();
+  const { api, ov, updatePerson, setOv, toast, reload } = useHr();
   const [busy, setBusy] = useState(false);
+  const [wipe, setWipe] = useState<1 | 2 | null>(null);
+  const touched = p.forms.filter((f) => f.status !== "none" || f.updated_at);
+  const resetForm = async (slot: 1 | 2) => {
+    setBusy(true);
+    try {
+      const n = await api.resetForms(p.plan_id, slot);
+      setWipe(null);
+      toast(n ? "ล้างคะแนนแล้ว แบบประเมินกลับเป็นค่าเริ่มต้น" : "แบบนี้ยังไม่มีคะแนนให้ล้าง", n ? "good" : "crit");
+      if (n) await reload();
+    } catch (e) { setWipe(null); toast(e instanceof Error ? e.message : String(e), "crit"); }
+    setBusy(false);
+  };
   const set = async (patch: Parameters<typeof updatePerson>[1]) => { setBusy(true); await updatePerson(p, patch, { reload: "exempt" in patch }); setBusy(false); };
   const reopen = async (slot: 1 | 2) => {
     setBusy(true);
@@ -91,6 +103,26 @@ function PersonOptions({ p, onClose }: { p: HrPerson; onClose: () => void }) {
                 <Button key={f.slot} variant="secondary" size="sm" disabled={busy} onClick={() => reopen(f.slot)}><RotateCcw size={14} />ผู้ประเมินคนที่ {f.slot}</Button>
               ))}
             </div>
+          </div>
+        )}
+        {touched.length > 0 && (
+          <div className="border-t border-line pt-3">
+            <p className="label">ล้างคะแนน (กลับเป็นแบบประเมินเปล่า สถานะยังไม่เริ่ม)</p>
+            {ov.settings.phase === 4
+              ? <p className="text-[13px] text-ink-3">รอบนี้ประกาศผลแล้ว — เปลี่ยนขั้นตอนกลับในแท็บภาพรวมก่อนจึงล้างได้</p>
+              : wipe
+                ? <div className="rounded-lg bg-crit-bg px-3 py-2.5" role="alert">
+                    <p className="text-[13px] text-crit">ลบคะแนนและความเห็นของ <b>ผู้ประเมินคนที่ {wipe}</b> แบบประเมินกลับเป็นค่าเริ่มต้น ผู้ประเมินต้องกรอกใหม่ทั้งหมด (ระบบเก็บฉบับเดิมไว้ในประวัติ)</p>
+                    <div className="mt-2 flex gap-2">
+                      <Button variant="danger" size="sm" disabled={busy} onClick={() => resetForm(wipe)}><Eraser size={14} />{busy ? "กำลังล้าง…" : "ยืนยันล้างคะแนน"}</Button>
+                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => setWipe(null)}>ยกเลิก</Button>
+                    </div>
+                  </div>
+                : <div className="flex flex-wrap gap-2">
+                    {touched.map((f) => (
+                      <Button key={f.slot} variant="secondary" size="sm" disabled={busy} onClick={() => setWipe(f.slot)}><Eraser size={14} />ผู้ประเมินคนที่ {f.slot}</Button>
+                    ))}
+                  </div>}
           </div>
         )}
       </div>
