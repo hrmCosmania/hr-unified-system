@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CircleCheck, ClipboardCheck, Clock, Eraser, Info, Lock, Pencil, Plus, Send, TriangleExclamationPoint, X } from "lucide-react";
 import { Button, Card, Modal, cx } from "../../components/ui";
-import { normalizeForm, getAnnualApi, type AnnualForm, type AnnualItem, type CompRow, type KpiRow, type SaveResult } from "../../lib/annual";
+import { normalizeForm, getAnnualApi, groupComps, type AnnualForm, type AnnualItem, type CompRow, type KpiRow, type SaveResult } from "../../lib/annual";
 import { RATING_LABELS, behaviorMax, competencyScore, kpiScore, round } from "../../lib/annualScoring";
 import { useAppraisal } from "./AppraisalApp";
+
+const COMP_TONE: Record<string, string> = { Core: "bg-brand-500", Functional: "bg-leaf-600", Managerial: "bg-[#4b3bb5]" };
 import { PersonName, StatusBadge, fmtDate, fmtN, initialOf } from "./helpers";
 
 export default function AppraisalForm() {
@@ -193,8 +195,16 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
           </Card>
 
           <Section no={1} title="สมรรถนะและพฤติกรรม" sub={`เต็ม ${fmtN(info.compMax)} คะแนน`}>
-            <div className="space-y-3">
-              {form.comps.map((row, i) => (
+            <div className="space-y-5">
+              {groupComps(form.comps).map((g) => (
+                <div key={g.type}>
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <span className={cx("h-4 w-1 rounded-full", COMP_TONE[g.type] ?? "bg-ink-3")} aria-hidden />
+                    <h3 className="text-[15px] font-semibold text-navy-800">{g.label}</h3>
+                    <span className="text-xs text-ink-3">{g.rows.length} ข้อ · น้ำหนักรวม {fmtN(g.rows.reduce((s, { row }) => s + (Number(row.weight) || 0), 0))}%</span>
+                  </div>
+                  <div className="space-y-3">
+              {g.rows.map(({ row, i }) => (
                 <div key={row.id ?? i} className="rounded-xl border border-line p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-ink">{row.name}</span>
@@ -208,6 +218,9 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
                       <ol className="list-decimal pl-5 mt-1.5 space-y-0.5">{row.lv.map((t, n) => <li key={n}>{t || "-"}</li>)}</ol>
                     </details>
                   )}
+                </div>
+              ))}
+                  </div>
                 </div>
               ))}
               {form.comps.length === 0 && <p className="text-sm text-ink-3">ยังไม่มีรายการสมรรถนะ — ติดต่อ HR</p>}
