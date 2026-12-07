@@ -428,13 +428,13 @@ function kpiHTML() {
     return '<div class="note warn">' + ic('alert') + '<span>ตำแหน่งนี้ยังไม่มี KPI ในระบบ กรุณากรอกตัวชี้วัดและน้ำหนักเอง (รวมต้อง 100%)</span></div>'
       + form.kpi.map((k, i) => '<div class="kpirow"><input data-m="name" data-i="' + i + '" value="' + E(k.name) + '" placeholder="ตัวชี้วัด เช่น ผลผลิตตามแผน" aria-label="ตัวชี้วัดที่ ' + (i + 1) + '"' + dis + '>'
         + '<input type="number" min="0" max="100" data-m="weight" data-i="' + i + '" value="' + E(k.weight) + '" placeholder="น้ำหนัก %" aria-label="น้ำหนัก"' + dis + '>'
-        + '<select data-m="rating" data-i="' + i + '" aria-label="คะแนน"' + dis + '><option value="">ให้คะแนน</option>' + [5, 4, 3, 2, 1].map((v) => '<option value="' + v + '"' + (+k.rating === v ? ' selected' : '') + '>' + v + ' · ' + RATING_LABELS[v] + '</option>').join('') + '</select>'
+        + '<select data-m="rating" data-i="' + i + '" aria-label="คะแนน"' + dis + '><option value="">ให้คะแนน</option>' + [1, 2, 3, 4, 5].map((v) => '<option value="' + v + '"' + (+k.rating === v ? ' selected' : '') + '>' + v + ' · ' + RATING_LABELS[v] + '</option>').join('') + '</select>'
         + '<button class="btn ghost" type="button" data-del="' + i + '" aria-label="ลบแถว"' + (locked() || form.kpi.length <= 1 ? ' disabled' : '') + '>×</button></div>').join('')
       + (locked() ? '' : '<button class="btn sm" type="button" id="addKpi">+ เพิ่มตัวชี้วัด</button>');
   }
   return form.kpi.map((k, i) => '<div class="item"><div class="head"><span>' + E(k.name) + '</span><span class="pill gray">น้ำหนัก ' + fmt(k.weight) + '%</span></div>'
     + (k.target || k.formula ? '<div class="def">' + (k.target ? '<b>เป้าหมาย:</b> ' + E(k.target) + ' ' : '') + (k.formula ? '· <b>วิธีวัด:</b> ' + E(k.formula) : '') + '</div>' : '<div style="height:8px"></div>')
-    + ratingHTML('kpi', i, k, [5, 4, 3, 2, 1]) + '</div>').join('');
+    + ratingHTML('kpi', i, k, [1, 2, 3, 4, 5]) + '</div>').join('');
 }
 function summaryHTML() {
   const s = evaluate(current, form), chk = (ok, t) => '<li class="' + (ok ? 'ok' : 'wait') + '">' + ic(ok ? 'check' : 'clock', 14) + '<span style="color:var(--ink-2)">' + t + '</span></li>';

@@ -237,7 +237,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
                     <input className="input" type="number" min={0} max={100} aria-label="น้ำหนัก" placeholder="น้ำหนัก %" value={row.weight} disabled={locked} onChange={(e) => setKpi(i, { weight: e.target.value })} />
                     <select className="input" aria-label="คะแนน" value={String(row.rating ?? "")} disabled={locked} onChange={(e) => setKpi(i, { rating: e.target.value })}>
                       <option value="">ให้คะแนน</option>
-                      {[5, 4, 3, 2, 1].map((v) => <option key={v} value={v}>{v} · {RATING_LABELS[v]}</option>)}
+                      {[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v} · {RATING_LABELS[v]}</option>)}
                     </select>
                     <Button variant="ghost" size="sm" aria-label="ลบแถว" disabled={locked || form.kpi.length <= 1} onClick={() => setForm((f) => ({ ...f, kpi: f.kpi.filter((_, n) => n !== i) }))}><X size={15} /></Button>
                   </div>
@@ -254,7 +254,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
                     <p className="text-[13.5px] text-ink-3 mt-1.5 mb-2.5">
                       {row.target ? <><b>เป้าหมาย:</b> {row.target} </> : null}{row.formula ? <>· <b>วิธีวัด:</b> {row.formula}</> : null}
                     </p>
-                    <RatingChoice name={`kpi${i}`} label={row.name} value={row.rating} order={[5, 4, 3, 2, 1]} anchors={row.r} disabled={locked} onChange={(v) => setKpi(i, { rating: v })} />
+                    <RatingChoice name={`kpi${i}`} label={row.name} value={row.rating} order={[1, 2, 3, 4, 5]} anchors={row.r} disabled={locked} onChange={(v) => setKpi(i, { rating: v })} />
                   </div>
                 ))}
               </div>

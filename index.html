@@ -1059,6 +1059,7 @@ function defaultDB(){
     auditLog: [],
     contractDocs: [],
     statusChanges: [],
+    hrForms: [],
     settings: {
       birthdayEmail: { subject: DEFAULT_BDAY_SUBJECT, body: DEFAULT_BDAY_BODY, reminderDays: '7,1,0' },
       probation: { assessmentWebappUrl: 'https://hr-unified-system.vercel.app/probation' },
@@ -1078,7 +1079,7 @@ function migrateDB(raw){
 
   // Arrays: ต้องมีอยู่และเป็น array เสมอ ห้าม undefined ไม่งั้นทุก DB.xxx.push() จะพัง
   ['employees','performanceReviews','goals','jd','kpiDefinitions','competencies','competencyDictionary','kpiDictionary',
-   'orgChartSnapshots','positionRevisions','probationActions','trainingCourses','trainingEnrollments','attendanceRecords','offboardingRecords','evaluationForms','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','statusChanges','leaveEntitlementDefaults','leaveEntitlementOverrides','importedRequestIds','employeeJdOverrides'
+   'orgChartSnapshots','positionRevisions','probationActions','trainingCourses','trainingEnrollments','attendanceRecords','offboardingRecords','evaluationForms','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','statusChanges','hrForms','leaveEntitlementDefaults','leaveEntitlementOverrides','importedRequestIds','employeeJdOverrides'
   ].forEach(k => {
     if(!Array.isArray(merged[k])) merged[k] = base[k];
   });
@@ -3624,7 +3625,7 @@ var v4OriginalMigrateDB = migrateDB;
 
 migrateDB = function(raw){
   var merged = v4OriginalMigrateDB(raw);
-  ['probationActions','evaluationForms','trainingCourses','trainingEnrollments','positionRevisions','orgChartSnapshots','attendanceRecords','performanceReviews','offboardingRecords','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','statusChanges','leaveEntitlementOverrides','importedRequestIds'].forEach(function(k){ if(!Array.isArray(merged[k])) merged[k]=[]; });
+  ['probationActions','evaluationForms','trainingCourses','trainingEnrollments','positionRevisions','orgChartSnapshots','attendanceRecords','performanceReviews','offboardingRecords','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','statusChanges','hrForms','leaveEntitlementOverrides','importedRequestIds'].forEach(function(k){ if(!Array.isArray(merged[k])) merged[k]=[]; });
   if(!Array.isArray(merged.leaveEntitlementDefaults)||!merged.leaveEntitlementDefaults.length) merged.leaveEntitlementDefaults=defaultDB().leaveEntitlementDefaults;
   if(!merged.orgCharts || typeof merged.orgCharts!=='object') merged.orgCharts={};
   return merged;
@@ -12156,14 +12157,14 @@ function kpiRowsHTML(dis, p) {
     if (!k.code) {
       return '<div class="ap-kpirow"><input data-in="kpi-manual" data-i="' + i + '" data-f="name" value="' + A(k.name) + '" placeholder="ตัวชี้วัด เช่น ผลผลิตตามแผน"' + (dis ? ' disabled' : '') + '>'
         + '<input class="num" type="number" min="0" max="100" data-in="kpi-manual" data-i="' + i + '" data-f="weight" value="' + A(k.weight) + '" placeholder="น้ำหนัก %"' + (dis ? ' disabled' : '') + '>'
-        + '<select data-in="rating" data-k="kpi" data-i="' + i + '"' + (dis ? ' disabled' : '') + '><option value="">ให้คะแนน</option>' + [5, 4, 3, 2, 1].map((v) => '<option value="' + v + '"' + (+k.rating === v ? ' selected' : '') + '>' + v + ' · ' + RATING_LABELS[v] + '</option>').join('') + '</select>'
+        + '<select data-in="rating" data-k="kpi" data-i="' + i + '"' + (dis ? ' disabled' : '') + '><option value="">ให้คะแนน</option>' + [1, 2, 3, 4, 5].map((v) => '<option value="' + v + '"' + (+k.rating === v ? ' selected' : '') + '>' + v + ' · ' + RATING_LABELS[v] + '</option>').join('') + '</select>'
         + '<button type="button" class="ap-btn sm ghost danger" data-act="del-kpi" data-i="' + i + '" aria-label="ลบแถว"' + (dis || form.kpi.length <= 1 ? ' disabled' : '') + '>' + ico('trash', 'sm') + '</button></div>';
     }
     const info = kpiInfo(p.jobId, k.code);
     return '<div class="ap-comp"><div class="ap-comphead"><div><span class="t">' + E(k.name) + '</span></div><div class="ap-chips"><span class="ap-pill gray">น้ำหนัก ' + fmtN(k.weight) + '%</span>' + (info.freq ? '<span class="ap-pill gray">' + E(info.freq) + '</span>' : '') + '</div></div>'
       + '<div class="h">' + E(info.def) + '</div>'
       + '<div class="ap-kpimeta"><span><b>เป้าหมายแนะนำ:</b> ' + E(info.target) + '</span><span><b>สูตร:</b> ' + E(info.formula) + '</span>' + (info.source ? '<span><b>แหล่งข้อมูล:</b> ' + E(info.source) + '</span>' : '') + '</div>'
-      + '<div class="ap-rating kpi" role="radiogroup" aria-label="' + A(k.name) + '">' + [5, 4, 3, 2, 1].map((v) => '<label><input type="radio" name="rk-' + i + '" data-in="rating" data-k="kpi" data-i="' + i + '" value="' + v + '"' + (+k.rating === v ? ' checked' : '') + (dis ? ' disabled' : '') + '><span><b>' + v + '</b>' + RATING_LABELS[v] + (info.r[5 - v] ? '<small>' + E(info.r[5 - v]) + '</small>' : '') + '</span></label>').join('') + '</div></div>';
+      + '<div class="ap-rating kpi" role="radiogroup" aria-label="' + A(k.name) + '">' + [1, 2, 3, 4, 5].map((v) => '<label><input type="radio" name="rk-' + i + '" data-in="rating" data-k="kpi" data-i="' + i + '" value="' + v + '"' + (+k.rating === v ? ' checked' : '') + (dis ? ' disabled' : '') + '><span><b>' + v + '</b>' + RATING_LABELS[v] + (info.r[5 - v] ? '<small>' + E(info.r[5 - v]) + '</small>' : '') + '</span></label>').join('') + '</div></div>';
   }).join('');
 }
 function viewForm(id) {
@@ -14292,6 +14293,569 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   }
   document.addEventListener('keydown', function(ev){ if(ev.key==='Escape' && document.getElementById('scOverlay')) window.scClose(); });
   window.scRenderHistory = renderHistory;
+})();
+</script>
+<style id="hr-forms-style">
+/* ฟอร์มเอกสาร HR (FM-HR 005/013/016/017/019/026): ส่วนกรอก */
+.fm-cells{display:grid;gap:18px}.fm-cell{display:grid;gap:12px;align-content:start;min-width:0}
+.fm-inl{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.fm-fld{min-width:0}
+.fm-chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;padding:7px 12px;border:1.5px solid #C9D8E8;border-radius:999px;background:#fff;color:#142B45}
+.fm-chk:has(input:checked){border-color:#1677D2;background:#E3F0FD;font-weight:600}.fm-chk input{width:auto;margin:0}
+.fm-rad{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.fm-clr{border:0;background:none;color:#60758A;cursor:pointer;font-size:12px;text-decoration:underline}
+.fm-h{font-weight:700;color:#0D2B45}.fm-note{font-size:12.5px;color:#60758A;line-height:1.6}.fm-txt{font-size:14px}
+.fm-calc{font-size:14px}.fm-calc .v{display:inline-block;min-width:70px;text-align:center;border-bottom:1.5px solid #13B8C4;font-weight:700;padding:0 6px}
+.fm-sigrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.fm-tw{overflow:auto;border:1px solid #DDE7F1;border-radius:12px}.fm-et{border-collapse:collapse;width:100%;min-width:640px}
+.fm-et th{background:#F4F8FC;font-size:12px;padding:8px;text-align:center;border-bottom:1px solid #DDE7F1;white-space:nowrap}
+.fm-et td{padding:4px;border-bottom:1px solid #EEF3F8;vertical-align:middle}.fm-et td input{width:100%;min-width:90px;padding:7px 8px;font-size:13px}
+.fm-et td.fm-n{text-align:center;color:#60758A;width:46px}.fm-et td.fm-lt{padding:6px 10px;font-size:13px;white-space:nowrap}
+.fm-et td.fm-calc-c{text-align:right;padding:6px 10px;font-weight:600}.fm-et tr.fm-ft td{background:#F0FBFC}
+.fm-x{border:0;background:none;color:#C0392B;cursor:pointer;font-size:15px}.fm-add{margin-top:8px}
+/* ฟอร์มเอกสาร HR: ส่วนพิมพ์ */
+.fm-doc{font-family:var(--font-ui,'Prompt','Sarabun',sans-serif);color:#111;font-size:12.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.fm-doc *{box-sizing:border-box}
+.fm-pt{border:1.4px solid #0D2B45;border-radius:8px;overflow:hidden}
+.fm-pt .hd{display:grid;grid-template-columns:140px 1fr 190px;border-bottom:1.4px solid #0D2B45}
+.fm-pt .hd>div{padding:8px 12px}
+.fm-pt .hd .lg{border-right:1px solid #0D2B45;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px}
+.fm-pt .hd .lg .m{width:42px;height:42px;border-radius:11px;background:linear-gradient(145deg,#13B8C4,#1677D2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.fm-pt .hd .lg small{font-size:9.5px;line-height:1.3;color:#37506b}
+.fm-pt .hd .tt{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-right:1px solid #0D2B45}
+.fm-pt .hd .tt h1{margin:0;font-size:17px;font-weight:600;color:#0D2B45}.fm-pt .hd .tt h1.sub{font-size:16px;margin-top:3px}
+.fm-pt .hd .tt .en{font-size:10.5px;color:#60758A;margin-top:2px}.fm-pt .hd .tt .ct{font-weight:700;font-size:14px;color:#0D2B45}.fm-pt .hd .tt .ce{font-size:11px;font-weight:600;color:#37506b}
+.fm-pt .hd .mt{font-size:11px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.fm-pt .band{padding:5px 12px;background:#E6F4FB;border-top:1px solid #0D2B45;border-bottom:1px solid #0D2B45;font-weight:600;color:#0D2B45;font-size:12.5px}
+.fm-pt .hd+.psec,.fm-pt .hd+.band{border-top:0}
+.fm-pt .psec{display:grid;border-bottom:1px solid #0D2B45}.fm-pt .psec:last-child{border-bottom:0}
+.fm-pt .pcell{padding:8px 12px;display:grid;gap:7px;align-content:start;min-width:0}
+.fm-pt .pcell+.pcell{border-left:1px solid #0D2B45}
+.fm-pt .fl{display:flex;gap:6px;align-items:flex-end;min-width:0}.fm-pt .fl .lb{white-space:nowrap}
+.fm-pt .fl u{flex:1;border-bottom:1px dotted #444;text-decoration:none;min-height:18px;padding:0 4px;min-width:0}
+.fm-pt .fl2{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.fm-pt .fl2>.fl:only-child{flex:1}
+.fm-pt .blk .rl{background-image:repeating-linear-gradient(transparent,transparent 21px,#9DB3C8 21px,#9DB3C8 22px);white-space:pre-wrap;line-height:22px;padding:0 4px}
+.fm-pt .blk .lb{margin-bottom:1px}
+.fm-pt .fcb{display:inline-flex;align-items:center;gap:7px;font-size:12.5px}
+.fm-pt .cb{width:15px;height:15px;border:1.4px solid #0D2B45;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-style:normal}
+.fm-pt .cb.on::after{content:'✓';font-weight:700;color:#0D2B45;font-size:12px;line-height:1}
+.fm-pt .rb{width:15px;height:15px;border:1.4px solid #0D2B45;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;font-style:normal}
+.fm-pt .rb.on::after{content:'';width:8px;height:8px;border-radius:50%;background:#0D2B45}
+.fm-pt .rcol{display:grid;gap:6px;padding-left:10px}.fm-pt .rrow>.fl2{flex:1 1 auto;flex-wrap:nowrap}.fm-pt .rrow>.fl2:has(.fl){flex:2 1 0}.fm-pt .rcol>.fl2{flex-wrap:nowrap}.fm-pt .rrow{display:flex;gap:18px;flex-wrap:wrap}
+.fm-pt .ph{font-weight:600}.fm-pt .pn{font-size:11.5px;line-height:1.5}.fm-pt .pf{font-size:11px;line-height:1.5;display:grid;gap:2px;margin-top:4px}
+.fm-pt .psi .ln{display:flex;gap:6px;align-items:flex-end}.fm-pt .psi .ln u,.fm-pt .psb .ln u{border-bottom:1px dotted #444;text-decoration:none;flex:1;min-height:18px;padding:0 4px}
+.fm-pt .psi .nm,.fm-pt .psb .nm{text-align:center;margin-top:2px}
+.fm-pt .psi{margin-top:6px}.fm-pt .psb{display:grid;gap:5px;padding:0 6px}.fm-pt .psb .rl{text-align:center;font-weight:600;color:#0D2B45;border-bottom:1px solid #0D2B45;padding-bottom:4px}
+.fm-pt .psb .ln{display:flex;gap:6px;align-items:flex-end}.fm-pt .psb>.ln:first-of-type{margin-top:26px}
+.fm-pt .psr{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid #0D2B45;margin:4px 0}.fm-pt .psr .psb{padding:6px 10px 10px}.fm-pt .psr .psb+.psb{border-left:1px solid #0D2B45}
+.fm-pt .ptb{width:100%;border-collapse:collapse;table-layout:fixed}
+.fm-pt .ptb th{background:#F4F8FC;font-weight:600;font-size:11px;border:1px solid #0D2B45;padding:3px 4px;text-align:center}
+.fm-pt .ptb td{border:1px solid #9DB3C8;padding:3px 5px;height:22px;font-size:11px;word-break:break-word}
+.fm-pt .ptb td.n{text-align:center}.fm-pt .ptb td.lt{font-weight:500}.fm-pt .ptb tr.ft td{font-weight:700;background:#F0FBFC;text-align:right}
+.fm-pt .ptb.dense td{height:16px;padding:1px 4px;font-size:10px}.fm-pt .ptb.dense th{font-size:10px;padding:2px 3px}.fm-pt .band.pb,.fm-pt .psec.pb{break-before:page;page-break-before:always}
+</style>
+<script id="hr-forms-script">
+(function(){
+  'use strict';
+  var esc = function(s){ return escapeHtml(String(s==null?'':s)); };
+  var attr = function(s){ return v4EscapeAttr(s); };
+  var STATUSES = ['ร่าง','รอลงนาม','อนุมัติแล้ว','เสร็จสิ้น','ยกเลิก'];
+  var CO = { CMN:{th:'บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด',en:'Cosmania Laboratories Company Limited'}, CIL:{th:'บริษัท คอสซูติค อินโนเวชั่น แลบอราทอรี่ส์ จำกัด',en:''} };
+
+  /* ---------- ตัวช่วยสร้างโครงแบบฟอร์ม ---------- */
+  function f(k,l,o){ var x = {f:k,l:l}; if(o) for(var i in o) x[i]=o[i]; return x; }
+  function c(k,l,after){ return {c:k,l:l,after:after}; }
+  function r(k,opts){ return {r:k,opts:opts}; }
+  function h(t){ return {h:t}; }
+  function sg(k,l,o){ var x = {sign:k,l:l}; if(o) for(var i in o) x[i]=o[i]; return x; }
+  function tb(k,o){ var x = {tbl:k}; for(var i in o) x[i]=o[i]; return x; }
+  function fixed(arr){ return arr.map(function(s){ return typeof s==='string' ? {l:s} : s; }); }
+
+  var COLS_ASSET = function(last){ return [
+    {k:'qty',l:'จำนวน',w:6,t:'number'},{k:'code',l:'รหัสทรัพย์สิน (ถ้ามี)',w:11},
+    {k:'bd',l:'วันที่',g:'เบิก/ยืม',t:'date',w:10},{k:'br',l:'ผู้รับ',g:'เบิก/ยืม',w:9},{k:'bn',l:last?'บันทึกเพิ่มเติม':'บันทึกตรวจสอบสภาพ',w:13},
+    {k:'cd',l:'วันที่',g:'เคลียร์/คืน',t:'date',w:10},{k:'cr',l:'ผู้รับคืน',g:'เคลียร์/คืน',w:9},{k:'cn',l:last?'บันทึกเพิ่มเติม':'บันทึกตรวจสอบสภาพ',w:13},
+    last ? {k:'note',l:'หมายเหตุ',w:12} : {k:'amt',l:'จำนวนเงินที่ต้องหักชดใช้คืน',t:'number',w:12} ]; };
+
+  var FORMS = {};
+  FORMS['FM-HR 005'] = { title:'แบบฟอร์มขออัตรากำลัง', en:'Manpower Requisition Form', orient:'portrait', fit:true,
+    summary:function(d){ return [d.position,d.div,d.qty?('จำนวน '+d.qty+' อัตรา'):''].filter(Boolean).join(' · '); },
+    sections:[
+      {st:'ตำแหน่งที่ขออัตรากำลัง', cols:2, cells:[
+        [ f('div','ฝ่าย'), f('position','ตำแหน่งที่ต้องการ'), f('level','ระดับตำแหน่ง'), f('qty','จำนวนที่ต้องการ',{t:'number'}) ],
+        [ f('dateWanted','วันที่ต้องการ',{t:'date'}), f('workPlace','สถานที่ทำงาน'), f('reportTo','รายงานโดยตรงต่อ'), f('salaryRange','ช่วงเงินเดือน') ] ]},
+      {st:'ประเภทอัตรากำลัง', cells:[[
+        [ c('replace','เป็นตำแหน่งทดแทน (ระบุ ทดแทนใคร)'), f('replaceWho','',{grow:1}), f('lastDay','วันที่พ้นหน้าที่',{t:'date'}) ],
+        [ c('addNew','เป็นตำแหน่งพนักงานประจำที่ขอเพิ่ม'), c('temp','เป็นตำแหน่งชั่วคราว'), f('tempY','ปี',{t:'number',w:'sm'}), f('tempM','เดือน',{t:'number',w:'sm'}) ],
+        f('duty','ระบุหน้าที่รับผิดชอบโดยย่อ',{t:'textarea',rows:3}) ]]},
+      {st:'การโอนย้าย / แต่งตั้งภายใน', cells:[[
+        h('ตำแหน่งนี้สามารถโอนย้าย หรือแต่งตั้งจากพนักงานภายในบริษัทหรือไม่'),
+        r('transfer',[{v:'no',l:'ไม่ได้'},{v:'yes',l:'ได้ ระบุชื่อพนักงาน',after:f('transferName','',{grow:1})}]) ]]},
+      {st:'คุณสมบัติผู้สมัคร', cols:2, cells:[
+        [ f('minEdu','วุฒิการศึกษาขั้นต่ำ'), f('major','สาขาวิชา') ],
+        [ f('age','อายุ (ปี)',{t:'number'}), f('exp','ประสบการณ์ที่จำเป็นด้าน') ] ]},
+      {st:'ความสามารถและคุณสมบัติพิเศษ', cells:[[ f('special','ความสามารถและคุณสมบัติพิเศษ : (ภาษาต่างประเทศ, ทำงานเป็นกะได้, มียานพาหนะส่วนตัว, ทำงานต่างจังหวัดได้ )',{t:'textarea',rows:3}) ]]},
+      {st:'ผู้ขอ', cells:[[ sg('req','ผู้ขอ',{pick:true,inline:true}) ]]},
+      {st:'พิจารณาและอนุมัติโดยผู้บังคับบัญชาตามสายงาน', band:'พิจารณาและอนุมัติโดยผู้บังคับบัญชาตามสายงาน', cols:2, cells:[
+        [ sg('mgr','ผู้จัดการฝ่าย',{pick:true,noTitle:true,inline:true}) ], [ sg('dir','ผู้อำนวยการฝ่าย',{pick:true,noTitle:true,inline:true}) ] ]},
+      {st:'ความเห็นฝ่ายทรัพยากรบุคคล / คำสั่งกรรมการผู้จัดการ', cols:2, cells:[
+        [ h('ความเห็นฝ่ายทรัพยากรบุคคล'), r('plan',[{v:'in',l:'มีในแผนอัตรากำลังคน'},{v:'out',l:'ไม่มีในแผนอัตรากำลังคน'}]), f('hrSalary','ช่วงเงินเดือน'), f('hrNote','ความเห็นเพิ่มเติม',{t:'textarea',rows:2}), sg('hr','ผู้จัดการฝ่ายทรัพยากรบุคคล',{noTitle:true,inline:true}) ],
+        [ h('คำสั่งของกรรมการผู้จัดการ'), r('md',[{v:'ok',l:'อนุมัติ'},{v:'no',l:'ไม่อนุมัติ เพราะ',after:f('mdWhy','',{grow:1})}]), f('mdNote','',{t:'textarea',rows:3}), sg('mdsign','กรรมการผู้จัดการ',{noTitle:true,inline:true}) ] ]}
+    ]};
+
+  FORMS['FM-HR 016'] = { title:'แบบฟอร์มสอบสวนข้อเท็จจริงกรณีพนักงานกระทำความผิด', en:'Fact-Finding Investigation Form', orient:'portrait', fit:false,
+    pick:{label:'เลือกพนักงานที่ถูกสอบสวน',map:{name:'fullName',position:'position',dept:'department',div:'@division',supName:'@supName',supPos:'@supPos'},nameKey:'name',codeKey:'empCode'},
+    summary:function(d){ return [d.name,d.offenseType].filter(Boolean).join(' · '); },
+    sections:[
+      {st:'ข้อมูลผู้ถูกสอบสวน', cols:2, cells:[
+        [ f('name','ชื่อพนักงานที่ถูกสอบสวน'), f('dept','แผนก'), f('supName','ชื่อผู้บังคับบัญชา') ],
+        [ f('position','ตำแหน่ง'), f('div','ฝ่าย'), f('supPos','ตำแหน่งผู้บังคับบัญชา') ] ]},
+      {st:'รายละเอียดเหตุการณ์', cells:[[
+        f('place','เหตุเกิดขึ้น ณ ที่ใด'),
+        [ f('evDate','เกิดเมื่อวันที่',{t:'date'}), f('evTime','เวลา',{t:'time',w:'sm'}) ],
+        f('why','ทำไมถึงเกิด, มีผู้ใดเกี่ยวข้องบ้าง',{t:'textarea',rows:16}),
+        f('asset','ถ้าเกี่ยวข้องกับทรัพย์สิน ให้ระบุด้วยว่าทรัพย์สินนั้นคือ'),
+        f('owner','เจ้าของทรัพย์สิน คือ'),
+        [ f('price','ราคาของทรัพย์สิน (บาท)',{t:'number',w:'md'}), f('state','ขณะพบ ทรัพย์สินอยู่ในสภาพใด (ระบุ)',{grow:1}) ],
+        [ r('returned',[{v:'yes',l:'เจ้าของได้รับทรัพย์สินคืน'},{v:'no',l:'ไม่ได้รับคืน'}]), f('returnWhy','เพราะ',{grow:1}) ],
+        f('witness','เหตุการณ์นี้มีพยานรู้เห็นหรือไม่ มีใครเป็นพยานบ้าง ถ้ามีให้สอบพยาน พร้อมแนบคำให้การของพยานทุกคนมา',{t:'textarea',rows:6}) ]]},
+      {st:'สรุปความเห็นของผู้สอบสวนหาข้อเท็จจริง', band:'สรุปความเห็นของผู้สอบสวนหาข้อเท็จจริง', pageBreak:true, cells:[[
+        h('1. พนักงานท่านนี้เคยกระทำความผิดและถูกลงโทษทางวินัยมาแล้ว ดังนี้'),
+        tb('prior',{rows:3,numbered:'1.',cols:[{k:'kind',l:'ลักษณะความผิด',w:34},{k:'measure',l:'มาตรการลงโทษทางวินัย คือ',w:34},{k:'date',l:'เมื่อวันที่',t:'date',w:18}]}),
+        f('offenseType','2. ประเภทความผิดในครั้งนี้',{t:'textarea',rows:2}),
+        h('3. เสนอให้ใช้มาตรการลงโทษทางวินัยโดย'),
+        r('penalty',{col:1,opts:[{v:'verbal',l:'เตือนด้วยวาจาและบันทึกไว้'},{v:'written',l:'เตือนเป็นลายลักษณ์อักษร'},{v:'suspend',l:'ให้พักงานโดยไม่จ่ายค่าจ้าง เป็นเวลา',after:f('suspendDays','วัน',{t:'number',w:'sm'})},{v:'dismiss',l:'เลิกจ้างโดยไม่จ่ายค่าชดเชย'}]}),
+        f('more','4. ข้อความ และ/หรือ ความเห็นอื่นๆ',{t:'textarea',rows:4}),
+        sg('inv','ผู้สอบสวน',{pick:true}) ]]}
+    ]};
+
+  FORMS['FM-HR 017'] = { title:'แบบฟอร์มหนังสือเตือนและแจ้งโทษทางวินัย', en:'Disciplinary Warning Notice', orient:'portrait', fit:true,
+    pick:{label:'เลือกพนักงานที่ได้รับหนังสือเตือน',map:{name:'fullName',empCode:'empCode',position:'position',dept:'department',div:'@division',ackName:'fullName'},nameKey:'name',codeKey:'empCode'},
+    summary:function(d){ return [d.name,d.penaltyLabel].filter(Boolean).join(' · '); },
+    sections:[
+      {st:'ข้อมูลพนักงาน', cols:2, cells:[
+        [ f('name','ถึง นาย/นาง/นางสาว'), f('position','ตำแหน่ง'), f('div','ฝ่าย') ],
+        [ f('empCode','รหัสพนักงาน'), f('dept','แผนก'), f('offenseOn','เมื่อวันที่ (ที่กระทำความผิด)',{t:'date'}) ] ]},
+      {st:'ความผิดที่กระทำ', cells:[[
+        h('เนื่องจากท่านได้กระทำความผิดตามระเบียบบริษัทฯ / ข้อบังคับหน่วยงาน'),
+        f('detail','กล่าวคือ',{t:'textarea',rows:5}),
+        f('rule','การกระทำของท่านเป็นความผิดตามระเบียบบริษัทฯ / ข้อบังคับหน่วยงาน ข้อ'),
+        h('ลักษณะความผิด (หากเคยถูกพิจารณาโทษทางวินัยมาแล้วในเรื่องเดิมในรอบ 1 ปีที่ผ่านมา)'),
+        tb('prior',{rows:4,cols:[{k:'date',l:'วัน/เดือน/ปี',t:'date',w:16},{k:'kind',l:'ลักษณะความผิด',w:34},{k:'measure',l:'มาตรการลงโทษ',w:26},{k:'boss',l:'หัวหน้างาน',w:22}]}) ]]},
+      {st:'การพิจารณาโทษ', cells:[[
+        h('ดังนั้น จึงเป็นการสมควร พิจารณาโทษทางวินัยครั้งนี้โดย'),
+        r('penalty',{col:1,opts:[{v:'verbal',l:'เตือนด้วยวาจาและบันทึกไว้'},{v:'written',l:'เตือนเป็นลายลักษณ์อักษร'},{v:'suspend',l:'ให้พักงานโดยไม่จ่ายค่าจ้าง เป็นเวลา',after:f('suspendDays','วัน',{t:'number',w:'sm'})},{v:'dismiss',l:'เลิกจ้างโดยไม่จ่ายค่าชดเชย'}]}),
+        {note:'หากยังคงกระทำความผิดลักษณะนี้อีก ท่านจะได้รับการลงโทษทางวินัยในสถานหนัก'},
+        {note:'หัวหน้าพิจารณาโทษแล้ว ให้ส่งลงนามตามขั้นตอน 1, 2, 3 แล้วจึงแจ้งให้พนักงานทราบ'} ]]},
+      {st:'การรับทราบและลงนาม', cells:[[
+        [ f('ackName','ข้าพเจ้า นาย/นาง/นางสาว',{grow:1}), {txt:'ยอมรับว่าได้กระทำความผิดดังกล่าวข้างต้นจริง'} ],
+        {note:'และยอมรับโทษตามที่ผู้บังคับบัญชาและบริษัท ได้พิจารณา'},
+        {sigrow:[ sg('emp','พนักงาน',{noTitle:true,noDate:true}), sg('mgr','ผู้จัดการฝ่าย/ผู้อำนวยการ',{pick:true,noTitle:true,noDate:true}), sg('hr','ผู้จัดการฝ่ายทรัพยากรบุคคล',{noTitle:true,noDate:true}) ]},
+        {foot:['กรณีลงโทษขั้นพักงานโดยไม่จ่ายค่าจ้าง เมื่อลงโทษแล้วให้นำส่งสำเนาเพื่อรายงานให้กรรมการผู้จัดการทราบเป็นลายลักษณ์อักษรด้วย','กรณีลงโทษขั้นเลิกจ้าง ให้ผ่านการพิจารณาและลงนามโดยกรรมการผู้จัดการหรือผู้ที่กรรมการผู้จัดการมอบหมายเป็นลายลักษณ์อักษรด้วย']} ]]}
+    ]};
+
+  FORMS['FM-HR 019'] = { title:'ใบส่งมอบงาน', en:'Work Handover Form', orient:'landscape', fit:true,
+    pick:{label:'เลือกพนักงานผู้ส่งมอบ',map:{name:'fullName',empCode:'empCode',dept:'@divDept'},nameKey:'name',codeKey:'empCode'},
+    summary:function(d){ return [d.name,d.receiver?('→ '+d.receiver):''].filter(Boolean).join(' '); },
+    sections:[
+      {st:'ข้อมูลผู้ส่งมอบ / ผู้รับมอบ', cols:2, cells:[
+        [ f('name','ชื่อพนักงาน'), f('lastDay','ปฏิบัติงานวันสุดท้ายวันที่',{t:'date'}) ],
+        [ f('empCode','รหัสพนักงาน'), f('dept','แผนก/ฝ่าย') ] ]},
+      {st:'ผู้รับมอบงาน', cols:2, cells:[
+        [ f('receiver','มอบหมายงานให้แก่พนักงานชื่อ',{pickEmp:{receiverDept:'@divDept'}}) ], [ f('receiverDept','แผนก/ฝ่าย') ] ]},
+      {st:'รายการงานที่ส่งมอบ', cells:[[
+        tb('jobs',{rows:15,add:true,numbered:'',cols:[{k:'job',l:'งาน',w:14},{k:'detail',l:'รายละเอียดงาน',w:26},{k:'todo',l:'สิ่งที่ต้องดำเนินการ',w:22},{k:'how',l:'วิธีปฏิบัติงาน',w:22},{k:'from',l:'ผู้ส่งมอบ',w:8},{k:'to',l:'ผู้รับมอบ',w:8}]}),
+        {note:'*หากพนักงานไม่ดำเนินการส่งมอบงานก่อนวันที่ปฏิบัติงานวันสุดท้าย ทางบริษัทฯ จะสงวนสิทธิ์ในการจ่ายเงินเดือนจนกว่าพนักงานจะดำเนินการส่งมอบงานให้เป็นที่เรียบร้อย'} ]]},
+      {st:'ลงนาม', cells:[[ {sigrow:[ sg('from','ผู้ส่งมอบ',{noTitle:true}), sg('boss','ผู้บังคับบัญชา',{pick:true,noTitle:true}), sg('to','ผู้รับมอบงาน',{pick:true,noTitle:true}) ]} ]]}
+    ]};
+
+  FORMS['FM-HR 013'] = { title:'แบบฟอร์มบันทึกการ เบิก/ยืม-เคลียร์/คืน ทรัพย์สินบริษัทฯ', en:'Company Asset Issue / Return Record', orient:'landscape', fit:true,
+    pick:{label:'เลือกพนักงานผู้เบิก/ยืม',map:{name:'fullName',empCode:'empCode',dept:'@divDept',position:'position',start:'startDate'},nameKey:'name',codeKey:'empCode'},
+    summary:function(d){ return [d.name,d.dept].filter(Boolean).join(' · '); },
+    sections:[
+      {st:'ข้อมูลผู้เบิก/ยืม', cols:2, cells:[
+        [ f('empCode','รหัสพนักงาน'), f('position','ตำแหน่ง') ], [ f('name','ผู้เบิก/ยืม'), f('dept','แผนก/ฝ่าย'), f('start','วันที่เริ่มงาน',{t:'date'}) ] ]},
+      {st:'หมวด 1 : Human Resource Department', band:'หมวด 1 : Human Resource Department', cells:[[
+        tb('hr',{dense:true,head2:true,fixed:fixed(['กุญแจ Locker/โต๊ะ','กุญแจห้อง/อาคาร','บัตรพนักงาน','เครื่องแบบ/ยูนิฟอร์ม','บัตรประกันกลุ่ม','โทรศัพท์','ซิมการ์ด','นามบัตร / นามบัตร Electronic','บัตรน้ำมัน Fleet Card',{l:'',edit:true},{l:'อื่นๆ ระบุ',edit:true,ph:'อื่นๆ ระบุ'}]),cols:COLS_ASSET(false)}),
+        [ {txt:'กองทุนในกรณีที่ท่านเป็นสมาชิกกองทุนสำรองเลี้ยงชีพ ท่านมีความประสงค์จะ'}, r('fund',[{v:'withdraw',l:'ถอนกองทุน'},{v:'keep',l:'คงเงินไว้ในกองทุนแจ้งความประสงค์ต่อ HR'}]) ] ]]},
+      {st:'หมวด 2 : Information Technology', band:'หมวด 2 : Information Technology', cells:[[
+        tb('it',{dense:true,head2:true,fixed:fixed(['Computer PC','Computer Notebook','Mouse','Keyboard','จอ Monitor','External Harddisk','Email','IP Phone',{l:'อื่นๆ ระบุ',edit:true,ph:'อื่นๆ ระบุ'}]),cols:COLS_ASSET(false)}) ]]},
+      {st:'หมวด 3 : Accounting And Financial', band:'หมวด 3 : Accounting And Financial', cells:[[
+        tb('ac',{dense:true,head2:true,fixed:fixed(['เงินทดรองจ่าย','เงินสดย่อย',{l:'อื่นๆ ระบุ',edit:true,ph:'อื่นๆ ระบุ'}]),cols:COLS_ASSET(true)}),
+        {note:'*หากทรัพย์สินมีการชำรุด สูญหาย หรือมีหนี้คงค้างที่เกี่ยวข้อง ทางพนักงานยินยอมให้ดำเนินการหักค่าใช้จ่ายที่เกิดจากเงินเดือนพนักงานของรอบเงินเดือนสุดท้ายที่พนักงานปฏิบัติงานตามมูลค่าทางบัญชีที่บริษัทกำหนด'} ]]}
+    ]};
+
+  FORMS['FM-HR 026'] = { title:'ใบขออนุมัติฝึกอบรม', en:'Training Approval Request', orient:'portrait', fit:true, coTitle:true,
+    course:true,
+    summary:function(d){ return [d.course,d.date].filter(Boolean).join(' · '); },
+    sections:[
+      {st:'ส่วนที่ 1 : ข้อมูลการฝึกอบรม', band:'ส่วนที่ 1 : ข้อมูลการฝึกอบรม  |  Section 1 : Training Information', cols:2, cells:[
+        [ f('course','ชื่อหลักสูตร'), f('date','วันที่ฝึกอบรม'), f('inst','สถาบันฝึกอบรม'), f('trainer','ชื่อวิทยากร') ],
+        [ f('place','สถานที่'), f('mode','รูปแบบ'), f('hours','จำนวนชั่วโมง'), f('owner','ผู้รับผิดชอบ') ] ]},
+      {st:'วัตถุประสงค์', cells:[[ f('objective','วัตถุประสงค์',{t:'textarea',rows:2}) ]]},
+      {st:'ส่วนที่ 2 : งบประมาณ', band:'ส่วนที่ 2 : งบประมาณ  |  Section 2 : Budget', cells:[[
+        tb('b',{fixed:fixed(['1.) ค่าวิทยากร','2.) ค่าสถานที่','3.) ค่าอาหาร/เครื่องดื่ม','4.) ค่าเอกสาร/อุปกรณ์',{l:'ค่าใช้จ่ายอื่นๆ',edit:true,ph:'ค่าใช้จ่ายอื่นๆ'},{l:'',edit:true}]),labelHead:'รายการค่าใช้จ่าย',nonum:true,
+          cols:[{k:'qty',l:'จำนวน',t:'number',w:14},{k:'price',l:'ราคาต่อหน่วย (บาท)',t:'number',w:20},{k:'total',l:'รวม (บาท)',calc:'mul:qty,price',w:22}],foot:{l:'รวมงบประมาณทั้งหมด',col:'total'}}) ]]},
+      {st:'ส่วนที่ 3 : รายชื่อผู้เข้าอบรม', band:'ส่วนที่ 3 : รายชื่อผู้เข้าอบรม  |  Section 3 : Participant List', cells:[[
+        tb('p',{rows:5,add:true,numbered:'',head:'ลำดับที่',cols:[{k:'name',l:'ชื่อ - สกุล',pick:{position:'position',dept:'@divDept'},w:30},{k:'position',l:'ตำแหน่ง',w:22},{k:'dept',l:'แผนก/ฝ่าย',w:26},{k:'note',l:'หมายเหตุ',w:14}]}),
+        [ {calc:'cnt',tbl:'p',col:'name',l:'รวมจำนวนผู้เข้าฝึกอบรม',unit:'คน'}, {calc:'sum',tbl:'b',col:'total',l:'รวมค่าใช้จ่าย',unit:'บาท'} ] ]]},
+      {st:'ส่วนที่ 4 : หมายเหตุ / เอกสารแนบ', band:'ส่วนที่ 4 : หมายเหตุ / เอกสารแนบ  |  Section 4 : Remarks / Attachments', cells:[[
+        [ {txt:'เอกสารแนบ'}, c('a1','กำหนดการ'), c('a2','ใบเสนอราคา'), c('a3','หลักสูตร'), c('a4','อื่นๆ'), f('aOther','',{grow:1}) ] ]]},
+      {st:'ส่วนที่ 5 : ลงนามอนุมัติ', band:'ส่วนที่ 5 : ลงนามอนุมัติ  |  Section 5 : Approval Signatures', cells:[[
+        {sigrow:[ sg('req','ผู้ขออนุมัติ',{pick:true,noDate:true}), sg('chk','ผู้ตรวจสอบ',{pick:true,noDate:true}), sg('apv','ผู้อนุมัติ',{pick:true,noDate:true,def:{name:'นายธัชพล (เกียรติวิชชุกุล)',title:'กรรมการบริหาร'}}) ]} ]]}
+    ]};
+
+  /* ---------- สถานะและข้อมูลทั่วไป ---------- */
+  var S = null, dirty = false, filter = {q:'',code:'',st:''};
+  function list(){ if(!Array.isArray(DB.hrForms)) DB.hrForms = []; return DB.hrForms; }
+  function docCtl(code){ DB.settings = DB.settings || {}; var m = DB.settings.hrFormDocs = DB.settings.hrFormDocs || {}; m[code] = m[code] || {startDate:'',revision:'',revisedDate:''}; return m[code]; }
+  function emp(c0){ return (DB.employees||[]).find(function(e){ return e.empCode===c0; }); }
+  function longDate(v){ var d = v ? new Date(v) : null; if(!d || isNaN(d)) return v||''; return d.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}); }
+  function money(n){ var x = Number(n); return isFinite(x) && n!=='' && n!=null ? x.toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2}) : ''; }
+  function curCompany(){ var cf = (typeof companyFilter!=='undefined') ? companyFilter : 'ALL'; return cf==='CIL' ? 'CIL' : 'CMN'; }
+  function visibleEmps(){
+    var cf = (typeof companyFilter!=='undefined') ? companyFilter : 'ALL';
+    return (DB.employees||[]).filter(function(e){ return e.status!=='Inactive' && (cf==='ALL' || e.company===cf); })
+      .sort(function(a,b){ return String(a.fullName||'').localeCompare(String(b.fullName||''),'th'); });
+  }
+  function empDl(){ return '<datalist id="fmEmpList">'+visibleEmps().map(function(e){ return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>'; }).join('')+'</datalist>'; }
+  function empVal(e, key){
+    if(key==='@division') return employeeDivision(e)||'';
+    if(key==='@divDept') return [e.department, employeeDivision(e)].filter(function(x,i,a){ return x && a.indexOf(x)===i; }).join(' / ');
+    if(key==='@supName'){ var s1 = e.parentId ? emp(e.parentId) : null; return s1 ? (s1.fullName||'') : ''; }
+    if(key==='@supPos'){ var s2 = e.parentId ? emp(e.parentId) : null; return s2 ? (s2.position||'') : ''; }
+    return e[key]||'';
+  }
+  function codeOf(v){ return String(v||'').split(' · ')[0].trim(); }
+  function nextNo(code){
+    var y = new Date().getFullYear(), mx = 0, num = (code.match(/\d+/)||['0'])[0];
+    var re = new RegExp('^FM'+num+'-(\\d{4})-(\\d+)$');
+    list().forEach(function(x){ var m = re.exec(x.no||''); if(m && Number(m[1])===y) mx = Math.max(mx, Number(m[2])); });
+    return 'FM'+num+'-'+y+'-'+String(mx+1).padStart(3,'0');
+  }
+  function eachItem(spec, fn){
+    (function walk(it){
+      if(Array.isArray(it)) return it.forEach(walk);
+      if(!it) return;
+      if(it.sigrow) return it.sigrow.forEach(walk);
+      fn(it);
+      if(it.opts){ (Array.isArray(it.opts)?it.opts:it.opts.opts).forEach(function(o){ if(o.after) walk(o.after); }); }
+      if(it.after) walk(it.after);
+    })(spec.sections.map(function(s){ return s.cells; }));
+  }
+  function findItem(code, k){ var out = null; eachItem(FORMS[code], function(it){ if(!out && (it.f===k || it.c===k || it.r===k || it.sign===k || it.tbl===k)) out = it; }); return out; }
+  function tableRows(it){ return it.fixed ? it.fixed.length : (it.rows||5); }
+  function blank(code){
+    var spec = FORMS[code], o = {id:'',no:'',code:code,company:curCompany(),status:'ร่าง',empCode:'',data:{},tbl:{},files:[]};
+    eachItem(spec, function(it){
+      if(it.sign && it.def){ o.data[it.sign+'_name'] = it.def.name; o.data[it.sign+'_title'] = it.def.title; }
+      if(it.tbl){ var rows = []; for(var i=0;i<tableRows(it);i++){ var row = {}; if(it.fixed && it.fixed[i].edit) row._l = ''; rows.push(row); } o.tbl[it.tbl] = rows; }
+    });
+    return o;
+  }
+  function fillMap(map, e){
+    Object.keys(map).forEach(function(k){ var v = empVal(e, map[k]); if(map[k]==='startDate' && v) v = String(v).slice(0,10); S.data[k] = v; });
+  }
+  function calcRow(it, row){
+    var out = {};
+    (it.cols||[]).forEach(function(cl){
+      if(cl.calc){ var m = /^mul:(.+),(.+)$/.exec(cl.calc); var a = Number(row[m[1]]), b2 = Number(row[m[2]]);
+        out[cl.k] = (row[m[1]]!==undefined && row[m[1]]!=='' && row[m[2]]!==undefined && row[m[2]]!=='' && isFinite(a*b2)) ? a*b2 : ''; }
+    });
+    return out;
+  }
+  function colVal(it, row, cl){ return cl.calc ? calcRow(it,row)[cl.k] : row[cl.k]; }
+  function tblSum(code, tk, col){
+    var it = findItem(code, tk), t = 0; if(!it) return 0;
+    (S.tbl[tk]||[]).forEach(function(row){ var cl = it.cols.find(function(x){ return x.k===col; }); var v = Number(colVal(it,row,cl)); if(isFinite(v)) t += v; });
+    return t;
+  }
+  function tblCnt(tk, col){ return (S.tbl[tk]||[]).filter(function(row){ return String(row[col]||'').trim()!==''; }).length; }
+  function calcVal(code, it){ return it.calc==='cnt' ? String(tblCnt(it.tbl,it.col)) : money(tblSum(code,it.tbl,it.col)); }
+
+  /* ---------- ฟอร์มกรอก (หน้าจอ) ---------- */
+  function fieldHtml(it){
+    var v = S.data[it.f]==null ? '' : S.data[it.f], st = it.grow ? 'flex:1;min-width:140px' : (it.w==='sm' ? 'width:96px;flex:none' : (it.w==='md' ? 'width:150px;flex:none' : ''));
+    var lab = it.l ? '<label>'+esc(it.l)+'</label>' : '';
+    var inp;
+    if(it.t==='textarea') inp = '<textarea rows="'+(it.rows||3)+'" oninput="fmSet(\''+it.f+'\',this.value)">'+esc(v)+'</textarea>';
+    else inp = '<input type="'+(it.t||'text')+'" value="'+attr(v)+'" '+(it.pickEmp?'list="fmEmpList" onchange="fmPickField(\''+it.f+'\',this.value)" ':'')+'oninput="fmSet(\''+it.f+'\',this.value)">';
+    return '<div class="sc-f fm-fld" style="'+st+'">'+lab+inp+'</div>';
+  }
+  function optList(it){ return Array.isArray(it.opts) ? it.opts : it.opts.opts; }
+  function itemHtml(it){
+    if(Array.isArray(it)) return '<div class="fm-inl">'+it.map(itemHtml).join('')+'</div>';
+    if(it.f) return fieldHtml(it);
+    if(it.c) return '<label class="fm-chk"><input type="checkbox" '+(S.data[it.c]?'checked':'')+' onchange="fmSet(\''+it.c+'\',this.checked)"><span>'+esc(it.l)+'</span></label>'+(it.after?itemHtml(it.after):'');
+    if(it.r){ return '<div class="fm-rad">'+optList(it).map(function(o){
+      return '<label class="fm-chk"><input type="radio" name="fmr_'+it.r+'" '+(S.data[it.r]===o.v?'checked':'')+' onchange="fmSet(\''+it.r+'\',\''+o.v+'\')"><span>'+esc(o.l)+'</span></label>'+(o.after?itemHtml(o.after):'');
+    }).join('')+'<button type="button" class="fm-clr" onclick="fmClearRadio(\''+it.r+'\')">ล้าง</button></div>'; }
+    if(it.h) return '<div class="fm-h">'+esc(it.h)+'</div>';
+    if(it.note) return '<div class="fm-note">'+esc(it.note)+'</div>';
+    if(it.txt) return '<span class="fm-txt">'+esc(it.txt)+'</span>';
+    if(it.tbl && it.cols) return tableHtml(it);
+    if(it.foot) return '<div class="fm-note">'+it.foot.map(function(x){ return '• '+esc(x); }).join('<br>')+'</div>';
+    if(it.calc) return '<div class="fm-calc"><b>'+esc(it.l)+'</b> <span class="v" data-calc="'+it.calc+'|'+it.tbl+'|'+it.col+'">'+esc(calcVal(S.code,it))+'</span> '+esc(it.unit||'')+'</div>';
+    if(it.sign) return signCard(it);
+    if(it.sigrow) return '<div class="fm-sigrow">'+it.sigrow.map(signCard).join('')+'</div>';
+    if(it.tbl) return tableHtml(it);
+    return '';
+  }
+  function signCard(it){
+    var k = it.sign, d = S.data;
+    return '<div class="sc-sig fm-sig"><h4>'+esc(it.l)+'</h4><div class="b">'
+      + (it.pick?'<div class="sc-f"><label>เลือกจากรายชื่อพนักงาน</label><input list="fmEmpList" placeholder="พิมพ์ชื่อ/รหัส" onchange="fmPickSign(\''+k+'\',this.value)"></div>':'')
+      + '<div class="sc-f"><label>ชื่อ-สกุล</label><input id="fms_'+k+'_name" value="'+attr(d[k+'_name']||'')+'" oninput="fmSet(\''+k+'_name\',this.value)"></div>'
+      + (it.noTitle?'':'<div class="sc-f"><label>ตำแหน่ง</label><input id="fms_'+k+'_title" value="'+attr(d[k+'_title']||'')+'" oninput="fmSet(\''+k+'_title\',this.value)"></div>')
+      + (it.noDate?'':'<div class="sc-f"><label>วันที่</label><input type="date" value="'+attr(d[k+'_date']||'')+'" oninput="fmSet(\''+k+'_date\',this.value)"></div>')
+      + '</div></div>';
+  }
+  function tableHtml(it){
+    var rows = S.tbl[it.tbl] || [], numbered = !it.nonum && (it.fixed || it.numbered!==undefined);
+    var head = '<tr>'+(numbered?'<th style="width:46px">'+esc(it.head||'ลำดับ')+'</th>':'')+(it.fixed?'<th>'+esc(it.labelHead||'รายการ')+'</th>':'')+it.cols.map(function(cl){ return '<th>'+(cl.g?esc(cl.g)+' · ':'')+esc(cl.l)+'</th>'; }).join('')+(it.add?'<th></th>':'')+'</tr>';
+    var body = rows.map(function(row,i){
+      var lab = it.fixed ? (it.fixed[i].edit ? '<td><input class="fm-lab" value="'+attr(row._l!==undefined&&row._l!==''?row._l:(it.fixed[i].l||''))+'" placeholder="'+attr(it.fixed[i].ph||'ระบุรายการ')+'" oninput="fmCell(\''+it.tbl+'\','+i+',\'_l\',this.value)"></td>' : '<td class="fm-lt">'+esc(it.fixed[i].l)+'</td>') : '';
+      return '<tr>'+(numbered?'<td class="fm-n">'+(i+1)+'</td>':'')+lab+it.cols.map(function(cl){
+        if(cl.calc) return '<td class="fm-calc-c"><span data-tc="'+it.tbl+'|'+i+'|'+cl.k+'">'+esc(money(colVal(it,row,cl)))+'</span></td>';
+        var v = row[cl.k]==null?'':row[cl.k];
+        if(cl.pick) return '<td><input list="fmEmpList" value="'+attr(v)+'" onchange="fmCellPick(\''+it.tbl+'\','+i+',\''+cl.k+'\',this.value)" oninput="fmCell(\''+it.tbl+'\','+i+',\''+cl.k+'\',this.value)" placeholder="พิมพ์ชื่อ/รหัส"></td>';
+        return '<td><input type="'+(cl.t||'text')+'" data-c="'+it.tbl+'|'+i+'|'+cl.k+'" value="'+attr(v)+'" oninput="fmCell(\''+it.tbl+'\','+i+',\''+cl.k+'\',this.value)"></td>';
+      }).join('')+(it.add?'<td><button type="button" class="fm-x" title="ลบแถว" onclick="fmDelRow(\''+it.tbl+'\','+i+')">✕</button></td>':'')+'</tr>';
+    }).join('');
+    var foot = it.foot ? '<tr class="fm-ft"><td colspan="'+((numbered?1:0)+(it.fixed?1:0)+it.cols.findIndex(function(x){ return x.k===it.foot.col; }))+'"><b>'+esc(it.foot.l)+'</b></td><td class="fm-calc-c"><b data-calc="sum|'+it.tbl+'|'+it.foot.col+'">'+esc(money(tblSum(S.code,it.tbl,it.foot.col)))+'</b></td>'+(it.cols.length-it.cols.findIndex(function(x){ return x.k===it.foot.col; })-1>0?'<td colspan="'+(it.cols.length-it.cols.findIndex(function(x){ return x.k===it.foot.col; })-1)+'"></td>':'')+'</tr>' : '';
+    return '<div class="fm-tw"><table class="fm-et"><thead>'+head+'</thead><tbody>'+body+foot+'</tbody></table></div>'+(it.add?'<button type="button" class="sc-btn sec fm-add" onclick="fmAddRow(\''+it.tbl+'\')">+ เพิ่มแถว</button>':'');
+  }
+  function cellHtml(cell){ return cell.map(itemHtml).join(''); }
+  function formHtml(){
+    var spec = FORMS[S.code], ctl = docCtl(S.code);
+    var pickHtml = spec.pick ? '<section class="sc-sec"><div class="sc-sec-h"><span class="n">🔎</span><b>'+esc(spec.pick.label)+'</b><small>ระบบเติมข้อมูลให้ แก้ไขได้</small></div><div class="sc-sec-b"><div class="sc-f"><input id="fmPick" list="fmEmpList" placeholder="🔎 พิมพ์ชื่อ ชื่อเล่น หรือรหัสพนักงาน แล้วเลือก" onchange="fmPickMain(this.value)" value="'+attr(S.empCode?(S.empCode+' · '+(S.data[spec.pick.nameKey]||'')):'')+'"></div></div></section>' : '';
+    var courseHtml = spec.course ? '<section class="sc-sec"><div class="sc-sec-h"><span class="n">📚</span><b>ดึงข้อมูลจากหลักสูตรที่มีในระบบ (ถ้ามี)</b><small>ไม่บังคับ</small></div><div class="sc-sec-b"><div class="sc-f"><select id="fmCourse" onchange="fmPickCourse(this.value)"><option value="">— ไม่เลือก / กรอกเอง —</option>'+(typeof hrTrainingCourses==='function'?hrTrainingCourses():[]).map(function(cr){ return '<option value="'+attr(cr.id)+'">'+esc((cr.title||cr.name||cr.id)+(cr.startDate?' · '+longDate(cr.startDate):''))+'</option>'; }).join('')+'</select></div></div></section>' : '';
+    var secs = spec.sections.map(function(s,i){
+      return '<section class="sc-sec"><div class="sc-sec-h"><span class="n">'+(i+1)+'</span><b>'+esc(s.st)+'</b></div><div class="sc-sec-b"><div class="fm-cells" style="grid-template-columns:repeat('+(s.cols||1)+',minmax(0,1fr))">'
+        + s.cells.map(function(cell){ return '<div class="fm-cell">'+cellHtml(cell)+'</div>'; }).join('')+'</div></div></section>';
+    }).join('');
+    return '<div class="sc-overlay" id="fmOverlay" onmousedown="if(event.target===this)fmClose()">'+empDl()
+      + '<div class="sc-shell"><div class="sc-paper">'
+      + '<button class="sc-xbtn" type="button" onclick="fmClose()" title="ปิด">✕</button>'
+      + '<div class="sc-hero"><div class="sc-logo">'+esc(S.company)+'</div><div><h2>'+esc(spec.title)+'</h2><div class="en">'+esc(spec.en)+'</div><span class="code">'+esc(S.code)+(S.no?' · เลขที่ '+esc(S.no):'')+'</span></div>'
+      + '<div class="sc-meta"><label><span>บริษัท</span><select onchange="fmCompany(this.value)"><option value="CMN"'+(S.company==='CMN'?' selected':'')+'>CMN</option><option value="CIL"'+(S.company==='CIL'?' selected':'')+'>CIL</option></select></label>'
+      + '<label><span>เริ่มใช้วันที่</span><input type="date" value="'+attr(ctl.startDate)+'" oninput="fmCtl(\'startDate\',this.value)"></label>'
+      + '<label><span>ครั้งที่ปรับปรุง</span><input value="'+attr(ctl.revision)+'" placeholder="เช่น 01" oninput="fmCtl(\'revision\',this.value)"></label>'
+      + '<label><span>วันที่ปรับปรุง</span><input type="date" value="'+attr(ctl.revisedDate)+'" oninput="fmCtl(\'revisedDate\',this.value)"></label></div></div>'
+      + '<div class="sc-body">'+pickHtml+courseHtml+secs+'</div></div>'
+      + '<div class="sc-actions"><span class="msg" id="fmMsg"></span><span class="sp"></span><button class="sc-btn gh" type="button" onclick="fmClose()">ปิด</button><button class="sc-btn sec" type="button" onclick="fmSave()">💾 บันทึก</button><button class="sc-btn pri" type="button" onclick="fmSavePrint()">🖨️ บันทึกและพิมพ์ / PDF</button></div>'
+      + '</div></div>';
+  }
+  function openForm(){ var old = document.getElementById('fmOverlay'); if(old) old.remove(); document.body.insertAdjacentHTML('beforeend', formHtml()); }
+  function msg(t){ var m = document.getElementById('fmMsg'); if(m) m.textContent = t||''; }
+  function refreshCalcs(){
+    var ov = document.getElementById('fmOverlay'); if(!ov) return;
+    Array.prototype.forEach.call(ov.querySelectorAll('[data-calc]'), function(el){ var p = el.getAttribute('data-calc').split('|'); var it = {calc:p[0],tbl:p[1],col:p[2]}; el.textContent = calcVal(S.code,it); });
+    Array.prototype.forEach.call(ov.querySelectorAll('[data-tc]'), function(el){ var p = el.getAttribute('data-tc').split('|'); var it = findItem(S.code,p[0]); var row = S.tbl[p[0]][Number(p[1])]; var cl = it.cols.find(function(x){ return x.k===p[2]; }); el.textContent = money(colVal(it,row,cl)); });
+  }
+  function setIn(id,v){ var el = document.getElementById(id); if(el) el.value = v; }
+  function rerender(){ var sc = document.querySelector('#fmOverlay .sc-paper'); var y = sc ? sc.scrollTop : 0; openForm(); var sc2 = document.querySelector('#fmOverlay .sc-paper'); if(sc2) sc2.scrollTop = y; }
+
+  /* ---------- ตัวจัดการเหตุการณ์ ---------- */
+  window.fmNew = function(code, empCode){
+    if(!FORMS[code]) return;
+    S = blank(code); dirty = false;
+    var spec = FORMS[code], e = empCode ? emp(empCode) : null;
+    if(e && spec.pick){ S.empCode = e.empCode; S.company = e.company || S.company; fillMap(spec.pick.map, e); }
+    openForm();
+  };
+  window.fmSet = function(k,v){ S.data[k] = v; dirty = true; };
+  window.fmClearRadio = function(k){ delete S.data[k]; dirty = true; rerender(); };
+  window.fmCtl = function(k,v){ docCtl(S.code)[k] = v; dirty = true; };
+  window.fmCompany = function(v){ S.company = v; dirty = true; var lg = document.querySelector('#fmOverlay .sc-logo'); if(lg) lg.textContent = v; };
+  window.fmPickMain = function(v){
+    var e = emp(codeOf(v)); if(!e) return;
+    S.empCode = e.empCode; S.company = e.company || S.company; fillMap(FORMS[S.code].pick.map, e); dirty = true; rerender();
+  };
+  window.fmPickField = function(k,v){
+    var it = findItem(S.code,k), e = emp(codeOf(v)); if(!it || !e) return;
+    S.data[k] = e.fullName||''; Object.keys(it.pickEmp).forEach(function(t){ S.data[t] = empVal(e,it.pickEmp[t]); }); dirty = true; rerender();
+  };
+  window.fmPickSign = function(k,v){
+    var e = emp(codeOf(v)); if(!e) return;
+    S.data[k+'_name'] = e.fullName||''; S.data[k+'_title'] = e.position||''; dirty = true;
+    setIn('fms_'+k+'_name', S.data[k+'_name']); setIn('fms_'+k+'_title', S.data[k+'_title']);
+  };
+  window.fmCell = function(tk,i,ck,v){ S.tbl[tk][i][ck] = v; dirty = true; refreshCalcs(); };
+  window.fmCellPick = function(tk,i,ck,v){
+    var it = findItem(S.code,tk), cl = it.cols.find(function(x){ return x.k===ck; }), e = emp(codeOf(v)); if(!e) return;
+    var row = S.tbl[tk][i]; row[ck] = e.fullName||'';
+    Object.keys(cl.pick).forEach(function(t){ row[t] = empVal(e, cl.pick[t]); }); dirty = true; rerender();
+  };
+  window.fmAddRow = function(tk){ S.tbl[tk].push({}); dirty = true; rerender(); };
+  window.fmDelRow = function(tk,i){ if(S.tbl[tk].length<=1){ S.tbl[tk][0] = {}; } else S.tbl[tk].splice(i,1); dirty = true; rerender(); };
+  window.fmPickCourse = function(id){
+    var cr = (typeof hrTrainingCourses==='function'?hrTrainingCourses():[]).find(function(x){ return String(x.id)===String(id); }); if(!cr) return;
+    var d = S.data; d.course = cr.title||cr.name||''; if(cr.startDate) d.date = longDate(cr.startDate) + (cr.endDate&&cr.endDate!==cr.startDate?' - '+longDate(cr.endDate):'');
+    if(cr.hours) d.hours = String(cr.hours); if(cr.location||cr.venue||cr.place) d.place = cr.location||cr.venue||cr.place;
+    if(cr.trainer||cr.instructor) d.trainer = cr.trainer||cr.instructor; if(cr.provider||cr.institute||cr.vendor) d.inst = cr.provider||cr.institute||cr.vendor;
+    if(cr.format||cr.mode||cr.type) d.mode = cr.format||cr.mode||cr.type; if(cr.objective||cr.objectives) d.objective = cr.objective||cr.objectives;
+    dirty = true; rerender(); setIn('fmCourse', id);
+  };
+  window.fmClose = function(){
+    if(dirty && !confirm('มีข้อมูลที่ยังไม่ได้บันทึก ปิดหน้านี้เลยใช่ไหม?')) return;
+    var ov = document.getElementById('fmOverlay'); if(ov) ov.remove(); S = null; dirty = false;
+  };
+
+  /* ---------- พิมพ์ (A4) ---------- */
+  var U = function(v,st){ return '<u'+(st?' style="'+st+'"':'')+'>'+esc(v||'')+'</u>'; };
+  function pFieldVal(it, v){ if(it.t==='date') return longDate(v); if(it.t==='time') return v ? v+' น.' : ''; return v; }
+  function pSign(it, d){
+    var k = it.sign, nm = d[k+'_name']||'', tt = d[k+'_title']||'', dt = d[k+'_date']?longDate(d[k+'_date']):'';
+    if(it.inline) return '<div class="psi"><div class="ln"><span>ลงชื่อ</span><u></u><span>'+esc(it.l)+'</span>'+(it.noTitle?'':'<span>ตำแหน่ง</span>'+U(tt,'min-width:90px'))+(it.noDate?'':'<span>วันที่</span>'+U(dt,'min-width:90px'))+'</div>'+(nm?'<div class="nm">( '+esc(nm)+' )</div>':'')+(it.noTitle&&!it.noDate?'':'')+'</div>';
+    return '<div class="psb"><div class="rl">'+esc(it.l)+'</div><div class="ln"><span>ลงชื่อ</span><u></u></div><div class="nm">( '+(nm?esc(nm):'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;')+' )</div>'
+      + (it.noTitle?'':'<div class="ln"><span>ตำแหน่ง</span>'+U(tt)+'</div>')+(it.noDate?'':'<div class="ln"><span>วันที่</span>'+U(dt)+'</div>')+'</div>';
+  }
+  function pTable(it, rec){
+    var rows = rec.tbl[it.tbl]||[], numbered = !it.nonum && (it.fixed || it.numbered!==undefined);
+    var grp = it.cols.some(function(cl){ return cl.g; }), th = '';
+    var lead = (numbered?1:0)+(it.fixed?1:0);
+    var rs = grp ? ' rowspan="2"' : '';
+    var pre = (numbered?'<th'+rs+' style="width:5%">'+esc(it.head||'ลำดับ')+'</th>':'')+(it.fixed?'<th'+rs+' style="width:20%">'+esc(it.labelHead||'รายการทรัพย์สิน /อุปกรณ์')+'</th>':'');
+    if(grp){
+      var r1 = '', r2 = '', i = 0;
+      while(i<it.cols.length){ var cl = it.cols[i];
+        if(cl.g){ var n = 1; while(i+n<it.cols.length && it.cols[i+n].g===cl.g) n++; r1 += '<th colspan="'+n+'">'+esc(cl.g)+'</th>'; for(var j=0;j<n;j++) r2 += '<th>'+esc(it.cols[i+j].l)+'</th>'; i += n; }
+        else { r1 += '<th rowspan="2" style="width:'+(cl.w||10)+'%">'+esc(cl.l)+'</th>'; i++; } }
+      th = '<tr>'+pre+r1+'</tr><tr>'+r2+'</tr>';
+    } else th = '<tr>'+pre+it.cols.map(function(cl){ return '<th style="width:'+(cl.w||10)+'%">'+esc(cl.l)+'</th>'; }).join('')+'</tr>';
+    var body = rows.map(function(row,i){
+      var lab = it.fixed ? '<td class="lt">'+esc(it.fixed[i].edit ? (row._l||it.fixed[i].l||'') : it.fixed[i].l)+'</td>' : '';
+      return '<tr>'+(numbered?'<td class="n">'+(i+1)+'</td>':'')+lab+it.cols.map(function(cl){
+        var v = colVal(it,row,cl); if(cl.t==='date') v = longDate(v); else if(cl.calc || (cl.t==='number' && cl.k!=='qty')) v = money(v); return '<td>'+esc(v==null?'':v)+'</td>'; }).join('')+'</tr>';
+    }).join('');
+    var foot = '';
+    if(it.foot){ var idx = it.cols.findIndex(function(x){ return x.k===it.foot.col; }); foot = '<tr class="ft"><td colspan="'+(lead+idx)+'">'+esc(it.foot.l)+'</td><td>'+esc(money(tblSum(rec.code,it.tbl,it.foot.col)))+'</td>'+(it.cols.length-idx-1>0?'<td colspan="'+(it.cols.length-idx-1)+'"></td>':'')+'</tr>'; }
+    return '<table class="ptb'+(it.dense?' dense':'')+'"><thead>'+th+'</thead><tbody>'+body+foot+'</tbody></table>';
+  }
+  function pItem(it, rec){
+    var d = rec.data;
+    if(Array.isArray(it)) return '<div class="fl2">'+it.map(function(x){ return pItem(x,rec); }).join('')+'</div>';
+    if(it.f){
+      var v = pFieldVal(it, d[it.f]);
+      if(it.t==='textarea') return '<div class="blk"><div class="lb">'+esc(it.l)+'</div><div class="rl" style="min-height:'+((it.rows||3)*22)+'px">'+esc(v||'')+'</div></div>';
+      return '<span class="fl" style="'+(it.grow?'flex:1;':'')+(it.w==='sm'?'width:62px;flex:none;':(it.w==='md'?'width:120px;flex:none;':''))+'">'+(it.l?'<span class="lb">'+esc(it.l)+'</span>':'')+U(v)+'</span>';
+    }
+    if(it.c) return '<span class="fcb"><i class="cb'+(d[it.c]?' on':'')+'"></i>'+esc(it.l)+'</span>'+(it.after?pItem(it.after,rec):'');
+    if(it.r){ var circ = !Array.isArray(it.opts) && it.opts.col; var opts = optList(it);
+      return '<div class="'+(circ?'rcol':'rrow')+'">'+opts.map(function(o){ return '<div class="fl2"><span class="fcb"><i class="'+(circ?'rb':'cb')+(d[it.r]===o.v?' on':'')+'"></i>'+esc(o.l)+'</span>'+(o.after?pItem(o.after,rec):'')+'</div>'; }).join('')+'</div>'; }
+    if(it.tbl && it.cols) return pTable(it,rec);
+    if(it.h) return '<div class="ph">'+esc(it.h)+'</div>';
+    if(it.note) return '<div class="pn">'+esc(it.note)+'</div>';
+    if(it.txt) return '<span class="ptx">'+esc(it.txt)+'</span>';
+    if(it.foot) return '<div class="pf">'+it.foot.map(function(x){ return '<div>● '+esc(x)+'</div>'; }).join('')+'</div>';
+    if(it.calc) return '<span class="fl"><span class="lb">'+esc(it.l)+'</span>'+U(calcVal(rec.code,it),'min-width:80px;text-align:center')+'<span>'+esc(it.unit||'')+'</span></span>';
+    if(it.sign) return pSign(it,d);
+    if(it.sigrow) return '<div class="psr">'+it.sigrow.map(function(x){ return pSign(x,d); }).join('')+'</div>';
+    if(it.tbl) return pTable(it,rec);
+    return '';
+  }
+  function buildPrint(rec){
+    var spec = FORMS[rec.code], ctl = docCtl(rec.code), co = CO[rec.company] || CO.CMN, prev = S; S = rec;
+    var title = spec.coTitle ? '<div class="ct">'+esc(co.th)+'</div>'+(co.en?'<div class="ce">'+esc(co.en)+'</div>':'')+'<h1 class="sub">'+esc(spec.title)+'</h1>' : '<h1>'+esc(spec.title)+'</h1><div class="en">'+esc(spec.en)+'</div>';
+    var hd = '<div class="hd"><div class="lg"><div class="m">'+esc(rec.company)+'</div><small>รหัสแบบฟอร์ม<br><b>'+esc(rec.code)+'</b></small></div><div class="tt">'+title+'</div>'
+      + '<div class="mt"><div>เริ่มใช้วันที่ : '+esc(longDate(ctl.startDate))+'</div><div>ครั้งที่ปรับปรุง : '+esc(ctl.revision)+'</div><div>วันที่ปรับปรุง : '+esc(longDate(ctl.revisedDate))+'</div></div></div>';
+    var secs = spec.sections.map(function(s){
+      return (s.band?'<div class="band'+(s.pageBreak?' pb':'')+'">'+esc(s.band)+'</div>':'')
+        + '<div class="psec'+(s.band||!s.pageBreak?'':' pb')+'" style="grid-template-columns:repeat('+(s.cols||1)+',minmax(0,1fr))">'
+        + s.cells.map(function(cell){ return '<div class="pcell">'+cell.map(function(x){ return pItem(x,rec); }).join('')+'</div>'; }).join('')+'</div>';
+    }).join('');
+    S = prev;
+    return '<div class="fm-doc '+spec.orient+(spec.fit?' fit':' flow')+'"><div class="fm-pt">'+hd+secs+'</div></div>';
+  }
+  function fitPage(spec){
+    var area = document.getElementById('trainingApprovalPrintArea'); if(!area) return;
+    var ps = document.getElementById('trainingApprovalPrintPageStyle');
+    var land = spec.orient==='landscape';
+    if(ps) ps.textContent = '@page{size:A4 '+(land?'landscape':'portrait')+';margin:10mm;}';
+    var doc = area.querySelector('.fm-doc'); if(!doc || !spec.fit) return;
+    var PAGE = (land?190:277)/25.4*96 - 14, WIDTH = land?277:190;
+    var probe = document.createElement('div'); probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:'+WIDTH+'mm;visibility:hidden';
+    probe.innerHTML = area.innerHTML; document.body.appendChild(probe);
+    var h0 = probe.querySelector('.fm-doc').getBoundingClientRect().height; probe.remove();
+    if(h0 > PAGE) doc.style.zoom = String(PAGE/h0);
+    doc.style.breakInside = 'avoid'; doc.style.pageBreakInside = 'avoid';
+  }
+  function printRec(rec){ renderTrainingApprovalPrintArea(buildPrint(rec)); fitPage(FORMS[rec.code]); }
+
+  /* ---------- บันทึก ---------- */
+  function who(){ return new Promise(function(res){ try{ supabaseClient.auth.getSession().then(function(x){ res((x&&x.data&&x.data.session&&x.data.session.user&&x.data.session.user.email)||'ไม่ทราบผู้ใช้'); }).catch(function(){ res('ไม่ทราบผู้ใช้'); }); }catch(e){ res('ไม่ทราบผู้ใช้'); } }); }
+  function persist(){
+    var spec = FORMS[S.code], d = JSON.parse(JSON.stringify(S.data));
+    var pen = findItem(S.code,'penalty'); if(pen && d.penalty){ var op = optList(pen).find(function(o){ return o.v===d.penalty; }); d.penaltyLabel = op ? op.l.replace(/ เป็นเวลา$/,'') : ''; }
+    var sum = spec.summary(d);
+    if(!sum){ msg('กรุณากรอกข้อมูลหลักของแบบฟอร์มก่อนบันทึก'); return Promise.resolve(null); }
+    return who().then(function(by){
+      var now = new Date().toISOString(), rec = JSON.parse(JSON.stringify(S)); rec.data = d; rec.sum = sum;
+      var ex = rec.id ? list().find(function(x){ return x.id===rec.id; }) : null;
+      if(ex){ Object.assign(ex, rec, {updatedAt:now, updatedBy:by}); rec = ex; }
+      else { rec.id = uid('fm'); rec.no = nextNo(S.code); rec.createdAt = now; rec.createdBy = by; rec.updatedAt = now; rec.updatedBy = by; list().push(rec); }
+      S.id = rec.id; S.no = rec.no; S.data = d; dirty = false; saveDB(); renderHistory(); return rec;
+    });
+  }
+  window.fmSave = function(){ persist().then(function(rec){ if(rec){ var c0 = document.querySelector('#fmOverlay .code'); if(c0) c0.textContent = S.code+' · เลขที่ '+rec.no; msg('✔ บันทึกแล้ว'); toast && toast('บันทึกแบบฟอร์มแล้ว'); } }); };
+  window.fmSavePrint = function(){ persist().then(function(rec){ if(rec){ msg('✔ บันทึกแล้ว · กำลังเปิดหน้าพิมพ์'); printRec(rec); } }); };
+  window.fmEdit = function(id){ var rec = list().find(function(x){ return x.id===id; }); if(!rec || !FORMS[rec.code]) return; S = JSON.parse(JSON.stringify(rec)); dirty = false; openForm(); };
+  window.fmPrintRec = function(id){ var rec = list().find(function(x){ return x.id===id; }); if(rec) printRec(rec); };
+  window.fmStatus = function(id,s){ var rec = list().find(function(x){ return x.id===id; }); if(!rec) return; rec.status = s; rec.updatedAt = new Date().toISOString(); saveDB(); renderHistory(); };
+  window.fmDel = function(id){ var rec = list().find(function(x){ return x.id===id; }); if(!rec) return; if(!confirm('ลบแบบฟอร์ม '+rec.no+' ใช่ไหม? (กู้คืนไม่ได้)')) return; DB.hrForms = list().filter(function(x){ return x.id!==id; }); saveDB(); renderHistory(); };
+
+  /* ---------- ประวัติแบบฟอร์ม (หน้าจัดทำเอกสาร) ---------- */
+  function ensureCard(){
+    var view = document.getElementById('view-documents'); if(!view) return null;
+    var c0 = document.getElementById('fmHistoryCard');
+    if(!c0){
+      c0 = document.createElement('section'); c0.className = 'card sc-hist'; c0.id = 'fmHistoryCard';
+      var anchor = document.getElementById('scHistoryCard') || view.querySelector(':scope > section.card');
+      if(anchor) anchor.insertAdjacentElement('afterend', c0); else view.appendChild(c0);
+    }
+    return c0;
+  }
+  function renderHistory(){
+    var c0 = ensureCard(); if(!c0) return;
+    var q = filter.q.trim().toLowerCase(), cf = (typeof companyFilter!=='undefined') ? companyFilter : 'ALL';
+    var rows = list().filter(function(x){ return FORMS[x.code] && (cf==='ALL' || x.company===cf); })
+      .filter(function(x){ return !filter.code || x.code===filter.code; }).filter(function(x){ return !filter.st || x.status===filter.st; })
+      .filter(function(x){ return !q || [x.no,x.sum,x.code,FORMS[x.code].title].join(' ').toLowerCase().indexOf(q)>=0; })
+      .sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+    var body = rows.length ? rows.map(function(x){
+      var i = attr(x.id);
+      return '<tr><td><b>'+esc(x.no)+'</b><div class="small">'+esc(longDate(x.createdAt))+'</div></td>'
+        + '<td><strong>'+esc(FORMS[x.code].title)+'</strong><div class="small">'+esc(x.code)+' · '+esc(x.company||'')+'</div></td>'
+        + '<td>'+esc(x.sum||'-')+'</td>'
+        + '<td><select onchange="fmStatus(\''+i+'\',this.value)">'+STATUSES.map(function(s){ return '<option'+(s===x.status?' selected':'')+'>'+s+'</option>'; }).join('')+'</select></td>'
+        + '<td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick="fmEdit(\''+i+'\')">✏️ เปิด/แก้ไข</button> <button class="btn-ghost btn-sm" onclick="fmPrintRec(\''+i+'\')">🖨️</button> <button class="btn-danger btn-sm" onclick="fmDel(\''+i+'\')">ลบ</button></td></tr>';
+    }).join('') : '<tr><td colspan="5"><div class="empty">ยังไม่มีแบบฟอร์มที่บันทึกไว้ — เลือกแบบฟอร์มจากรายการด้านบนเพื่อเริ่มกรอก</div></td></tr>';
+    c0.innerHTML = '<div class="sc-top"><h2>🗂️ แบบฟอร์มที่บันทึกไว้ <span class="small" style="font-weight:400">FM-HR 005 · 013 · 016 · 017 · 019 · 026</span></h2><span class="sp"></span>'
+      + '<input placeholder="ค้นหา เลขที่/ชื่อ/รายละเอียด" value="'+attr(filter.q)+'" oninput="fmFilter(\'q\',this.value)">'
+      + '<select onchange="fmFilter(\'code\',this.value)"><option value="">ทุกแบบฟอร์ม</option>'+Object.keys(FORMS).map(function(k){ return '<option value="'+k+'"'+(k===filter.code?' selected':'')+'>'+k+' '+esc(FORMS[k].title)+'</option>'; }).join('')+'</select>'
+      + '<select onchange="fmFilter(\'st\',this.value)"><option value="">ทุกสถานะ</option>'+STATUSES.map(function(s){ return '<option'+(s===filter.st?' selected':'')+'>'+s+'</option>'; }).join('')+'</select></div>'
+      + '<div class="table-wrap"><table><thead><tr><th>เลขที่</th><th>แบบฟอร์ม</th><th>รายละเอียด</th><th>สถานะ</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>';
+  }
+  window.fmFilter = function(k,v){ filter[k] = v; renderHistory(); var i = document.querySelector('#fmHistoryCard .sc-top input'); if(k==='q' && i){ i.focus(); i.setSelectionRange(v.length,v.length); } };
+
+  /* ---------- เชื่อมเข้าหน้าจัดทำเอกสาร ---------- */
+  var T = window.STANDALONE_FORM_TEMPLATES;
+  if(T){
+    var add = function(code,title){ if(!T.some(function(t){ return t.code===code; })) T.push({code:code,title:title,fields:[]}); };
+    add('FM-HR 013','แบบฟอร์มบันทึกการเบิก/ยืม-เคลียร์/คืน ทรัพย์สินบริษัทฯ'); add('FM-HR 026','ใบขออนุมัติฝึกอบรม');
+    T.sort(function(a,b){ return a.code.localeCompare(b.code); });
+    if(typeof renderStandaloneFormsList==='function') try{ renderStandaloneFormsList(); }catch(e){}
+  }
+  var prevOpen = window.openStandaloneForm;
+  window.openStandaloneForm = function(code, empCode){
+    if(FORMS[code]){ if(typeof closeSharedModal==='function') closeSharedModal(); return window.fmNew(code, empCode); }
+    return prevOpen.apply(this, arguments);
+  };
+  if(typeof TAB_RENDERERS!=='undefined' && TAB_RENDERERS['documents']){
+    var prevDoc = TAB_RENDERERS['documents'];
+    TAB_RENDERERS['documents'] = function(){ prevDoc.apply(this, arguments); renderHistory(); };
+  }
+  document.addEventListener('keydown', function(ev){ if(ev.key==='Escape' && document.getElementById('fmOverlay') && !document.querySelector('.es-pop[style*="block"]')) window.fmClose(); });
+  window.fmRenderHistory = renderHistory; window.FM_FORMS = FORMS;
 })();
 </script>
 <script src="/shared/emp-search.js"></script>
