@@ -1058,6 +1058,7 @@ function defaultDB(){
     trainingFollowupLinks: [],
     auditLog: [],
     contractDocs: [],
+    statusChanges: [],
     settings: {
       birthdayEmail: { subject: DEFAULT_BDAY_SUBJECT, body: DEFAULT_BDAY_BODY, reminderDays: '7,1,0' },
       probation: { assessmentWebappUrl: 'https://hr-unified-system.vercel.app/probation' },
@@ -1077,7 +1078,7 @@ function migrateDB(raw){
 
   // Arrays: ต้องมีอยู่และเป็น array เสมอ ห้าม undefined ไม่งั้นทุก DB.xxx.push() จะพัง
   ['employees','performanceReviews','goals','jd','kpiDefinitions','competencies','competencyDictionary','kpiDictionary',
-   'orgChartSnapshots','positionRevisions','probationActions','trainingCourses','trainingEnrollments','attendanceRecords','offboardingRecords','evaluationForms','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','leaveEntitlementDefaults','leaveEntitlementOverrides','importedRequestIds','employeeJdOverrides'
+   'orgChartSnapshots','positionRevisions','probationActions','trainingCourses','trainingEnrollments','attendanceRecords','offboardingRecords','evaluationForms','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','statusChanges','leaveEntitlementDefaults','leaveEntitlementOverrides','importedRequestIds','employeeJdOverrides'
   ].forEach(k => {
     if(!Array.isArray(merged[k])) merged[k] = base[k];
   });
@@ -3623,7 +3624,7 @@ var v4OriginalMigrateDB = migrateDB;
 
 migrateDB = function(raw){
   var merged = v4OriginalMigrateDB(raw);
-  ['probationActions','evaluationForms','trainingCourses','trainingEnrollments','positionRevisions','orgChartSnapshots','attendanceRecords','performanceReviews','offboardingRecords','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','leaveEntitlementOverrides','importedRequestIds'].forEach(function(k){ if(!Array.isArray(merged[k])) merged[k]=[]; });
+  ['probationActions','evaluationForms','trainingCourses','trainingEnrollments','positionRevisions','orgChartSnapshots','attendanceRecords','performanceReviews','offboardingRecords','onboardingChecklists','positionMeta','trainingBudgets','ojtPlans','dsdSubmissions','trainingFollowups','trainingNeeds','trainingFollowupLinks','auditLog','contractDocs','statusChanges','leaveEntitlementOverrides','importedRequestIds'].forEach(function(k){ if(!Array.isArray(merged[k])) merged[k]=[]; });
   if(!Array.isArray(merged.leaveEntitlementDefaults)||!merged.leaveEntitlementDefaults.length) merged.leaveEntitlementDefaults=defaultDB().leaveEntitlementDefaults;
   if(!merged.orgCharts || typeof merged.orgCharts!=='object') merged.orgCharts={};
   return merged;
@@ -13723,5 +13724,536 @@ html.theme-soft body .cf-btn.active[data-c="CMN"]{background:var(--corp-blue-1)!
 html.theme-soft body .cf-btn.active[data-c="CIL"]{background:var(--corp-teal-1)!important;color:#fff!important}
 html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!important;color:#fff!important}
 </style>
+<style id="status-change-style">
+/* ===== แบบฟอร์มแจ้งเปลี่ยนแปลงสถานะพนักงาน (FM-HR 015) — วางท้ายสุดเพื่อชนะธีมก่อนหน้า ===== */
+.sc-overlay{position:fixed;inset:0;z-index:100000;background:rgba(13,43,69,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;justify-content:center;overflow:auto;padding:20px 12px 0;font-family:var(--font-ui,'Prompt','IBM Plex Sans Thai',system-ui,sans-serif)}
+.sc-shell{width:100%;max-width:1040px;display:flex;flex-direction:column;min-height:100%}
+.sc-paper{background:#fff;color:#142B45;border-radius:22px 22px 0 0;box-shadow:0 24px 80px rgba(0,0,0,.35);overflow:hidden;flex:1}
+.sc-hero{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:22px 26px;background:linear-gradient(120deg,#0D2B45 0%,#123B5D 55%,#1677D2 120%);color:#fff}
+.sc-logo{width:58px;height:58px;border-radius:16px;background:linear-gradient(145deg,#13B8C4,#1677D2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;letter-spacing:.02em;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.sc-hero h2{margin:0;font-size:22px;font-weight:600;color:#fff;letter-spacing:-.01em}
+.sc-hero .en{font-size:12.5px;opacity:.75;margin-top:2px}
+.sc-hero .code{display:inline-block;margin-top:8px;font-size:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:2px 12px}
+.sc-meta{display:grid;gap:6px;min-width:230px}
+.sc-meta label{display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.8)}
+.sc-meta label span{width:88px;flex:none}
+.sc-meta input{flex:1;min-width:0;background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;border-radius:8px!important;padding:4px 8px!important;font-size:12.5px!important;box-shadow:none!important}
+.sc-meta input::placeholder{color:rgba(255,255,255,.45)}
+.sc-close{position:absolute;top:26px;right:calc(50% - 520px + 12px)}
+.sc-body{padding:22px 26px 28px;display:grid;gap:18px}
+.sc-sec{border:1px solid #DDE7F1;border-radius:18px;background:#fff;overflow:hidden}
+.sc-sec-h{display:flex;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(90deg,#E6F4FB,#F4F8FC);border-bottom:1px solid #DDE7F1}
+.sc-sec-h .n{width:30px;height:30px;border-radius:10px;background:#0D2B45;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex:none}
+.sc-sec-h b{font-size:15.5px;color:#0D2B45;font-weight:600}
+.sc-sec-h small{color:#60758A;font-size:12.5px;margin-left:auto}
+.sc-sec-b{padding:16px 18px}
+.sc-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.sc-f label{display:block;font-size:12.5px;color:#60758A;margin-bottom:4px}
+.sc-f input,.sc-f select,.sc-f textarea{width:100%;box-sizing:border-box;border:1px solid #CFDCEA!important;background:#fff!important;border-radius:11px!important;padding:9px 12px!important;font-size:14px!important;color:#142B45!important;box-shadow:none!important;font-family:inherit}
+.sc-f input:focus,.sc-f select:focus,.sc-f textarea:focus{border-color:#1677D2!important;box-shadow:0 0 0 4px rgba(22,119,210,.15)!important;outline:0}
+.sc-f input[readonly]{background:#F4F8FC!important;color:#37506b!important}
+.sc-empcard{display:flex;gap:14px;align-items:center;margin-top:12px;padding:12px 14px;border-radius:14px;background:#F4F8FC;border:1px dashed #BFD3E6}
+.sc-ava{width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,#13B8C4,#1677D2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.sc-empcard .t{font-weight:600}.sc-empcard .s{font-size:12.5px;color:#60758A}
+.sc-chips{display:flex;flex-wrap:wrap;gap:10px}
+.sc-chip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid #CFDCEA;border-radius:99px;padding:8px 16px 8px 10px;background:#fff;cursor:pointer;font-size:14px;color:#142B45;transition:all .16s;user-select:none;font-family:inherit}
+.sc-chip i{width:20px;height:20px;border-radius:7px;border:1.5px solid #9DB3C8;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:transparent;transition:all .16s}
+.sc-chip:hover{border-color:#1677D2;background:#F4F9FF}
+.sc-chip.on{background:#E6F4FB;border-color:#1677D2;color:#0D2B45;font-weight:600}
+.sc-chip.on i{background:#1677D2;border-color:#1677D2;color:#fff}
+.sc-other{margin-top:12px;display:none}.sc-other.show{display:block}
+.sc-hint{display:none;margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.4);color:#7a4a00;font-size:13px}
+.sc-hint.show{display:block}
+.sc-hint button{margin-left:6px;border:1px solid #F5A623;background:#fff;color:#7a4a00;border-radius:99px;padding:2px 12px;cursor:pointer;font-family:inherit;font-size:12.5px}
+.sc-cmp{width:100%;border-collapse:separate;border-spacing:0 8px}
+.sc-cmp th{font-size:12.5px;font-weight:600;color:#60758A;text-align:left;padding:0 10px 2px}
+.sc-cmp td{padding:0 6px;vertical-align:middle}
+.sc-cmp td.lab{width:200px;font-weight:600;color:#0D2B45;padding-left:10px}
+.sc-cmp td.arr{width:34px;text-align:center;color:#9DB3C8;font-size:18px}
+.sc-cmp tr.chg td.arr{color:#00A3B4}
+.sc-cmp tr.chg .new input{border-color:#13B8C4!important;background:#F0FBFC!important}
+.sc-cmp .old input{background:#F4F8FC!important}
+.sc-tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;background:#13B8C4;color:#fff;border-radius:99px;padding:1px 8px;vertical-align:middle}
+.sc-lock{font-size:11px;color:#60758A;font-weight:400;display:block}
+.sc-note{font-size:12.5px;color:#60758A;margin-top:6px}
+.sc-sigs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sc-sig{border:1px solid #DDE7F1;border-radius:16px;overflow:hidden;background:#fff}
+.sc-sig h4{margin:0;padding:10px 14px;font-size:14px;font-weight:600;color:#0D2B45;background:#F4F8FC;border-bottom:1px solid #DDE7F1}
+.sc-sig .b{padding:12px 14px;display:grid;gap:8px}
+.sc-actions{position:sticky;bottom:0;z-index:2;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 26px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #DDE7F1;border-radius:0 0 22px 22px;margin-bottom:20px;box-shadow:0 -10px 30px rgba(13,43,69,.08)}
+.sc-actions .sp{flex:1}
+.sc-actions .msg{font-size:12.5px;color:#60758A}
+.sc-btn{border:0;border-radius:12px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:transform .12s,box-shadow .2s}
+.sc-btn:active{transform:scale(.97)}
+.sc-btn.pri{background:linear-gradient(135deg,#1677D2,#00A3B4);color:#fff;box-shadow:0 6px 18px rgba(22,119,210,.32)}
+.sc-btn.sec{background:#E6F4FB;color:#0D5FA8}
+.sc-btn.gh{background:transparent;color:#60758A}
+.sc-xbtn{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px;cursor:pointer}
+.sc-paper{position:relative}
+@media(max-width:760px){.sc-hero{grid-template-columns:auto 1fr}.sc-meta{grid-column:1/-1}.sc-grid2,.sc-sigs{grid-template-columns:1fr}.sc-cmp td.lab{width:110px}.sc-body{padding:14px}.sc-actions{padding:12px 14px}}
+/* ----- ประวัติในหน้าจัดทำเอกสาร ----- */
+.sc-hist .sc-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.sc-hist .sc-top h2{margin:0}
+.sc-hist .sc-top .sp{flex:1}
+.sc-hist .sc-top input,.sc-hist .sc-top select{width:auto;min-width:160px}
+.sc-pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 10px;background:#E6F4FB;color:#0D5FA8;margin:1px 3px 1px 0}
+.sc-st{font-size:12px;font-weight:600;border-radius:99px;padding:3px 11px;display:inline-block;background:#EEF2F7;color:#4a5d73}
+.sc-st.s1{background:#FFF4DE;color:#8a5a00}.sc-st.s2{background:#E6F4FB;color:#0D5FA8}.sc-st.s3{background:#DFF6EC;color:#0F7A4F}.sc-st.s4{background:#E3F8F9;color:#007A87}.sc-st.s5{background:#FDE7E9;color:#B4323F}
+/* ----- เอกสารพิมพ์ (A4) ----- */
+.sc-doc{font-family:var(--font-ui,'Prompt','Sarabun',sans-serif);color:#111;font-size:13px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sc-doc *{box-sizing:border-box}
+.sc-pt{border:1.4px solid #0D2B45;border-radius:10px;overflow:hidden}
+.sc-pt .hd{display:grid;grid-template-columns:150px 1fr 190px;border-bottom:1.4px solid #0D2B45}
+.sc-pt .hd>div{padding:10px 12px}
+.sc-pt .hd .lg{border-right:1px solid #0D2B45;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px}
+.sc-pt .hd .lg .m{width:46px;height:46px;border-radius:12px;background:linear-gradient(145deg,#13B8C4,#1677D2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.sc-pt .hd .lg small{font-size:9.5px;line-height:1.3;color:#37506b}
+.sc-pt .hd .tt{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-right:1px solid #0D2B45}
+.sc-pt .hd .tt h1{margin:0;font-size:19px;font-weight:600;color:#0D2B45}
+.sc-pt .hd .tt .en{font-size:10.5px;color:#60758A;margin-top:2px}
+.sc-pt .hd .mt{font-size:11.5px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.sc-pt .band{padding:6px 12px;background:#E6F4FB;border-bottom:1px solid #0D2B45;border-top:0;font-weight:600;color:#0D2B45;font-size:13px}
+.sc-pt .row{padding:9px 12px;border-bottom:1px solid #0D2B45}
+.sc-pt .row:last-child{border-bottom:0}
+.sc-pt .l2{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}
+.sc-pt .fl{display:flex;gap:6px;align-items:flex-end}
+.sc-pt .fl span{white-space:nowrap}
+.sc-pt .fl u{flex:1;border-bottom:1px dotted #444;text-decoration:none;min-height:18px;padding:0 4px}
+.sc-pt .rs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 16px;padding:10px 16px}
+.sc-pt .cbi{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.sc-pt .cb{width:17px;height:17px;border:1.4px solid #0D2B45;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1;flex:none}
+.sc-pt .cb.on::after{content:'✓';font-weight:700;color:#0D2B45}
+.sc-pt .oth{grid-column:span 3;display:flex;gap:8px;align-items:flex-end}
+.sc-pt .oth u{flex:1;border-bottom:1px dotted #444;text-decoration:none;min-height:18px}
+.sc-pt table.cm{width:100%;border-collapse:collapse}
+.sc-pt table.cm th{background:#F4F8FC;font-weight:600;font-size:12.5px;border-bottom:1px solid #0D2B45;padding:5px 10px;text-align:center}
+.sc-pt table.cm th+th,.sc-pt table.cm td+td{border-left:1px solid #0D2B45}
+.sc-pt table.cm td{padding:6px 10px;border-bottom:1px solid #9DB3C8;height:27px;font-size:12.5px;vertical-align:middle}
+.sc-pt table.cm tr:last-child td{border-bottom:0}
+.sc-pt table.cm td:first-child{width:27%;font-weight:500}
+.sc-pt table.cm tr.ch td:last-child{background:#F0FBFC;font-weight:600}
+.sc-pt .ex{min-height:56px;padding:8px 12px;white-space:pre-wrap;line-height:1.9;background-image:repeating-linear-gradient(transparent,transparent 25px,#9DB3C8 25px,#9DB3C8 26px);background-position:0 8px}
+.sc-pt .sg{display:grid;grid-template-columns:1fr 1fr}
+.sc-pt .sg>div{border-top:1px solid #0D2B45}
+.sc-pt .sg>div:nth-child(odd){border-right:1px solid #0D2B45}
+.sc-pt .sg .sh{text-align:center;font-weight:600;padding:5px;border-bottom:1px solid #0D2B45;background:#F4F8FC;color:#0D2B45;font-size:12.5px}
+.sc-pt .sg .sb{padding:6px 16px 10px;font-size:12px}
+.sc-pt .sg .sb .sl{height:42px;border-bottom:1px dotted #444;margin-bottom:6px}
+.sc-pt .sg .sb .sn{text-align:center;margin-bottom:5px}
+.sc-pt .sg .sb .sn u{display:inline-block;min-width:150px;border-bottom:1px dotted #444;text-decoration:none;padding:0 4px}
+.sc-pt .sg .sb .sr{display:flex;gap:6px;margin-top:4px;align-items:flex-end}
+.sc-pt .sg .sb .sr u{flex:1;border-bottom:1px dotted #444;text-decoration:none;padding:0 4px;min-height:16px}
+.sc-doc .ref{margin-top:6px;font-size:10px;color:#60758A;display:flex;justify-content:space-between}
+</style>
+<script id="status-change-script">
+(function(){
+  'use strict';
+  var esc = function(s){ return escapeHtml(String(s==null?'':s)); };
+  var attr = function(s){ return v4EscapeAttr(s); };
+  var REASONS = ['โยกย้าย','ปรับระดับ','รักษาการณ์','เปลี่ยนตำแหน่ง','ขึ้นค่าจ้าง','แต่งตั้ง'];
+  var ROWS = [
+    {k:'position',label:'ตำแหน่ง'}, {k:'level',label:'ระดับ'}, {k:'department',label:'แผนก'}, {k:'division',label:'ฝ่าย'},
+    {k:'wage',label:'ค่าจ้าง',secret:true}, {k:'otherPay',label:'ค่าจ้าง/ค่าตอบแทนอื่นๆ (ระบุ)',secret:true}, {k:'condition',label:'เงื่อนไขเพิ่มเติม (ระบุ)'}
+  ];
+  var STATUSES = ['ร่าง','รอลงนาม','อนุมัติแล้ว','ปรับข้อมูลพนักงานแล้ว','ยกเลิก'];
+  var CO = { CMN:'บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด', CIL:'บริษัท คอสซูติค อินโนเวชั่น แลบอราทอรี่ส์ จำกัด' };
+  var S = null, dirty = false;   // แบบฟอร์มที่กำลังกรอก
+
+  function list(){ if(!Array.isArray(DB.statusChanges)) DB.statusChanges = []; return DB.statusChanges; }
+  function settings(){ DB.settings = DB.settings || {}; return DB.settings; }
+  function docCtl(){ var s = settings(); s.statusChangeDoc = s.statusChangeDoc || {startDate:'',revision:'',revisedDate:''}; return s.statusChangeDoc; }
+  function signers(){ var s = settings(); s.statusChangeSigners = s.statusChangeSigners || {}; var g = s.statusChangeSigners;
+    g.hr = g.hr || {name:'',title:'ผู้จัดการฝ่ายทรัพยากรบุคคล'}; g.md = g.md || {name:'',title:'กรรมการผู้จัดการ'}; return g; }
+  function emp(c){ return (DB.employees||[]).find(function(e){ return e.empCode===c; }); }
+  function longDate(v){ var d = v ? new Date(v) : null; if(!d || isNaN(d)) return ''; return d.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}); }
+  function nextNo(){
+    var y = new Date().getFullYear(), mx = 0;
+    list().forEach(function(r){ var m = /^FM15-(\d{4})-(\d+)$/.exec(r.no||''); if(m && Number(m[1])===y) mx = Math.max(mx, Number(m[2])); });
+    return 'FM15-'+y+'-'+String(mx+1).padStart(3,'0');
+  }
+  function who(){ return new Promise(function(res){ try{ supabaseClient.auth.getSession().then(function(r){ res((r&&r.data&&r.data.session&&r.data.session.user&&r.data.session.user.email)||'ไม่ทราบผู้ใช้'); }).catch(function(){ res('ไม่ทราบผู้ใช้'); }); }catch(e){ res('ไม่ทราบผู้ใช้'); } }); }
+  function visibleEmps(){
+    var cf = (typeof companyFilter!=='undefined') ? companyFilter : 'ALL';
+    return (DB.employees||[]).filter(function(e){ return e.status!=='Inactive' && (cf==='ALL' || e.company===cf); })
+      .sort(function(a,b){ return String(a.fullName||'').localeCompare(String(b.fullName||''),'th'); });
+  }
+  function uniq(key){ var out = {}; (DB.employees||[]).forEach(function(e){ var v = key==='division' ? employeeDivision(e) : e[key]; if(v) out[v] = 1; });
+    if(key==='position') (DB.jd||[]).forEach(function(j){ if(j.position) out[j.position]=1; });
+    return Object.keys(out).sort(function(a,b){ return a.localeCompare(b,'th'); }); }
+
+  /* ---------- ร่างใหม่ / เติมข้อมูลเดิมจากพนักงาน ---------- */
+  function blank(){
+    var o = {}; ROWS.forEach(function(r){ o[r.k] = {o:'',n:''}; });
+    var sg = signers();
+    return { id:'', no:'', empCode:'', empName:'', company:'', reasons:[], reasonOther:'', rows:o, extra:'', effective:'',
+      supOld:{code:'',name:'',title:''}, supNew:{code:'',name:'',title:''}, hr:{name:sg.hr.name,title:sg.hr.title}, md:{name:sg.md.name,title:sg.md.title},
+      status:'ร่าง', files:[], secrets:{} };
+  }
+  function fillFromEmp(e){
+    S.empCode = e.empCode; S.empName = e.fullName||''; S.company = e.company||'';
+    ['position','level','department'].forEach(function(k){ S.rows[k].o = e[k]||''; if(!S.rows[k].n) S.rows[k].n = e[k]||''; });
+    var dv = employeeDivision(e)||''; S.rows.division.o = dv; if(!S.rows.division.n) S.rows.division.n = dv;
+    var sup = e.parentId ? emp(e.parentId) : null;
+    S.supOld = sup ? {code:sup.empCode,name:sup.fullName||'',title:sup.position||''} : {code:'',name:'',title:''};
+  }
+
+  /* ---------- หน้าจอฟอร์ม ---------- */
+  function dl(id, arr){ return '<datalist id="'+id+'">'+arr.map(function(v){ return '<option value="'+attr(v)+'"></option>'; }).join('')+'</datalist>'; }
+  function empDl(){ return '<datalist id="scEmpList">'+visibleEmps().map(function(e){ return '<option value="'+attr(e.empCode+' · '+e.fullName)+'"></option>'; }).join('')+'</datalist>'; }
+  function sigCard(key, title, hasPicker){
+    var o = S[key];
+    return '<div class="sc-sig"><h4>'+esc(title)+'</h4><div class="b">'
+      + (hasPicker ? '<div class="sc-f"><label>เลือกจากรายชื่อพนักงาน</label><input list="scEmpList" placeholder="พิมพ์ชื่อ/รหัส" onchange="scPickSig(\''+key+'\',this.value)" value="'+attr(o.code?(o.code+' · '+o.name):'')+'"></div>' : '')
+      + '<div class="sc-f"><label>ชื่อ-สกุล</label><input id="sc_'+key+'_name" value="'+attr(o.name)+'" oninput="scSig(\''+key+'\',\'name\',this.value)"></div>'
+      + '<div class="sc-f"><label>ตำแหน่ง</label><input id="sc_'+key+'_title" value="'+attr(o.title)+'" oninput="scSig(\''+key+'\',\'title\',this.value)"></div>'
+      + '</div></div>';
+  }
+  function formHtml(){
+    var e = emp(S.empCode), ctl = docCtl();
+    var chips = REASONS.map(function(r){ return '<button type="button" class="sc-chip'+(S.reasons.indexOf(r)>=0?' on':'')+'" data-r="'+attr(r)+'" onclick="scReason(this.dataset.r)"><i>✓</i>'+esc(r)+'</button>'; }).join('')
+      + '<button type="button" class="sc-chip'+(S.reasons.indexOf('อื่นๆ')>=0?' on':'')+'" data-r="อื่นๆ" onclick="scReason(this.dataset.r)"><i>✓</i>อื่นๆ (ระบุ)</button>';
+    var rows = ROWS.map(function(r){
+      var v = S.rows[r.k];
+      return '<tr data-row="'+r.k+'"><td class="lab">'+esc(r.label)+'<span class="sc-tag" style="display:none">เปลี่ยน</span>'+(r.secret?'<span class="sc-lock">🔒 แสดงในเอกสารพิมพ์เท่านั้น ไม่บันทึกในระบบ</span>':'')+'</td>'
+        + '<td class="old sc-f"><input '+(['position','level','department','division'].indexOf(r.k)>=0?'list="scDl_'+r.k+'" ':'')+'value="'+attr(v.o)+'" oninput="scRow(\''+r.k+'\',\'o\',this.value)" placeholder="—"></td>'
+        + '<td class="arr">→</td>'
+        + '<td class="new sc-f"><input '+(['position','level','department','division'].indexOf(r.k)>=0?'list="scDl_'+r.k+'" ':'')+'value="'+attr(v.n)+'" oninput="scRow(\''+r.k+'\',\'n\',this.value)" placeholder="'+(r.secret?'ระบุสำหรับพิมพ์':'ระบุสถานะใหม่')+'"></td></tr>';
+    }).join('');
+    return '<div class="sc-overlay" id="scOverlay" onmousedown="if(event.target===this)scClose()">'
+      + empDl() + dl('scDl_position',uniq('position')) + dl('scDl_level',uniq('level')) + dl('scDl_department',uniq('department')) + dl('scDl_division',uniq('division'))
+      + '<div class="sc-shell"><div class="sc-paper">'
+      + '<button class="sc-xbtn" type="button" onclick="scClose()" title="ปิด">✕</button>'
+      + '<div class="sc-hero"><div class="sc-logo">'+esc(S.company||'HR')+'</div><div><h2>แบบฟอร์มแจ้งเปลี่ยนแปลงสถานะพนักงาน</h2><div class="en">Employee Status Change Notice</div><span class="code">FM-HR 015'+(S.no?' · เลขที่ '+esc(S.no):'')+'</span></div>'
+      + '<div class="sc-meta"><label><span>เริ่มใช้วันที่</span><input type="date" value="'+attr(ctl.startDate)+'" oninput="scCtl(\'startDate\',this.value)"></label>'
+      + '<label><span>ครั้งที่ปรับปรุง</span><input value="'+attr(ctl.revision)+'" placeholder="เช่น 01" oninput="scCtl(\'revision\',this.value)"></label>'
+      + '<label><span>วันที่ปรับปรุง</span><input type="date" value="'+attr(ctl.revisedDate)+'" oninput="scCtl(\'revisedDate\',this.value)"></label></div></div>'
+      + '<div class="sc-body">'
+      // ส่วนที่ 1
+      + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">1</span><b>ข้อมูลพนักงาน</b><small>ส่วนที่ 1</small></div><div class="sc-sec-b">'
+      + '<div class="sc-grid2"><div class="sc-f"><label>ค้นหาพนักงาน (พิมพ์ชื่อหรือรหัสแล้วเลือก)</label><input id="scEmp" list="scEmpList" placeholder="🔎 เลือกพนักงาน" onchange="scPickEmp(this.value)" value="'+attr(S.empCode?(S.empCode+' · '+S.empName):'')+'"></div><div></div>'
+      + '<div class="sc-f"><label>ชื่อ-สกุล</label><input id="scName" value="'+attr(S.empName)+'" oninput="scTop(\'empName\',this.value)"></div>'
+      + '<div class="sc-f"><label>รหัสพนักงาน</label><input id="scCode" value="'+attr(S.empCode)+'" readonly></div></div>'
+      + '<div class="sc-empcard" id="scEmpCard">'+empCardInner(e)+'</div></div></section>'
+      // ส่วนที่ 2
+      + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">2</span><b>เหตุผลการเปลี่ยนแปลง</b><small>เลือกได้มากกว่า 1 ข้อ</small></div><div class="sc-sec-b"><div class="sc-chips" id="scChips">'+chips+'</div>'
+      + '<div class="sc-other sc-f'+(S.reasons.indexOf('อื่นๆ')>=0?' show':'')+'" id="scOther"><label>ระบุเหตุผลอื่นๆ</label><input value="'+attr(S.reasonOther)+'" oninput="scTop(\'reasonOther\',this.value)"></div>'
+      + '<div class="sc-hint" id="scHint"></div></div></section>'
+      // ส่วนที่ 3
+      + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">3</span><b>รายละเอียดการเปลี่ยนแปลง</b><small>สถานะเดิมดึงจากฐานข้อมูลพนักงาน แก้ไขได้</small></div><div class="sc-sec-b">'
+      + '<table class="sc-cmp"><thead><tr><th>รายละเอียด</th><th>สถานะเดิม</th><th></th><th>สถานะใหม่</th></tr></thead><tbody>'+rows+'</tbody></table>'
+      + '<div class="sc-note">ช่องที่มีเครื่องหมาย 🔒 (ค่าจ้าง/ค่าตอบแทน) จะพิมพ์ลงเอกสารเท่านั้น ระบบไม่บันทึกตัวเลข เพราะข้อมูลเงินเดือนเก็บแยกในระบบเงินเดือน</div></div></section>'
+      // ส่วนที่ 4
+      + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">4</span><b>ข้อมูลประกอบเพิ่มเติม</b><small>ส่วนที่ 4</small></div><div class="sc-sec-b"><div class="sc-grid2">'
+      + '<div class="sc-f" style="grid-column:1/-1"><label>รายละเอียดประกอบ</label><textarea rows="3" oninput="scTop(\'extra\',this.value)">'+esc(S.extra)+'</textarea></div>'
+      + '<div class="sc-f"><label>ทั้งนี้ให้มีผลตั้งแต่วันที่ *</label><input type="date" value="'+attr(S.effective)+'" oninput="scTop(\'effective\',this.value)"></div></div></div></section>'
+      // ลายเซ็น
+      + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">✍</span><b>ผู้ลงนามและการอนุมัติ</b><small>ชื่อผู้จัดการ HR และกรรมการผู้จัดการจะถูกจำไว้ใช้ครั้งต่อไป</small></div><div class="sc-sec-b"><div class="sc-sigs">'
+      + sigCard('supOld','ผู้บังคับบัญชาเดิม',true) + sigCard('supNew','ผู้บังคับบัญชาใหม่',true) + sigCard('hr','ผู้จัดการฝ่ายทรัพยากรบุคคล',false) + sigCard('md','กรรมการผู้จัดการ',false)
+      + '</div></div></section>'
+      + '</div></div>'
+      + '<div class="sc-actions"><span class="msg" id="scMsg"></span><span class="sp"></span><button class="sc-btn gh" type="button" onclick="scClose()">ปิด</button><button class="sc-btn sec" type="button" onclick="scSave()">💾 บันทึก</button><button class="sc-btn pri" type="button" onclick="scSavePrint()">🖨️ บันทึกและพิมพ์ / PDF</button></div>'
+      + '</div></div>';
+  }
+  function empCardInner(e){
+    if(!e) return '<div class="sc-ava">?</div><div><div class="t">ยังไม่ได้เลือกพนักงาน</div><div class="s">เลือกพนักงานด้านบน ระบบจะเติมตำแหน่ง ระดับ แผนก ฝ่าย และผู้บังคับบัญชาเดิมให้</div></div>';
+    var ini = String(e.fullName||'?').replace(/^(นาย|นางสาว|นาง|น\.ส\.)/,'').trim().charAt(0)||'?';
+    return '<div class="sc-ava">'+esc(ini)+'</div><div><div class="t">'+esc(e.fullName)+(e.nickname?' ('+esc(e.nickname)+')':'')+'</div><div class="s">'+esc(e.empCode)+' · '+esc(e.company||'')+' · '+esc(e.position||'-')+' · '+esc(e.department||'-')+(e.startDate?' · เริ่มงาน '+esc(longDate(e.startDate)):'')+'</div></div>';
+  }
+
+  /* ---------- อัปเดตแบบสด ---------- */
+  function norm(v){ return String(v==null?'':v).trim(); }
+  function refresh(){
+    var changed = {};
+    ROWS.forEach(function(r){
+      var v = S.rows[r.k], ch = norm(v.n)!=='' && norm(v.n)!==norm(v.o);
+      changed[r.k] = ch;
+      var tr = document.querySelector('#scOverlay tr[data-row="'+r.k+'"]'); if(!tr) return;
+      tr.classList.toggle('chg', ch);
+      var tag = tr.querySelector('.sc-tag'); if(tag) tag.style.display = ch ? 'inline-block' : 'none';
+    });
+    var sug = [];
+    if(changed.position) sug.push('เปลี่ยนตำแหน่ง');
+    if(changed.level) sug.push('ปรับระดับ');
+    if(changed.department || changed.division) sug.push('โยกย้าย');
+    if(changed.wage) sug.push('ขึ้นค่าจ้าง');
+    sug = sug.filter(function(x){ return S.reasons.indexOf(x)<0; });
+    var h = document.getElementById('scHint');
+    if(h){
+      if(sug.length){ h.classList.add('show'); h.innerHTML = '💡 พบข้อมูลที่เปลี่ยน แนะนำให้ติ๊กเหตุผล: '+sug.map(function(x){ return '<button type="button" data-r="'+attr(x)+'" onclick="scReason(this.dataset.r)">+ '+esc(x)+'</button>'; }).join(''); }
+      else { h.classList.remove('show'); h.innerHTML = ''; }
+    }
+    var chips = document.querySelectorAll('#scChips .sc-chip');
+    Array.prototype.forEach.call(chips, function(c){ c.classList.toggle('on', S.reasons.indexOf(c.dataset.r)>=0); });
+    var o = document.getElementById('scOther'); if(o) o.classList.toggle('show', S.reasons.indexOf('อื่นๆ')>=0);
+  }
+  function msg(t){ var m = document.getElementById('scMsg'); if(m) m.textContent = t||''; }
+  window.scTop = function(k,v){ S[k] = v; dirty = true; };
+  window.scCtl = function(k,v){ docCtl()[k] = v; dirty = true; };
+  window.scRow = function(k,w,v){ S.rows[k][w] = v; dirty = true; refresh(); };
+  window.scSig = function(k,f,v){ S[k][f] = v; dirty = true; };
+  window.scReason = function(r){ var i = S.reasons.indexOf(r); if(i>=0) S.reasons.splice(i,1); else S.reasons.push(r); dirty = true; refresh(); };
+  window.scPickEmp = function(v){
+    var code = String(v||'').split(' · ')[0].trim(), e = emp(code);
+    if(!e){ return; }
+    var had = S.empCode && S.empCode!==code;
+    if(had){ ROWS.forEach(function(r){ S.rows[r.k].n = ''; }); }
+    fillFromEmp(e); dirty = true;
+    var set = function(id,val){ var el = document.getElementById(id); if(el) el.value = val; };
+    set('scName',S.empName); set('scCode',S.empCode);
+    var card = document.getElementById('scEmpCard'); if(card) card.innerHTML = empCardInner(e);
+    ROWS.forEach(function(r){ var tr = document.querySelector('#scOverlay tr[data-row="'+r.k+'"]'); if(!tr) return; var ins = tr.querySelectorAll('input'); if(ins[0]) ins[0].value = S.rows[r.k].o; if(ins[1]) ins[1].value = S.rows[r.k].n; });
+    set('sc_supOld_name',S.supOld.name); set('sc_supOld_title',S.supOld.title);
+    var logo = document.querySelector('#scOverlay .sc-logo'); if(logo) logo.textContent = S.company||'HR';
+    refresh();
+  };
+  window.scPickSig = function(key,v){
+    var e = emp(String(v||'').split(' · ')[0].trim()); if(!e) return;
+    S[key] = {code:e.empCode,name:e.fullName||'',title:e.position||''}; dirty = true;
+    var a = document.getElementById('sc_'+key+'_name'), b = document.getElementById('sc_'+key+'_title'); if(a) a.value = S[key].name; if(b) b.value = S[key].title;
+  };
+
+  function openForm(){
+    var old = document.getElementById('scOverlay'); if(old) old.remove();
+    document.body.insertAdjacentHTML('beforeend', formHtml());
+    document.body.style.overflow = 'hidden';
+    refresh();
+  }
+  window.scClose = function(force){
+    if(dirty && force!==true && !confirm('ยังไม่ได้บันทึกการแก้ไข ต้องการปิดโดยไม่บันทึกใช่ไหม?')) return;
+    var o = document.getElementById('scOverlay'); if(o) o.remove();
+    document.body.style.overflow = ''; S = null; dirty = false;
+  };
+  window.scNew = function(empCode){
+    S = blank(); dirty = false;
+    var e = empCode ? emp(empCode) : null; if(e) fillFromEmp(e);
+    openForm();
+  };
+  window.scEdit = function(id){
+    var r = list().find(function(x){ return x.id===id; }); if(!r) return;
+    S = JSON.parse(JSON.stringify(r)); S.secrets = {}; dirty = false;
+    ROWS.forEach(function(x){ if(!S.rows[x.k]) S.rows[x.k] = {o:'',n:''}; });
+    S.reasons = S.reasons||[]; S.hr = S.hr||{name:'',title:''}; S.md = S.md||{name:'',title:''};
+    openForm();
+  };
+
+  /* ---------- บันทึก ---------- */
+  function validate(forPrint){
+    if(!S.empCode && !S.empName.trim()) return 'กรุณาเลือกพนักงาน หรือกรอกชื่อ-สกุล';
+    if(forPrint){
+      if(!S.reasons.length) return 'กรุณาเลือกเหตุผลการเปลี่ยนแปลงอย่างน้อย 1 ข้อ';
+      if(S.reasons.indexOf('อื่นๆ')>=0 && !S.reasonOther.trim()) return 'กรุณาระบุเหตุผล "อื่นๆ"';
+      if(!S.effective) return 'กรุณาระบุวันที่มีผล (ทั้งนี้ให้มีผลตั้งแต่วันที่)';
+    }
+    return '';
+  }
+  function persist(){
+    // ไม่เก็บค่าจ้าง/ค่าตอบแทน (เก็บเฉพาะในหน่วยความจำเพื่อพิมพ์)
+    var secrets = {}; ROWS.forEach(function(r){ if(r.secret) secrets[r.k] = {o:S.rows[r.k].o, n:S.rows[r.k].n}; });
+    var rec = JSON.parse(JSON.stringify(S)); delete rec.secrets;
+    ROWS.forEach(function(r){ if(r.secret) delete rec.rows[r.k]; });
+    var sg = signers(); sg.hr = {name:S.hr.name, title:S.hr.title}; sg.md = {name:S.md.name, title:S.md.title};
+    return who().then(function(by){
+      var arr = list(), i = S.id ? arr.findIndex(function(x){ return x.id===S.id; }) : -1;
+      if(i<0){ rec.id = uid('sc_'); rec.no = nextNo(); rec.createdAt = new Date().toISOString(); rec.createdBy = by; arr.push(rec); }
+      else { rec.id = arr[i].id; rec.no = arr[i].no; rec.createdAt = arr[i].createdAt; rec.createdBy = arr[i].createdBy; rec.status = arr[i].status; rec.files = arr[i].files||[]; rec.appliedAt = arr[i].appliedAt; arr[i] = rec; }
+      rec.updatedAt = new Date().toISOString(); rec.updatedBy = by;
+      S.id = rec.id; S.no = rec.no; S.secrets = secrets; dirty = false;
+      saveDB(); renderHistory();
+      return rec;
+    });
+  }
+  window.scSave = function(){
+    var err = validate(false); if(err){ toast(err); return; }
+    persist().then(function(rec){ msg('✔ บันทึกแล้ว · เลขที่ '+rec.no); var c = document.querySelector('#scOverlay .code'); if(c) c.textContent = 'FM-HR 015 · เลขที่ '+rec.no; });
+  };
+  window.scSavePrint = function(){
+    var err = validate(true); if(err){ toast(err); return; }
+    persist().then(function(rec){ var c = document.querySelector('#scOverlay .code'); if(c) c.textContent = 'FM-HR 015 · เลขที่ '+rec.no; msg('✔ บันทึกแล้ว · กำลังเปิดหน้าพิมพ์'); printRec(rec, S.secrets); });
+  };
+
+  /* ---------- เอกสารพิมพ์ ---------- */
+  function ul(v){ return '<u>'+esc(v||'')+'</u>'; }
+  function cb(on,label){ return '<div class="cbi"><span class="cb'+(on?' on':'')+'"></span>'+esc(label)+'</div>'; }
+  function sigBlock(title,o){
+    o = o||{};
+    return '<div><div class="sh">'+esc(title)+'</div><div class="sb"><div class="sl"></div><div class="sn">( '+ul(o.name)+' )</div><div class="sr"><span>ตำแหน่ง</span>'+ul(o.title)+'</div><div class="sr"><span>วันที่</span><u style="text-align:center">&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;</u></div></div></div>';
+  }
+  function buildPrint(rec, secrets){
+    var ctl = docCtl(), rows = rec.rows||{}, sec = secrets||{};
+    function cell(k){ var r = rows[k] || sec[k] || {o:'',n:''}; if(sec[k]) r = sec[k]; return r; }
+    var tbody = ROWS.map(function(r){ var v = cell(r.k) || {}; var ch = norm(v.n)!=='' && norm(v.n)!==norm(v.o);
+      return '<tr'+(ch?' class="ch"':'')+'><td>'+esc(r.label)+'</td><td>'+esc(v.o||'')+'</td><td>'+esc(v.n||'')+'</td></tr>'; }).join('');
+    var rs = REASONS.slice(0,3).concat(['เปลี่ยนตำแหน่ง','ขึ้นค่าจ้าง']).filter(function(x,i,a){ return a.indexOf(x)===i; });
+    // จัดเรียงตามแบบฟอร์มเดิม: แถว1 โยกย้าย/ปรับระดับ/รักษาการณ์  แถว2 เปลี่ยนตำแหน่ง/ขึ้นค่าจ้าง/อื่นๆ  แถว3 แต่งตั้ง
+    var has = function(x){ return (rec.reasons||[]).indexOf(x)>=0; };
+    var reasonHtml = cb(has('โยกย้าย'),'โยกย้าย') + cb(has('ปรับระดับ'),'ปรับระดับ') + cb(has('รักษาการณ์'),'รักษาการณ์')
+      + cb(has('เปลี่ยนตำแหน่ง'),'เปลี่ยนตำแหน่ง') + cb(has('ขึ้นค่าจ้าง'),'ขึ้นค่าจ้าง')
+      + '<div class="cbi"><span class="cb'+(has('อื่นๆ')?' on':'')+'"></span>อื่นๆ (ระบุ)<u style="flex:1;border-bottom:1px dotted #444;min-height:18px;padding:0 4px;text-decoration:none;font-size:12px">'+esc(has('อื่นๆ')?rec.reasonOther:'')+'</u></div>'
+      + cb(has('แต่งตั้ง'),'แต่งตั้ง');
+    var co = CO[rec.company] || '';
+    return '<div class="sc-doc"><div class="sc-pt">'
+      + '<div class="hd"><div class="lg"><div class="m">'+esc(rec.company||'HR')+'</div><small>'+esc(co)+'</small></div>'
+      + '<div class="tt"><h1>แบบฟอร์มแจ้งเปลี่ยนแปลงสถานะพนักงาน</h1><div class="en">Employee Status Change Notice · FM-HR 015</div></div>'
+      + '<div class="mt"><div>เริ่มใช้วันที่ : '+esc(longDate(ctl.startDate))+'</div><div>ครั้งที่ปรับปรุง : '+esc(ctl.revision||'')+'</div><div>วันที่ปรับปรุง : '+esc(longDate(ctl.revisedDate))+'</div></div></div>'
+      + '<div class="band">ส่วนที่ 1 : ข้อมูลพนักงาน</div>'
+      + '<div class="row l2"><div class="fl"><span>ชื่อ-สกุล</span>'+ul(rec.empName)+'</div><div class="fl"><span>รหัสพนักงาน</span>'+ul(rec.empCode)+'</div></div>'
+      + '<div class="band">ส่วนที่ 2 : เหตุผลการเปลี่ยนแปลง</div>'
+      + '<div class="rs">'+reasonHtml+'</div>'
+      + '<div class="band">ส่วนที่ 3 : รายละเอียดการเปลี่ยนแปลง</div>'
+      + '<table class="cm"><thead><tr><th>รายละเอียด</th><th>สถานะเดิม</th><th>สถานะใหม่</th></tr></thead><tbody>'+tbody+'</tbody></table>'
+      + '<div class="band" style="border-top:1px solid #0D2B45">ส่วนที่ 4 : ข้อมูลประกอบเพิ่มเติม</div>'
+      + '<div class="ex">'+esc(rec.extra||'')+'</div>'
+      + '<div class="row" style="border-top:1px solid #0D2B45"><div class="fl"><span>ทั้งนี้ให้มีผลตั้งแต่วันที่</span>'+ul(longDate(rec.effective))+'</div></div>'
+      + '<div class="sg">'+sigBlock('ผู้บังคับบัญชาเดิม',rec.supOld)+sigBlock('ผู้บังคับบัญชาใหม่',rec.supNew)+sigBlock('ผู้จัดการฝ่ายทรัพยากรบุคคล',rec.hr)+sigBlock('กรรมการผู้จัดการ',rec.md)+'</div>'
+      + '</div><div class="ref"><span>เลขที่แบบฟอร์ม '+esc(rec.no||'-')+'</span><span>พิมพ์เมื่อ '+esc(longDate(new Date()))+'</span></div></div>';
+  }
+  function printRec(rec, secrets){ renderTrainingApprovalPrintArea(buildPrint(rec, secrets||{})); }
+  window.scPrintRec = function(id){
+    var r = list().find(function(x){ return x.id===id; }); if(!r) return;
+    toast('พิมพ์ซ้ำ: ค่าจ้าง/ค่าตอบแทนไม่ได้ถูกบันทึกไว้ในระบบ จะเป็นช่องว่างให้เขียนเอง');
+    printRec(r, {});
+  };
+
+  /* ---------- รายการที่บันทึกไว้ (หน้าจัดทำเอกสาร) ---------- */
+  var filter = {q:'', st:''};
+  function ensureCard(){
+    var view = document.getElementById('view-documents'); if(!view) return null;
+    var c = document.getElementById('scHistoryCard');
+    if(!c){
+      c = document.createElement('section'); c.className = 'card sc-hist'; c.id = 'scHistoryCard';
+      var first = view.querySelector(':scope > section.card'); if(first) first.insertAdjacentElement('afterend', c); else view.appendChild(c);
+    }
+    return c;
+  }
+  function renderHistory(){
+    var c = ensureCard(); if(!c) return;
+    var q = filter.q.trim().toLowerCase();
+    var cf = (typeof companyFilter!=='undefined') ? companyFilter : 'ALL';
+    var rows = list().filter(function(r){ return cf==='ALL' || r.company===cf; })
+      .filter(function(r){ return !filter.st || r.status===filter.st; })
+      .filter(function(r){ return !q || [r.no,r.empCode,r.empName,(r.reasons||[]).join(' ')].join(' ').toLowerCase().indexOf(q)>=0; })
+      .sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+    var stCls = function(s){ return 's'+(STATUSES.indexOf(s)+1); };
+    var body = rows.length ? rows.map(function(r){
+      var files = (r.files||[]).map(function(f,i){ return '<div class="small"><a href="#" onclick="scFileOpen(\''+attr(r.id)+'\','+i+');return false">📎 '+esc(f.name)+'</a> <a href="#" title="ลบไฟล์" onclick="scFileDel(\''+attr(r.id)+'\','+i+');return false">✕</a></div>'; }).join('');
+      var chg = ['position','level','department','division'].filter(function(k){ var v = (r.rows||{})[k]; return v && norm(v.n)!=='' && norm(v.n)!==norm(v.o); })
+        .map(function(k){ var v = r.rows[k]; return '<div class="small">'+esc(ROWS.find(function(x){return x.k===k;}).label)+': '+esc(v.o||'-')+' → <b>'+esc(v.n)+'</b></div>'; }).join('');
+      var canApply = (r.status==='อนุมัติแล้ว') && !r.appliedAt && r.empCode && emp(r.empCode);
+      return '<tr><td><b>'+esc(r.no)+'</b><div class="small">'+esc(longDate(r.createdAt))+'</div></td>'
+        + '<td><strong>'+esc(r.empName)+'</strong><div class="small">'+esc(r.empCode||'')+' · '+esc(r.company||'')+'</div></td>'
+        + '<td>'+(r.reasons||[]).map(function(x){ return '<span class="sc-pill">'+esc(x==='อื่นๆ'&&r.reasonOther?'อื่นๆ: '+r.reasonOther:x)+'</span>'; }).join('')+chg+'</td>'
+        + '<td>'+esc(longDate(r.effective)||'-')+'</td>'
+        + '<td><select onchange="scStatus(\''+attr(r.id)+'\',this.value)">'+STATUSES.map(function(s){ return '<option'+(s===r.status?' selected':'')+'>'+s+'</option>'; }).join('')+'</select><div style="margin-top:4px"><span class="sc-st '+stCls(r.status)+'">'+esc(r.status)+'</span></div></td>'
+        + '<td>'+files+'<button class="btn-ghost btn-sm" onclick="scFileAdd(\''+attr(r.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td>'
+        + '<td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick="scEdit(\''+attr(r.id)+'\')">✏️ เปิด/แก้ไข</button> <button class="btn-ghost btn-sm" onclick="scPrintRec(\''+attr(r.id)+'\')">🖨️</button>'
+        + (canApply?' <button class="btn-primary btn-sm" onclick="scApply(\''+attr(r.id)+'\')">✅ ปรับข้อมูลพนักงาน</button>':'')
+        + (r.appliedAt?'<div class="small">ปรับข้อมูลแล้ว '+esc(longDate(r.appliedAt))+'</div>':'')
+        + ' <button class="btn-danger btn-sm" onclick="scDel(\''+attr(r.id)+'\')">ลบ</button></td></tr>';
+    }).join('') : '<tr><td colspan="7"><div class="empty">ยังไม่มีแบบฟอร์ม — กด "+ สร้างแบบฟอร์มแจ้งเปลี่ยนสถานะ" เพื่อเริ่ม</div></td></tr>';
+    c.innerHTML = '<div class="sc-top"><h2>📝 แจ้งเปลี่ยนแปลงสถานะพนักงาน <span class="small" style="font-weight:400">FM-HR 015</span></h2><span class="sp"></span>'
+      + '<input placeholder="ค้นหา เลขที่/ชื่อ/รหัส/เหตุผล" value="'+attr(filter.q)+'" oninput="scFilter(\'q\',this.value)">'
+      + '<select onchange="scFilter(\'st\',this.value)"><option value="">ทุกสถานะ</option>'+STATUSES.map(function(s){ return '<option'+(s===filter.st?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>'
+      + '<button class="btn-primary" onclick="scNew()">+ สร้างแบบฟอร์มแจ้งเปลี่ยนสถานะ</button></div>'
+      + '<div class="sub" style="margin-bottom:10px">โยกย้าย ปรับระดับ รักษาการณ์ เปลี่ยนตำแหน่ง ขึ้นค่าจ้าง แต่งตั้ง — กรอกแล้วพิมพ์ตามแบบ FM-HR 015 เมื่ออนุมัติแล้วกด "ปรับข้อมูลพนักงาน" เพื่อแก้ตำแหน่ง/ระดับ/แผนก/ฝ่ายในฐานข้อมูลอัตโนมัติ</div>'
+      + '<div class="table-wrap"><table><thead><tr><th>เลขที่</th><th>พนักงาน</th><th>เหตุผล / สิ่งที่เปลี่ยน</th><th>มีผลวันที่</th><th>สถานะ</th><th>ไฟล์ที่ลงนาม</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>';
+  }
+  window.scFilter = function(k,v){ filter[k] = v; renderHistory(); var i = document.querySelector('#scHistoryCard .sc-top input'); if(k==='q' && i){ i.focus(); i.setSelectionRange(v.length,v.length); } };
+  window.scStatus = function(id,s){ var r = list().find(function(x){ return x.id===id; }); if(!r) return; r.status = s; r.updatedAt = new Date().toISOString(); saveDB(); renderHistory(); };
+  window.scDel = function(id){
+    var r = list().find(function(x){ return x.id===id; }); if(!r) return;
+    if(!confirm('ลบแบบฟอร์มเลขที่ '+r.no+' ของ '+r.empName+' ใช่ไหม? (ไฟล์ที่แนบไว้จะถูกลบด้วย กู้คืนไม่ได้)')) return;
+    if(r.files && r.files.length){ try{ supabaseClient.storage.from('resumes').remove(r.files.map(function(f){ return f.path; })); }catch(e){} }
+    DB.statusChanges = list().filter(function(x){ return x.id!==id; }); saveDB(); renderHistory();
+  };
+
+  /* ---------- ปรับข้อมูลพนักงานตามแบบฟอร์มที่อนุมัติแล้ว ---------- */
+  window.scApply = function(id){
+    var r = list().find(function(x){ return x.id===id; }); if(!r) return;
+    var e = emp(r.empCode); if(!e){ toast('ไม่พบพนักงานรหัส '+r.empCode); return; }
+    var LB = {position:'ตำแหน่ง',level:'ระดับ',department:'แผนก',division:'ฝ่าย'}, ch = [];
+    ['position','level','department','division'].forEach(function(k){
+      var n = norm(((r.rows||{})[k]||{}).n); if(!n) return;
+      var cur = k==='division' ? (employeeDivision(e)||'') : (e[k]||'');
+      if(n!==cur) ch.push({field:k,label:LB[k],from:cur,to:n});
+    });
+    var warn = [];
+    if(r.supNew && r.supNew.code && r.supNew.code!==(e.parentId||'')){
+      var po = e.parentId ? ((emp(e.parentId)||{}).fullName||e.parentId) : '';
+      ch.push({field:'parentId',label:'ผู้บังคับบัญชา',from:po,to:r.supNew.name||r.supNew.code,value:r.supNew.code});
+    }
+    var posCh = ch.find(function(c){ return c.field==='position'; });
+    if(posCh){
+      var jd = (DB.jd||[]).find(function(j){ return j.position===posCh.to && (!j.company || j.company===e.company) && j.jobCode; });
+      if(jd && jd.jobCode!==e.jobCode) ch.push({field:'jobCode',label:'รหัสตำแหน่ง (Job Code)',from:e.jobCode||'',to:jd.jobCode});
+      else if(!jd) warn.push('ไม่พบรหัสตำแหน่ง (Job Code) ของตำแหน่งใหม่ในข้อมูล JD — กรุณาตรวจ Job Code ในโปรไฟล์พนักงานเอง เพื่อให้ KPI/Competency ตรงตำแหน่ง');
+    }
+    if(!ch.length){ toast('ไม่มีรายการที่ต่างจากข้อมูลปัจจุบัน — ไม่ต้องปรับข้อมูลพนักงาน'); r.appliedAt = new Date().toISOString(); r.status = 'ปรับข้อมูลพนักงานแล้ว'; saveDB(); renderHistory(); return; }
+    var future = r.effective && new Date(r.effective) > new Date();
+    var text = 'ปรับข้อมูลของ '+e.fullName+' ตามแบบฟอร์ม '+r.no+'\n\n'+ch.map(function(c){ return '• '+c.label+': '+(c.from||'-')+' → '+c.to; }).join('\n')
+      + (future ? '\n\n⚠️ แบบฟอร์มนี้มีผลวันที่ '+longDate(r.effective)+' ซึ่งยังมาไม่ถึง — ปรับตอนนี้เลยใช่ไหม?' : '')
+      + (warn.length ? '\n\n'+warn.join('\n') : '') + '\n\n(ผังองค์กรอาจต้องย้ายตำแหน่งเพิ่มเอง) ยืนยันปรับข้อมูล?';
+    if(!confirm(text)) return;
+    var au = [];
+    ch.forEach(function(c){
+      if(c.field==='parentId') e.parentId = c.value;
+      else if(c.field==='jobCode') e.jobCode = c.to;
+      else e[c.field] = c.to;
+      au.push({field:c.field,label:c.label,from:c.from,to:c.to});
+    });
+    e.updatedAt = v4Now();
+    if(window.hrdAudit) hrdAudit(e.empCode, au, 'ตามแบบฟอร์ม FM-HR 015 เลขที่ '+r.no);
+    r.appliedAt = new Date().toISOString(); r.status = 'ปรับข้อมูลพนักงานแล้ว';
+    saveDB(); renderHistory(); if(window.epRerender) try{ window.epRerender(); }catch(x){}
+    toast('ปรับข้อมูลพนักงานแล้ว ('+ch.length+' รายการ) และบันทึกลงประวัติการแก้ไข');
+  };
+
+  /* ---------- ไฟล์ที่ลงนาม ---------- */
+  window.scFileAdd = function(id){
+    var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.pdf,image/*';
+    inp.onchange = function(){
+      var files = Array.from(inp.files||[]); if(!files.length) return;
+      supabaseClient.auth.getSession().then(function(r){
+        if(!r||!r.data||!r.data.session){ toast('ต้องล็อกอินก่อนจึงจะแนบไฟล์ได้'); return; }
+        var d = list().find(function(x){ return x.id===id; }); if(!d) return; d.files = d.files||[];
+        Promise.all(files.map(function(f){
+          if(f.size>10*1024*1024){ toast('ไฟล์ '+f.name+' ใหญ่เกิน 10 MB'); return Promise.resolve(); }
+          var path = 'hrd/sc/'+id+'/'+Date.now()+'_'+Math.random().toString(36).slice(2,6)+'_'+f.name.replace(/[^\w.\-]+/g,'_');
+          return supabaseClient.storage.from('resumes').upload(path,f,{contentType:f.type||'application/octet-stream'}).then(function(u){
+            if(u.error) toast('แนบไฟล์ไม่สำเร็จ: '+u.error.message+' (ต้องรัน recruit_setup.sql ใน Supabase ก่อน)');
+            else d.files.push({name:f.name,path:path,size:f.size,at:new Date().toISOString()});
+          });
+        })).then(function(){ if(d.files.length && (d.status==='ร่าง'||d.status==='รอลงนาม')) d.status = 'อนุมัติแล้ว'; saveDB(); renderHistory(); toast('แนบไฟล์แล้ว'); });
+      });
+    };
+    inp.click();
+  };
+  window.scFileOpen = function(id,i){
+    var d = list().find(function(x){ return x.id===id; }), f = d && d.files && d.files[i]; if(!f) return;
+    var w = window.open('','_blank');
+    supabaseClient.storage.from('resumes').createSignedUrl(f.path,3600).then(function(r){
+      if(r.error){ if(w) w.close(); toast('เปิดไฟล์ไม่สำเร็จ: '+r.error.message); } else if(w) w.location.href = r.data.signedUrl; else toast('เบราว์เซอร์บล็อกหน้าต่างใหม่');
+    });
+  };
+  window.scFileDel = function(id,i){
+    var d = list().find(function(x){ return x.id===id; }), f = d && d.files && d.files[i]; if(!f) return;
+    if(!confirm('ลบไฟล์ "'+f.name+'" ใช่ไหม? (กู้คืนไม่ได้)')) return;
+    try{ supabaseClient.storage.from('resumes').remove([f.path]); }catch(e){}
+    d.files.splice(i,1); saveDB(); renderHistory();
+  };
+
+  /* ---------- เชื่อมเข้าหน้าจัดทำเอกสาร ---------- */
+  var prevOpen = window.openStandaloneForm;
+  window.openStandaloneForm = function(code, empCode){
+    if(code==='FM-HR 015'){ closeSharedModal && closeSharedModal(); return window.scNew(empCode); }
+    return prevOpen.apply(this, arguments);
+  };
+  if(typeof TAB_RENDERERS!=='undefined' && TAB_RENDERERS['documents']){
+    var prevDoc = TAB_RENDERERS['documents'];
+    TAB_RENDERERS['documents'] = function(){ prevDoc.apply(this, arguments); renderHistory(); };
+  }
+  document.addEventListener('keydown', function(ev){ if(ev.key==='Escape' && document.getElementById('scOverlay')) window.scClose(); });
+  window.scRenderHistory = renderHistory;
+})();
+</script>
 </body>
 </html>
