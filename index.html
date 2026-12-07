@@ -7091,15 +7091,110 @@ body{background:transparent!important}
   function setAuthError(msg){ var elErr=document.getElementById('authGateError'); if(elErr) elErr.textContent = msg||''; }
   function setAuthStatus(msg){ var elStatus=document.getElementById('authGateStatus'); if(elStatus) elStatus.textContent = msg||''; }
 
-  function fetchCloudRow(){ return supabaseClient.from('hr_db').select('data').eq('id', HR_DB_ROW_ID).maybeSingle(); }
-  function pushToCloud(data){ return supabaseClient.from('hr_db').upsert({id: HR_DB_ROW_ID, data: data, updated_at: new Date().toISOString()}); }
+  function fetchCloudRow(){ return supabaseClient.from('hr_db').select('data,updated_at').eq('id', HR_DB_ROW_ID).maybeSingle(); }
+
+  /* ---------- บันทึกพร้อมกันหลายคนโดยไม่ทับกัน ----------
+     cloudVer = updated_at ของฉบับบนคลาวด์ที่เครื่องนี้ใช้เป็นฐาน · baseStr = ข้อมูลฉบับนั้น (เก็บในหน่วยความจำเท่านั้น)
+     บันทึก = update เฉพาะเมื่อคลาวด์ยังเป็นฉบับเดิม (eq updated_at) → ถ้ามีคนอื่นบันทึกก่อน: ดึงฉบับล่าสุด
+     รวมการแก้ไขสามทาง (ฐาน / ของเรา / ของเขา) ทีละคีย์ ทีละรายการ แล้วบันทึกใหม่ — แก้คนละเรื่องไม่หายทั้งคู่
+     ถ้าแก้ "รายการเดียวกัน ช่องเดียวกัน" ชนกัน ของคนที่กดบันทึกทีหลังชนะ (เฉพาะช่องนั้น) */
+  var cloudVer = null, baseStr = null, pushing = null, pendingAgain = false;
+  var KEY_FIELDS = ['id','empCode','code','jobCode','token','key'];
+  function isObj(x){ return x && typeof x === 'object' && !Array.isArray(x); }
+  function same(a,b){ return a === b || JSON.stringify(a) === JSON.stringify(b); }
+  function keyOf(arr){
+    var all = [].concat(arr[0]||[], arr[1]||[], arr[2]||[]);
+    if(!all.length || !all.every(isObj)) return null;
+    for(var i=0;i<KEY_FIELDS.length;i++){ var k = KEY_FIELDS[i];
+      if(all.every(function(r){ return r[k]!=null && r[k]!==''; })){
+        var ok = [arr[0],arr[1],arr[2]].every(function(a){ var seen = {}; return (a||[]).every(function(r){ var v = String(r[k]); if(seen[v]) return false; seen[v] = 1; return true; }); });
+        if(ok) return k;
+      }
+    }
+    return null;
+  }
+  function merge3(base, mine, theirs){
+    if(same(mine, base)) return theirs;
+    if(same(theirs, base) || same(mine, theirs)) return mine;
+    if(isObj(mine) && isObj(theirs)){
+      var b = isObj(base) ? base : {}, out = {}, keys = {};
+      [b, mine, theirs].forEach(function(o){ Object.keys(o).forEach(function(k){ keys[k] = 1; }); });
+      Object.keys(keys).forEach(function(k){ var v = merge3(b[k], mine[k], theirs[k]); if(v !== undefined) out[k] = v; });
+      return out;
+    }
+    if(Array.isArray(mine) && Array.isArray(theirs)){
+      var bb = Array.isArray(base) ? base : [], k = keyOf([bb, mine, theirs]);
+      if(!k) return mine;
+      var idx = function(a){ var o = {}; a.forEach(function(r){ o[String(r[k])] = r; }); return o; };
+      var B = idx(bb), M = idx(mine), T = idx(theirs), res = [], done = {};
+      theirs.concat(mine).forEach(function(r){ var id = String(r[k]); if(done[id]) return; done[id] = 1;
+        var v = merge3(B[id], M[id], T[id]); if(v !== undefined) res.push(v); });
+      return res;
+    }
+    return mine;
+  }
+  function adoptCloud(row){ cloudVer = row.updated_at; baseStr = JSON.stringify(row.data); }
+  function rebaseOnCloud(row){
+    var merged = merge3(JSON.parse(baseStr), JSON.parse(JSON.stringify(DB)), row.data);
+    DB = migrateDB(merged); adoptCloud(row);
+    try{ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }catch(e){}
+  }
+  function softRefresh(){
+    var busy = document.querySelector('input:focus,textarea:focus,select:focus,.ct-modal-bg,.modal.show,.modal-overlay.show');
+    if(busy){ refreshLater = true; return; }
+    refreshLater = false; try{ refreshAllViews(); }catch(e){}
+  }
+  var refreshLater = false;
+  function pushToCloud(data, tries){
+    tries = tries || 0;
+    if(!cloudVer){
+      var now0 = new Date().toISOString();
+      return supabaseClient.from('hr_db').upsert({id: HR_DB_ROW_ID, data: data, updated_at: now0}).then(function(r){ if(!r.error){ cloudVer = now0; baseStr = JSON.stringify(data); } return r; });
+    }
+    var sent = JSON.stringify(data), now = new Date().toISOString();
+    return supabaseClient.from('hr_db').update({data: data, updated_at: now}).eq('id', HR_DB_ROW_ID).eq('updated_at', cloudVer).select('updated_at').then(function(r){
+      if(r.error) return r;
+      if(r.data && r.data.length){ cloudVer = r.data[0].updated_at; baseStr = sent; return r; }
+      if(tries >= 3) return { error:{ message:'มีผู้ใช้อื่นบันทึกพร้อมกันหลายครั้ง ลองใหม่อีกครั้ง' } };
+      /* มีคนอื่นบันทึกก่อน → รวมการแก้ไขกับฉบับล่าสุดแล้วบันทึกใหม่ */
+      return fetchCloudRow().then(function(q){
+        if(q.error || !q.data) return q.error ? q : { error:{ message:'ไม่พบฐานข้อมูลกลาง' } };
+        rebaseOnCloud(q.data); softRefresh();
+        return pushToCloud(DB, tries + 1);
+      });
+    });
+  }
+  /* ดึงการแก้ไขของผู้ใช้อื่นเข้ามาเองทุก 30 วินาที (เฉพาะตอนเปิดหน้าอยู่) */
+  function pollCloud(){
+    if(!cloudReady || document.hidden || saveDebounceTimer || pushing) return;
+    supabaseClient.from('hr_db').select('updated_at').eq('id', HR_DB_ROW_ID).maybeSingle().then(function(r){
+      if(r.error || !r.data) return;
+      if(r.data.updated_at === cloudVer){ if(refreshLater) softRefresh(); return; }
+      fetchCloudRow().then(function(q){
+        if(q.error || !q.data || saveDebounceTimer || pushing || q.data.updated_at === cloudVer) return;
+        var hadLocal = !same(JSON.parse(baseStr), DB);
+        rebaseOnCloud(q.data); softRefresh();
+        setSyncLabel('อัปเดตจากผู้ใช้อื่นแล้ว · ' + new Date().toLocaleTimeString('th-TH'));
+        if(hadLocal) window.saveDB();
+      });
+    });
+  }
+  setInterval(pollCloud, 30000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) pollCloud(); });
 
   function onAuthenticated(){
     setSyncLabel('กำลังซิงก์ข้อมูล...');
     fetchCloudRow().then(function(res){
       if(res.error){ setSyncLabel('ซิงก์ล้มเหลว: ' + res.error.message); hideAuthGate(); return; }
       if(res.data && res.data.data){
+        var localDocs = [];
+        try{ var loc = JSON.parse(localStorage.getItem(DB_KEY)||'null'); localDocs = (loc && loc.contractDocs) || []; }catch(e){}
+        adoptCloud(res.data);
         DB = migrateDB(res.data.data);
+        /* กู้เอกสารสัญญา/NDA ที่สร้างในเครื่องนี้แต่ถูกเครื่องอื่นบันทึกทับ (ก่อนมีระบบรวมการแก้ไข) */
+        var have = {}; (DB.contractDocs||[]).forEach(function(d){ have[d.id] = 1; });
+        var lost = localDocs.filter(function(d){ return d && d.id && !have[d.id]; });
+        if(lost.length){ DB.contractDocs = (DB.contractDocs||[]).concat(lost); setTimeout(function(){ window.saveDB(); }, 0); }
         localStorage.setItem(DB_KEY, JSON.stringify(DB));
         cloudReady = true;
         hideAuthGate();
@@ -7156,10 +7251,14 @@ body{background:transparent!important}
     if(!cloudReady) return;
     setSyncLabel('กำลังบันทึกขึ้นคลาวด์...');
     clearTimeout(saveDebounceTimer);
-    saveDebounceTimer = setTimeout(function(){
+    saveDebounceTimer = setTimeout(function run(){
       saveDebounceTimer = null;
-      pushToCloud(DB).then(function(res){
+      if(pushing){ pendingAgain = true; return; }
+      pushing = pushToCloud(DB).then(function(res){
         setSyncLabel(res.error ? ('บันทึกขึ้นคลาวด์ล้มเหลว: ' + res.error.message) : ('บันทึกขึ้นคลาวด์แล้ว · ' + new Date().toLocaleTimeString('th-TH')));
+      }, function(err){ setSyncLabel('บันทึกขึ้นคลาวด์ล้มเหลว: ' + ((err && err.message) || 'เชื่อมต่อไม่ได้')); }).then(function(){
+        pushing = null;
+        if(pendingAgain){ pendingAgain = false; run(); }
       });
     }, 800);
   };
