@@ -13801,6 +13801,14 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 .sc-btn.gh{background:transparent;color:#60758A}
 .sc-xbtn{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px;cursor:pointer}
 .sc-paper{position:relative}
+/* popup scrolls inside the paper (visible scrollbar), buttons stay pinned at the bottom */
+.sc-overlay{overflow:hidden!important;padding:16px 12px!important;align-items:stretch}
+.sc-shell{height:100%;min-height:0!important}
+.sc-paper{overflow-y:scroll!important;overflow-x:hidden;min-height:0;flex:1 1 auto!important;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:#8aa4c0 #e9f0f7}
+.sc-paper::-webkit-scrollbar{display:block!important;width:12px}
+.sc-paper::-webkit-scrollbar-track{background:#e9f0f7}
+.sc-paper::-webkit-scrollbar-thumb{background:#8aa4c0;border-radius:8px;border:2px solid #e9f0f7}
+.sc-actions{position:static!important;margin-bottom:0!important;flex:0 0 auto}
 @media(max-width:760px){.sc-hero{grid-template-columns:auto 1fr}.sc-meta{grid-column:1/-1}.sc-grid2,.sc-sigs{grid-template-columns:1fr}.sc-cmp td.lab{width:110px}.sc-body{padding:14px}.sc-actions{padding:12px 14px}}
 /* ----- ประวัติในหน้าจัดทำเอกสาร ----- */
 .sc-hist .sc-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
