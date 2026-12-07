@@ -13772,7 +13772,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 .sc-chip:hover{border-color:#1677D2;background:#F4F9FF}
 .sc-chip.on{background:#E6F4FB;border-color:#1677D2;color:#0D2B45;font-weight:600}
 .sc-chip.on i{background:#1677D2;border-color:#1677D2;color:#fff}
-.sc-other{margin-top:12px;display:none}.sc-other.show{display:block}
+.sc-other{margin-top:12px;display:none}.sc-other.show{display:block}.sc-eff{margin-top:14px;max-width:320px}.sc-eff label{font-weight:700}.sc-wage{display:none;margin-top:14px;padding:14px 16px;border:1.5px dashed #13B8C4;border-radius:14px;background:rgba(19,184,196,.07)}.sc-wage.show{display:block}.sc-wage h4{margin:0 0 10px;font-size:14px}.sc-wage .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sc-wage small{display:block;margin-top:8px;opacity:.7}
 .sc-hint{display:none;margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.4);color:#7a4a00;font-size:13px}
 .sc-hint.show{display:block}
 .sc-hint button{margin-left:6px;border:1px solid #F5A623;background:#fff;color:#7a4a00;border-radius:99px;padding:2px 12px;cursor:pointer;font-family:inherit;font-size:12.5px}
@@ -13948,6 +13948,8 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       // ส่วนที่ 2
       + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">2</span><b>เหตุผลการเปลี่ยนแปลง</b><small>เลือกได้มากกว่า 1 ข้อ</small></div><div class="sc-sec-b"><div class="sc-chips" id="scChips">'+chips+'</div>'
       + '<div class="sc-other sc-f'+(S.reasons.indexOf('อื่นๆ')>=0?' show':'')+'" id="scOther"><label>ระบุเหตุผลอื่นๆ</label><input value="'+attr(S.reasonOther)+'" oninput="scTop(\'reasonOther\',this.value)"></div>'
+      + '<div class="sc-wage'+(S.reasons.indexOf('ขึ้นค่าจ้าง')>=0?' show':'')+'" id="scWage"><h4>💰 ปรับค่าจ้าง</h4><div class="g"><div class="sc-f"><label>ฐานเงินเดือนเดิม (บาท)</label><input id="scWageO" value="'+attr(S.rows.wage.o)+'" oninput="scWage(\'o\',this.value)" placeholder="เช่น 25,000"></div><div class="sc-f"><label>ฐานเงินเดือนใหม่ (บาท)</label><input id="scWageN" value="'+attr(S.rows.wage.n)+'" oninput="scWage(\'n\',this.value)" placeholder="เช่น 28,000"></div></div><small>🔒 พิมพ์ลงเอกสารเท่านั้น ระบบไม่บันทึกตัวเลขเงินเดือน</small></div>'
+      + '<div class="sc-f sc-eff"><label>📅 ทั้งนี้ให้มีผลตั้งแต่วันที่ *</label><input type="date" id="scEff" value="'+attr(S.effective)+'" oninput="scTop(\'effective\',this.value)"></div>'
       + '<div class="sc-hint" id="scHint"></div></div></section>'
       // ส่วนที่ 3
       + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">3</span><b>รายละเอียดการเปลี่ยนแปลง</b><small>สถานะเดิมดึงจากฐานข้อมูลพนักงาน แก้ไขได้</small></div><div class="sc-sec-b">'
@@ -13956,7 +13958,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       // ส่วนที่ 4
       + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">4</span><b>ข้อมูลประกอบเพิ่มเติม</b><small>ส่วนที่ 4</small></div><div class="sc-sec-b"><div class="sc-grid2">'
       + '<div class="sc-f" style="grid-column:1/-1"><label>รายละเอียดประกอบ</label><textarea rows="3" oninput="scTop(\'extra\',this.value)">'+esc(S.extra)+'</textarea></div>'
-      + '<div class="sc-f"><label>ทั้งนี้ให้มีผลตั้งแต่วันที่ *</label><input type="date" value="'+attr(S.effective)+'" oninput="scTop(\'effective\',this.value)"></div></div></div></section>'
+      + '</div></div></section>'
       // ลายเซ็น
       + '<section class="sc-sec"><div class="sc-sec-h"><span class="n">✍</span><b>ผู้ลงนามและการอนุมัติ</b><small>ชื่อผู้จัดการ HR และกรรมการผู้จัดการจะถูกจำไว้ใช้ครั้งต่อไป</small></div><div class="sc-sec-b"><div class="sc-sigs">'
       + sigCard('supOld','ผู้บังคับบัญชาเดิม',true) + sigCard('supNew','ผู้บังคับบัญชาใหม่',true) + sigCard('hr','ผู้จัดการฝ่ายทรัพยากรบุคคล',false) + sigCard('md','กรรมการผู้จัดการ',false)
@@ -13996,11 +13998,13 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     var chips = document.querySelectorAll('#scChips .sc-chip');
     Array.prototype.forEach.call(chips, function(c){ c.classList.toggle('on', S.reasons.indexOf(c.dataset.r)>=0); });
     var o = document.getElementById('scOther'); if(o) o.classList.toggle('show', S.reasons.indexOf('อื่นๆ')>=0);
+    var w = document.getElementById('scWage'); if(w) w.classList.toggle('show', S.reasons.indexOf('ขึ้นค่าจ้าง')>=0 || norm(S.rows.wage.o)!=='' || norm(S.rows.wage.n)!=='');
   }
   function msg(t){ var m = document.getElementById('scMsg'); if(m) m.textContent = t||''; }
   window.scTop = function(k,v){ S[k] = v; dirty = true; };
   window.scCtl = function(k,v){ docCtl()[k] = v; dirty = true; };
-  window.scRow = function(k,w,v){ S.rows[k][w] = v; dirty = true; refresh(); };
+  window.scRow = function(k,w,v){ S.rows[k][w] = v; dirty = true; if(k==='wage'){ var p = document.getElementById(w==='o'?'scWageO':'scWageN'); if(p && p.value!==v) p.value = v; } refresh(); };
+  window.scWage = function(w,v){ S.rows.wage[w] = v; dirty = true; var t = document.querySelector('#scOverlay tr[data-row="wage"] td.'+(w==='o'?'old':'new')+' input'); if(t) t.value = v; refresh(); };
   window.scSig = function(k,f,v){ S[k][f] = v; dirty = true; };
   window.scReason = function(r){ var i = S.reasons.indexOf(r); if(i>=0) S.reasons.splice(i,1); else S.reasons.push(r); dirty = true; refresh(); };
   window.scPickEmp = function(v){
