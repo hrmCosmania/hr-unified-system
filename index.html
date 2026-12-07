@@ -10786,7 +10786,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var rows = docs.map(function(d){
       var files = (d.files||[]).map(function(f,i){ return '<div class="small"><a href="#" onclick="ctFileOpen(\''+attr(d.id)+'\','+i+');return false">📎 '+esc(f.name)+'</a> <a href="#" title="ลบไฟล์" onclick="ctFileDel(\''+attr(d.id)+'\','+i+');return false">✕</a></div>'; }).join('');
       var sel = '<select onchange="ctStatus(\''+attr(d.id)+'\',this.value)">'+STATUSES.map(function(s){ return '<option'+(s===d.status?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>';
-      return '<tr><td><strong>'+esc(d.empName)+'</strong><div class="small">'+esc(d.empCode||'')+'</div></td><td>'+esc((KINDS[d.kind]||{}).label||d.kind)+'</td><td><span class="badge '+esc(d.company)+'">'+esc(d.company)+'</span></td><td>'+esc(longDate(d.createdAt))+'<div class="small">'+esc(d.by||'')+'</div></td><td>'+sel+'</td><td>'+files+'<button class="btn-ghost btn-sm" onclick="ctFileAdd(\''+attr(d.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td><td><button class="btn-ghost btn-sm" onclick="ctEdit(\''+attr(d.id)+'\')">✏️ แก้ไข</button> <button class="btn-ghost btn-sm" onclick="ctReprint(\''+attr(d.id)+'\')">🖨️ พิมพ์ซ้ำ</button> <button class="btn-danger btn-sm" onclick="ctDel(\''+attr(d.id)+'\')">ลบ</button></td></tr>';
+      return '<tr><td><strong>'+esc(d.empName)+'</strong><div class="small">'+esc(d.empCode||'')+'</div></td><td>'+esc((KINDS[d.kind]||{}).label||d.kind)+'</td><td><span class="badge '+esc(d.company)+'">'+esc(d.company)+'</span></td><td>'+esc(longDate(d.createdAt))+'<div class="small">'+esc(d.by||'')+'</div></td><td>'+sel+'</td><td>'+files+'<button class="btn-ghost btn-sm" onclick="ctFileAdd(\''+attr(d.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td><td>'+(isNewHire(d)?'<button class="btn-primary btn-sm" onclick="ctToEmp(\''+attr(d.id)+'\')">👤 ส่งเข้าฐานข้อมูลพนักงาน</button> ':'')+'<button class="btn-ghost btn-sm" onclick="ctEdit(\''+attr(d.id)+'\')">✏️ แก้ไข</button> <button class="btn-ghost btn-sm" onclick="ctReprint(\''+attr(d.id)+'\')">🖨️ พิมพ์ซ้ำ</button> <button class="btn-danger btn-sm" onclick="ctDel(\''+attr(d.id)+'\')">ลบ</button></td></tr>';
     }).join('');
     host.innerHTML =
       '<section class="card"><div class="toolbar"><div class="toolbar-left"><h2 style="margin:0">📝 สัญญาจ้าง & NDA</h2></div><div class="toolbar-right"><button class="btn-ghost" onclick="ctEditTpl()">⚙️ แก้ไขแม่แบบ / ผู้ลงนาม</button></div></div>'
@@ -10937,6 +10937,64 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var go = document.getElementById('ct_go'); if(go) go.textContent = '💾 บันทึกการแก้ไขและพิมพ์';
     var form = document.querySelector('#ctModal .ct-form');
     if(form) form.insertAdjacentHTML('beforebegin', '<div class="ct-warn" style="margin-bottom:10px">เงินเดือน เลขบัตรประชาชน และที่อยู่ ไม่ได้เก็บไว้ในระบบ (ข้อมูลส่วนบุคคล) — กรอกใหม่ก่อนพิมพ์ ถ้าเว้นว่างจะเป็นช่องให้เขียนเอง'+(d.status==='ลงนามแล้ว'?'<br><b>เอกสารนี้ลงนามแล้ว</b> — บันทึกการแก้ไขจะเปลี่ยนสถานะกลับเป็น "ร่าง" เพื่อพิมพ์ลงนามใหม่ (ไฟล์ที่แนบไว้ยังอยู่)':'')+'</div>');
+  };
+  /* ---------- ส่งผู้สมัครที่ทำสัญญาแล้วเข้าฐานข้อมูลพนักงาน (รันรหัสต่อจากรหัสล่าสุด) ---------- */
+  var DEF_PREFIX = { CMN:'CB', CIL:'CIL' };
+  function isNewHire(d){ return d.kind!=='nda' && !(d.empCode && (DB.employees||[]).some(function(e){ return e.empCode===d.empCode; })); }
+  function codeParts(c){ var m = String(c||'').trim().toUpperCase().match(/^([A-Z]+)-?(\d+)$/); return m ? { pre:m[1], n:+m[2], w:m[2].length } : null; }
+  /* รหัสถัดไปของ prefix: มากสุดจากพนักงานทุกบริษัท/ทุกสถานะ + รหัสที่สัญญาอื่นจองไว้ แล้ว +1 (จำนวนหลักเท่าเดิม ขั้นต่ำ 3 หลัก) */
+  function nextCode(pre){
+    var max = 0, w = 3;
+    (DB.employees||[]).map(function(e){ return e.empCode; }).concat((DB.contractDocs||[]).map(function(d){ return d.empCode; })).forEach(function(c){
+      var p = codeParts(c); if(p && p.pre===pre){ if(p.n>max) max = p.n; if(p.w>w) w = p.w; }
+    });
+    return pre + String(max+1).padStart(w,'0');
+  }
+  function prefixesOf(co){
+    var set = {}; set[DEF_PREFIX[co]||'CB'] = 1;
+    (DB.employees||[]).forEach(function(e){ var p = codeParts(e.empCode); if(p && (e.company||'CMN')===co) set[p.pre] = 1; });
+    set.PT = 1; return Object.keys(set);
+  }
+  window.ctToEmp = function(id){
+    var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
+    var sn = d.snap||{}, co = d.company||'CMN', pre = DEF_PREFIX[co]||'CB';
+    var type = d.kind==='fixed' ? 'สัญญาจ้าง' : 'ประจำ';
+    modal('<h3 style="margin-top:0">👤 ส่งเข้าฐานข้อมูลพนักงาน</h3>'
+      +'<div class="sub" style="margin-bottom:10px">'+esc(d.empName)+' · '+esc((KINDS[d.kind]||{}).label||'')+' · '+esc(co)+'</div>'
+      +'<div class="ct-form">'
+      +'<div><label>ชุดรหัส</label><select id="te_pre" onchange="ctToEmpCode()">'+prefixesOf(co).map(function(p){ return '<option'+(p===pre?' selected':'')+'>'+esc(p)+'</option>'; }).join('')+'</select></div>'
+      +'<div><label>รหัสพนักงาน (รันต่อจากรหัสล่าสุด — แก้ได้)</label><input id="te_code" value="'+attr(nextCode(pre))+'"></div>'
+      +'<div><label>ชื่อ-นามสกุล</label><input id="te_name" value="'+attr(d.empName)+'"></div>'
+      +'<div><label>ชื่อเล่น</label><input id="te_nick"></div>'
+      +'<div><label>ตำแหน่ง</label><input id="te_pos" value="'+attr(sn.position||'')+'"></div>'
+      +'<div><label>แผนก</label><input id="te_dept" value="'+attr(sn.department||'')+'"></div>'
+      +'<div><label>ประเภทการจ้าง</label><select id="te_type">'+['ประจำ','ทดลองงาน','สัญญาจ้าง','พาร์ทไทม์'].map(function(t){ return '<option'+(t===type?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></div>'
+      +'<div><label>วันเริ่มงาน</label><input id="te_start" type="date" value="'+attr(sn.startDate||'')+'"></div>'
+      +'<div><label>จำนวนวันทดลองงาน</label><input id="te_prob" type="number" value="'+attr(sn.probationDays||120)+'"></div>'
+      +(d.kind==='fixed'?'<div><label>วันสิ้นสุดสัญญาจ้าง</label><input id="te_end" type="date" value="'+attr(sn.contractEnd||'')+'"></div>':'')
+      +'<div><label>วันเกิด</label><input id="te_birth" type="date"></div>'
+      +'<div><label>เบอร์โทร</label><input id="te_phone"></div>'
+      +'<div><label>Email</label><input id="te_email" type="email"></div>'
+      +'</div><div class="ct-warn" style="margin-top:10px">ฝ่าย หัวหน้างาน Job Code และระดับ — เพิ่มต่อได้ที่หน้าพนักงานหลังส่งแล้ว</div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn-ghost" onclick="ctClose()">ยกเลิก</button><button class="btn-primary" onclick="ctToEmpSave(\''+attr(id)+'\')">บันทึกเข้าฐานข้อมูลพนักงาน</button></div>');
+  };
+  window.ctToEmpCode = function(){ var el = document.getElementById('te_code'); if(el) el.value = nextCode(val('te_pre')); };
+  window.ctToEmpSave = function(id){
+    var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
+    var code = val('te_code').toUpperCase(), name = val('te_name');
+    if(!code || !name){ toast('กรุณากรอกรหัสพนักงานและชื่อ-นามสกุล'); return; }
+    DB.employees = DB.employees||[];
+    if(DB.employees.some(function(e){ return String(e.empCode).toUpperCase()===code; })){ toast('รหัส "'+code+'" ถูกใช้แล้ว — ใช้รหัสอื่น'); return; }
+    var rec = { empCode:code, fullName:name, nickname:val('te_nick'), company:d.company||'CMN', employmentType:val('te_type')||'ประจำ', contractEndDate:val('te_end'),
+      division:'', department:val('te_dept'), position:val('te_pos'), jobCode:'', level:'', parentId:null, supervisorEmail:'', phone:val('te_phone'), email:val('te_email'),
+      birthDate:val('te_birth'), startDate:val('te_start'), probationDays:Number(val('te_prob'))||120, status:'Active', endDate:'', note:'สร้างจากสัญญาจ้าง', dottedLineManagerCodes:[],
+      emergencyName:'', emergencyPhone:'', emergencyRelation:'', idNumber:'', updatedAt:new Date().toISOString() };
+    DB.employees.push(rec);
+    try{ if(window.hrdAudit) hrdAudit(code,[{field:'empCode',label:'เพิ่มพนักงานใหม่',from:'',to:name}],'เพิ่มพนักงานจากสัญญาจ้าง'); }catch(e){}
+    d.empCode = code; d.empName = name;
+    saveDB(); closeModal(); render();
+    try{ if(typeof renderEmployeesTable==='function') renderEmployeesTable(); if(typeof renderEmployeeSummary==='function') renderEmployeeSummary(); }catch(e){}
+    toast('เพิ่ม '+name+' เป็นพนักงานรหัส '+code+' แล้ว');
   };
   window.ctReprint = function(id){
     var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
