@@ -10786,7 +10786,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var rows = docs.map(function(d){
       var files = (d.files||[]).map(function(f,i){ return '<div class="small"><a href="#" onclick="ctFileOpen(\''+attr(d.id)+'\','+i+');return false">📎 '+esc(f.name)+'</a> <a href="#" title="ลบไฟล์" onclick="ctFileDel(\''+attr(d.id)+'\','+i+');return false">✕</a></div>'; }).join('');
       var sel = '<select onchange="ctStatus(\''+attr(d.id)+'\',this.value)">'+STATUSES.map(function(s){ return '<option'+(s===d.status?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>';
-      return '<tr><td><strong>'+esc(d.empName)+'</strong><div class="small">'+esc(d.empCode||'')+'</div></td><td>'+esc((KINDS[d.kind]||{}).label||d.kind)+'</td><td><span class="badge '+esc(d.company)+'">'+esc(d.company)+'</span></td><td>'+esc(longDate(d.createdAt))+'<div class="small">'+esc(d.by||'')+'</div></td><td>'+sel+'</td><td>'+files+'<button class="btn-ghost btn-sm" onclick="ctFileAdd(\''+attr(d.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td><td><button class="btn-ghost btn-sm" onclick="ctReprint(\''+attr(d.id)+'\')">🖨️ พิมพ์ซ้ำ</button> <button class="btn-danger btn-sm" onclick="ctDel(\''+attr(d.id)+'\')">ลบ</button></td></tr>';
+      return '<tr><td><strong>'+esc(d.empName)+'</strong><div class="small">'+esc(d.empCode||'')+'</div></td><td>'+esc((KINDS[d.kind]||{}).label||d.kind)+'</td><td><span class="badge '+esc(d.company)+'">'+esc(d.company)+'</span></td><td>'+esc(longDate(d.createdAt))+'<div class="small">'+esc(d.by||'')+'</div></td><td>'+sel+'</td><td>'+files+'<button class="btn-ghost btn-sm" onclick="ctFileAdd(\''+attr(d.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td><td><button class="btn-ghost btn-sm" onclick="ctEdit(\''+attr(d.id)+'\')">✏️ แก้ไข</button> <button class="btn-ghost btn-sm" onclick="ctReprint(\''+attr(d.id)+'\')">🖨️ พิมพ์ซ้ำ</button> <button class="btn-danger btn-sm" onclick="ctDel(\''+attr(d.id)+'\')">ลบ</button></td></tr>';
     }).join('');
     host.innerHTML =
       '<section class="card"><div class="toolbar"><div class="toolbar-left"><h2 style="margin:0">📝 สัญญาจ้าง & NDA</h2></div><div class="toolbar-right"><button class="btn-ghost" onclick="ctEditTpl()">⚙️ แก้ไขแม่แบบ / ผู้ลงนาม</button></div></div>'
@@ -10807,11 +10807,13 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     document.body.appendChild(bg);
   }
   function closeModal(){ var m = document.getElementById('ctModal'); if(m) m.remove(); }
-  window.ctClose = closeModal;
+  window.ctClose = function(){ editingId = null; closeModal(); };
   function val(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }
   function employees(){ return (DB.employees||[]).filter(function(e){ return !e.status || e.status==='active' || e.status==='Active' || e.status==='ปฏิบัติงาน'; }); }
 
+  var editingId = null;
   window.ctNew = function(kind){
+    editingId = null;
     var emps = employees().slice().sort(function(a,b){ return String(b.startDate||'').localeCompare(String(a.startDate||'')); });
     var opts = '<option value="">— กรอกเอง (ผู้สมัครที่ยังไม่อยู่ในระบบ) —</option>'+emps.map(function(e){ return '<option value="'+attr(e.empCode)+'">'+esc(e.fullName)+' ('+esc(e.empCode)+(e.startDate?' · เริ่ม '+esc(e.startDate):'')+')</option>'; }).join('');
     modal('<h3 style="margin-top:0">'+KINDS[kind].icon+' สร้าง'+KINDS[kind].label+'</h3>'
@@ -10839,7 +10841,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       +'<div><label>ผู้ลงนามฝ่ายบริษัท (ใส่คำนำหน้า)</label><input id="ct_sname"></div>'
       +'<div><label>ตำแหน่งผู้ลงนาม</label><input id="ct_stitle"></div>'
       +(kind!=='nda'?'<div><label>พยานคนที่ 1</label><input id="ct_w1"></div><div><label>พยานคนที่ 2</label><input id="ct_w2"></div>':'')
-      +'</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn-ghost" onclick="ctClose()">ยกเลิก</button><button class="btn-primary" onclick="ctGenerate(\''+kind+'\')">🖨️ สร้างและพิมพ์ / บันทึก PDF</button></div>');
+      +'</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn-ghost" onclick="ctClose()">ยกเลิก</button><button class="btn-primary" id="ct_go" onclick="ctGenerate(\''+kind+'\')">🖨️ สร้างและพิมพ์ / บันทึก PDF</button></div>');
     window.ctFill(true);
   };
   window.ctFill = function(coOnly){
@@ -10899,14 +10901,42 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     if(!f.empName){ toast('กรุณากรอกชื่อ-นามสกุล'); return; }
     if(kind==='fixed' && !f.contractEnd){ toast('กรุณาระบุวันสิ้นสุดสัญญา'); return; }
     if(kind!=='nda' && !f.salary){ if(!confirm('ยังไม่ได้กรอกเงินเดือน เอกสารจะเว้นช่องว่างไว้ ต้องการสร้างต่อไหม?')) return; }
+    var old = editingId && (DB.contractDocs||[]).find(function(x){ return x.id===editingId; });
+    if(old && old.status==='ลงนามแล้ว' && !confirm('เอกสารนี้ลงนามแล้ว ถ้าแก้ไขต้องพิมพ์ให้ลงนามใหม่ — ต้องการแก้ไขต่อไหม?')) return;
     who().then(function(by){
       DB.contractDocs = DB.contractDocs||[];
+      var snap = { prefix:f.prefix, position:f.position, department:f.department, startDate:f.startDate, contractEnd:f.contractEnd, probationDays:f.probationDays, docDate:f.docDate, hours:f.hours, dayOff:f.dayOff, breakTime:f.breakTime, workplace:f.workplace, signPlace:f.signPlace, signerName:f.signerName, signerTitle:f.signerTitle, witness1:f.witness1, witness2:f.witness2 };
+      if(old){
+        Object.assign(old, { empCode:f.empCode, empName:f.empName, company:f.company, snap:snap, updatedAt:new Date().toISOString(), updatedBy:by });
+        if(old.status==='ลงนามแล้ว'){ old.status='ร่าง'; delete old.signedAt; }
+        editingId = null; saveDB();
+        printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
+        closeModal(); render(); toast('บันทึกการแก้ไขแล้ว'); return;
+      }
       var rec = { id:uid('ctd_'), empCode:f.empCode, empName:f.empName, company:f.company, kind:kind, createdAt:new Date().toISOString(), by:by, status:'ร่าง', files:[],
         snap:{ prefix:f.prefix, position:f.position, department:f.department, startDate:f.startDate, contractEnd:f.contractEnd, probationDays:f.probationDays, docDate:f.docDate, hours:f.hours, dayOff:f.dayOff, breakTime:f.breakTime, workplace:f.workplace, signPlace:f.signPlace, signerName:f.signerName, signerTitle:f.signerTitle, witness1:f.witness1, witness2:f.witness2 } };
       DB.contractDocs.push(rec); saveDB();
       printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
       closeModal(); render(); toast('สร้างเอกสารแล้ว');
     });
+  };
+  /* แก้ไขเอกสารที่สร้างแล้ว: เปิดฟอร์มเดิมพร้อมข้อมูลที่บันทึกไว้ · บันทึกทับรายการเดิม (ไฟล์แนบคงไว้) */
+  window.ctEdit = function(id){
+    var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d || !KINDS[d.kind]) return;
+    window.ctNew(d.kind); editingId = id;
+    var set = function(k,v){ var el = document.getElementById(k); if(el && v!=null && v!=='') el.value = v; };
+    var sel = document.getElementById('ct_emp');
+    if(sel && d.empCode && !Array.from(sel.options).some(function(o){ return o.value===d.empCode; })){ var o = document.createElement('option'); o.value = d.empCode; o.textContent = d.empName+' ('+d.empCode+')'; sel.appendChild(o); }
+    set('ct_emp', d.empCode); set('ct_co', d.company); window.ctFill();
+    var sn = d.snap||{};
+    set('ct_name', d.empName); set('ct_pre', sn.prefix); set('ct_pos', sn.position); set('ct_dept', sn.department); set('ct_start', sn.startDate); set('ct_end', sn.contractEnd); set('ct_prob', sn.probationDays);
+    set('ct_date', sn.docDate); set('ct_hours', sn.hours); set('ct_off', sn.dayOff); set('ct_break', sn.breakTime); set('ct_place', sn.workplace); set('ct_splace', sn.signPlace);
+    set('ct_sname', sn.signerName); set('ct_stitle', sn.signerTitle); set('ct_w1', sn.witness1); set('ct_w2', sn.witness2);
+    window.ctFill('age');
+    var h = document.querySelector('#ctModal h3'); if(h) h.textContent = '✏️ แก้ไข'+KINDS[d.kind].label;
+    var go = document.getElementById('ct_go'); if(go) go.textContent = '💾 บันทึกการแก้ไขและพิมพ์';
+    var form = document.querySelector('#ctModal .ct-form');
+    if(form) form.insertAdjacentHTML('beforebegin', '<div class="ct-warn" style="margin-bottom:10px">เงินเดือน เลขบัตรประชาชน และที่อยู่ ไม่ได้เก็บไว้ในระบบ (ข้อมูลส่วนบุคคล) — กรอกใหม่ก่อนพิมพ์ ถ้าเว้นว่างจะเป็นช่องให้เขียนเอง'+(d.status==='ลงนามแล้ว'?'<br><b>เอกสารนี้ลงนามแล้ว</b> — บันทึกการแก้ไขจะเปลี่ยนสถานะกลับเป็น "ร่าง" เพื่อพิมพ์ลงนามใหม่ (ไฟล์ที่แนบไว้ยังอยู่)':'')+'</div>');
   };
   window.ctReprint = function(id){
     var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
