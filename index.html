@@ -7133,7 +7133,7 @@ body{background:transparent!important}
     }
     return mine;
   }
-  function adoptCloud(row){ cloudVer = row.updated_at; baseStr = JSON.stringify(row.data); }
+  function adoptCloud(row){ if(row.data) delete row.data._base; cloudVer = row.updated_at; baseStr = JSON.stringify(row.data); }
   function rebaseOnCloud(row){
     var merged = merge3(JSON.parse(baseStr), JSON.parse(JSON.stringify(DB)), row.data);
     DB = migrateDB(merged); adoptCloud(row);
@@ -7148,11 +7148,14 @@ body{background:transparent!important}
   function pushToCloud(data, tries){
     tries = tries || 0;
     if(!cloudVer){
+      /* ยังไม่เคยโหลดฉบับจากคลาวด์ → ห้ามบันทึกทับ (insert ได้เฉพาะตอนยังไม่มีแถวจริง ๆ) */
       var now0 = new Date().toISOString();
-      return supabaseClient.from('hr_db').upsert({id: HR_DB_ROW_ID, data: data, updated_at: now0}).then(function(r){ if(!r.error){ cloudVer = now0; baseStr = JSON.stringify(data); } return r; });
+      return supabaseClient.from('hr_db').insert({id: HR_DB_ROW_ID, data: data, updated_at: now0}).then(function(r){ if(!r.error){ cloudVer = now0; baseStr = JSON.stringify(data); } return r; });
     }
     var sent = JSON.stringify(data), now = new Date().toISOString();
-    return supabaseClient.from('hr_db').update({data: data, updated_at: now}).eq('id', HR_DB_ROW_ID).eq('updated_at', cloudVer).select('updated_at').then(function(r){
+    /* _base = ฉบับที่แก้ต่อ — ฐานข้อมูลตรวจซ้ำและตัดทิ้งก่อนเก็บ (กันหน้าเว็บเก่า/ข้อมูลเก่าบันทึกทับ) */
+    var payload = Object.assign({}, data, { _base: cloudVer });
+    return supabaseClient.from('hr_db').update({data: payload, updated_at: now}).eq('id', HR_DB_ROW_ID).eq('updated_at', cloudVer).select('updated_at').then(function(r){
       if(r.error) return r;
       if(r.data && r.data.length){ cloudVer = r.data[0].updated_at; baseStr = sent; return r; }
       if(tries >= 3) return { error:{ message:'มีผู้ใช้อื่นบันทึกพร้อมกันหลายครั้ง ลองใหม่อีกครั้ง' } };
@@ -7180,6 +7183,35 @@ body{background:transparent!important}
     });
   }
   setInterval(pollCloud, 30000);
+
+  /* ---------- มีเวอร์ชันใหม่ขึ้นเว็บ → บันทึกงานค้างแล้วโหลดหน้าใหม่เอง ----------
+     กันปัญหาหน้าเว็บโค้ดเก่าที่เปิดค้างไว้ (เทียบ ETag ของหน้านี้ทุก 3 นาที และตอนกลับมาที่แท็บ)
+     ถ้ากำลังพิมพ์/เปิดหน้าต่างอยู่ จะแสดงแถบแจ้งให้กดโหลดเองแทน ไม่ตัดงานกลางคัน */
+  var appTag = null, reloadWanted = false;
+  function versionBar(){
+    if(document.getElementById('hrNewVersionBar')) return;
+    var b = document.createElement('div'); b.id = 'hrNewVersionBar';
+    b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0b2a4a;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;display:flex;gap:10px;align-items:center';
+    b.innerHTML = '🔄 มีระบบเวอร์ชันใหม่ <button type="button" style="background:#13B8C4;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit">บันทึกแล้วโหลดใหม่</button>';
+    b.querySelector('button').onclick = function(){ reloadSafely(true); };
+    document.body.appendChild(b);
+  }
+  function reloadSafely(force){
+    if(saveDebounceTimer || pushing){ if(saveDebounceTimer){ clearTimeout(saveDebounceTimer); saveDebounceTimer = null; window.saveDB(); } return setTimeout(function(){ reloadSafely(force); }, 1500); }
+    var busy = document.querySelector('input:focus,textarea:focus,select:focus,.ct-modal-bg,.modal.show,.modal-overlay.show,.sc-modal-bg');
+    if(busy && !force){ versionBar(); return; }
+    location.reload();
+  }
+  function checkVersion(){
+    if(document.hidden) return;
+    fetch(location.pathname + '?_v=' + Date.now(), { method:'HEAD', cache:'no-store' }).then(function(r){
+      var tag = r.ok && (r.headers.get('etag') || r.headers.get('last-modified')); if(!tag) return;
+      if(!appTag){ appTag = tag; return; }
+      if(tag !== appTag){ reloadWanted = true; reloadSafely(false); }
+    }).catch(function(){});
+  }
+  checkVersion(); setInterval(checkVersion, 180000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden){ if(reloadWanted) reloadSafely(false); else checkVersion(); } });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) pollCloud(); });
 
   function onAuthenticated(){
@@ -7194,21 +7226,23 @@ body{background:transparent!important}
         /* กู้เอกสารสัญญา/NDA ที่สร้างในเครื่องนี้แต่ถูกเครื่องอื่นบันทึกทับ (ก่อนมีระบบรวมการแก้ไข) */
         var have = {}; (DB.contractDocs||[]).forEach(function(d){ have[d.id] = 1; });
         var lost = localDocs.filter(function(d){ return d && d.id && !have[d.id]; });
-        if(lost.length){ DB.contractDocs = (DB.contractDocs||[]).concat(lost); setTimeout(function(){ window.saveDB(); }, 0); }
+        if(lost.length){ /* สัญญา & NDA ย้ายเข้าตาราง hr_contract_docs เมื่อเปิดเมนู — เก็บสำรองไว้ในเครื่องจนย้ายสำเร็จ */
+          try{ var prev = JSON.parse(localStorage.getItem(DB_KEY + '_ctrescue')||'[]'); var ids = {}; prev.forEach(function(d){ ids[d.id]=1; });
+            localStorage.setItem(DB_KEY + '_ctrescue', JSON.stringify(prev.concat(lost.filter(function(d){ return !ids[d.id]; })))); }catch(e){}
+        }
         localStorage.setItem(DB_KEY, JSON.stringify(DB));
         cloudReady = true;
         hideAuthGate();
         refreshAllViews();
         setSyncLabel('ซิงก์แล้ว · ' + new Date().toLocaleTimeString('th-TH'));
       } else {
-        var migrateLocal = confirm('ยังไม่พบฐานข้อมูลกลางบนคลาวด์ ต้องการอัปโหลดข้อมูลที่มีอยู่ในเครื่องนี้ตอนนี้ขึ้นไปเป็นฐานข้อมูลกลางหรือไม่?\n(กด "ยกเลิก" เพื่อเริ่มต้นด้วยข้อมูลตัวอย่างเปล่าแทน)');
-        if(!migrateLocal) DB = defaultDB();
-        pushToCloud(DB).then(function(res2){
-          cloudReady = true;
-          hideAuthGate();
-          refreshAllViews();
-          setSyncLabel(res2.error ? ('สร้างฐานข้อมูลกลางไม่สำเร็จ: ' + res2.error.message) : 'สร้างฐานข้อมูลกลางแล้ว');
-        });
+        /* มองไม่เห็นแถวข้อมูลกลาง = บัญชีนี้ไม่มีสิทธิ์ (ต้องมี role admin/hr ในระบบเงินเดือน › ผู้ใช้)
+           ไม่อัปโหลดข้อมูลในเครื่องขึ้นไปแทน และไม่บันทึกขึ้นคลาวด์จากหน้านี้ */
+        cloudReady = false;
+        hideAuthGate();
+        refreshAllViews();
+        setSyncLabel('⚠️ บัญชีนี้ไม่มีสิทธิ์ใช้ฐานข้อมูลกลาง — ข้อมูลที่เห็นเป็นสำเนาในเครื่องนี้เท่านั้น');
+        alert('บัญชีนี้ยังไม่มีสิทธิ์ใช้ฐานข้อมูล HR กลาง\nข้อมูลที่เห็นเป็นสำเนาในเครื่องนี้เท่านั้น และจะไม่ถูกบันทึกขึ้นระบบ\n\nให้ผู้ดูแลตั้งสิทธิ์บัญชีนี้เป็น admin หรือ hr ที่ ระบบเงินเดือน › ผู้ใช้');
       }
     });
   }
@@ -10845,6 +10879,46 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
   };
   var STATUSES = ['ร่าง','ส่งให้ลงนามแล้ว','ลงนามแล้ว'];
 
+  /* ---------- ที่เก็บเอกสาร: ตาราง hr_contract_docs (1 เอกสาร = 1 แถว) ----------
+     แยกจากข้อมูลก้อนใหญ่ (hr_db) ตั้งแต่ 2026-12-07: สร้าง/แก้ฉบับไหนก็บันทึกเฉพาะฉบับนั้น ไม่ทับงานของคนอื่น
+     สิทธิ์: บัญชี admin/hr (plfl_profile) · ลบ = ซ่อน (deleted_at) กู้คืนได้ */
+  var DOCS = [], loaded = false, loadingP = null, pending = {};
+  function rowOf(d){ return { id:d.id, company:d.company||null, kind:d.kind, emp_code:d.empCode||null, emp_name:d.empName||'', status:d.status||'ร่าง', doc:d, created_at:d.createdAt||new Date().toISOString(), updated_at:new Date().toISOString() }; }
+  function persist(){
+    var list = Array.prototype.slice.call(arguments).filter(Boolean); if(!list.length) return Promise.resolve();
+    list.forEach(function(d){ pending[d.id] = (pending[d.id]||0) + 1; });
+    var done = function(){ list.forEach(function(d){ if(!--pending[d.id]) delete pending[d.id]; }); };
+    return supabaseClient.from('hr_contract_docs').upsert(list.map(rowOf)).then(function(r){
+      done(); if(r.error){ toast('บันทึกเอกสารไม่สำเร็จ: '+r.error.message); throw r.error; }
+    }, function(e){ done(); toast('บันทึกเอกสารไม่สำเร็จ — ตรวจการเชื่อมต่ออินเทอร์เน็ต'); throw e; });
+  }
+  function loadDocs(){
+    if(loadingP) return loadingP;
+    loadingP = supabaseClient.from('hr_contract_docs').select('doc').is('deleted_at', null).then(function(r){
+      loadingP = null;
+      if(r.error){ toast('โหลดรายการเอกสารไม่สำเร็จ: '+r.error.message); return false; }
+      var fresh = (r.data||[]).map(function(x){ return x.doc; });
+      /* ย้ายเอกสารเดิมที่อยู่ในข้อมูลก้อนใหญ่ / สำเนาในเครื่อง (ก่อนแยกตาราง) เข้าตารางครั้งเดียว */
+      var have = {}; fresh.forEach(function(d){ have[d.id] = 1; });
+      var rescue = []; try{ rescue = JSON.parse(localStorage.getItem(DB_KEY + '_ctrescue')||'[]'); }catch(e){}
+      var old = [].concat(DB.contractDocs||[], rescue).filter(function(d){ if(!d || !d.id || have[d.id]) return false; have[d.id] = 1; return true; });
+      var moved = DOCS.length > 0;
+      var ok = !old.length;
+      var done = old.length ? persist.apply(null, old).then(function(){ ok = true; fresh = fresh.concat(old); try{ localStorage.removeItem(DB_KEY + '_ctrescue'); }catch(e){} }, function(){}) : Promise.resolve();
+      if(!old.length){ try{ localStorage.removeItem(DB_KEY + '_ctrescue'); }catch(e){} }
+      return done.then(function(){
+        if(moved && ok){ DB.contractDocs = []; saveDB(); }
+        /* ฉบับที่กำลังบันทึกอยู่ ใช้ของในหน้านี้ (ยังไม่ถึงฐานข้อมูล) */
+        var byId = {}; fresh.forEach(function(d,i){ byId[d.id] = i; });
+        DOCS.forEach(function(d){ if(pending[d.id]){ if(byId[d.id]!=null) fresh[byId[d.id]] = d; else fresh.push(d); } });
+        var changed = !loaded || JSON.stringify(fresh) !== JSON.stringify(DOCS);
+        DOCS = fresh; loaded = true; return changed;
+      });
+    }, function(e){ loadingP = null; toast('โหลดรายการเอกสารไม่สำเร็จ'); return false; });
+    return loadingP;
+  }
+  setInterval(function(){ var host = document.getElementById('contractsPanel'); if(host && host.offsetParent && !document.hidden && !document.getElementById('ctModal')) loadDocs().then(function(ch){ if(ch) paint(); }); }, 30000);
+
   /* ---------- แม่แบบเริ่มต้น = แบบฟอร์มที่บริษัทใช้จริง (สัญญาจ้างพนักงานประจำ / สัญญาเก็บรักษาความลับ)
      รูปแบบ: บรรทัดแรก = หัวเรื่อง · 1 บรรทัด = 1 ย่อหน้า · "[R] " ชิดขวา · "[C] " กึ่งกลาง
      "ข้อ N หัวข้อ" (สั้น) = หัวข้อตัวหนา · "ข้อ N. ข้อความ" = ย่อหน้าที่ขึ้นต้นตัวหนา · "(ก)" "3.1" "- " = ย่อหน้าย่อย ---------- */
@@ -10877,10 +10951,11 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   function who(){ return new Promise(function(res){ try{ supabaseClient.auth.getSession().then(function(r){ res((r&&r.data&&r.data.session&&r.data.session.user&&r.data.session.user.email)||'ไม่ทราบผู้ใช้'); }).catch(function(){res('ไม่ทราบผู้ใช้');}); }catch(e){ res('ไม่ทราบผู้ใช้'); } }); }
 
   /* ---------- หน้าจอหลัก ---------- */
-  function render(){
+  function render(){ paint(); if(!loaded) loadDocs().then(function(ch){ if(ch) paint(); }); }
+  function refresh(){ paint(); loadDocs().then(function(ch){ if(ch) paint(); }); }
+  function paint(){
     var host = document.getElementById('contractsPanel'); if(!host) return;
-    DB.contractDocs = DB.contractDocs||[];
-    var docs = DB.contractDocs.slice().sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
+    var docs = DOCS.slice().sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
     var kindsHtml = Object.keys(KINDS).map(function(k){ return '<button class="ct-kind" onclick="ctNew(\''+k+'\')"><div class="ic">'+KINDS[k].icon+'</div><b>'+KINDS[k].label+'</b><span>'+KINDS[k].desc+'</span></button>'; }).join('');
     var rows = docs.map(function(d){
       var files = (d.files||[]).map(function(f,i){ return '<div class="small"><a href="#" onclick="ctFileOpen(\''+attr(d.id)+'\','+i+');return false">📎 '+esc(f.name)+'</a> <a href="#" title="ลบไฟล์" onclick="ctFileDel(\''+attr(d.id)+'\','+i+');return false">✕</a></div>'; }).join('');
@@ -10893,7 +10968,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       +'<div class="ct-warn">⚠️ ข้อความในแม่แบบเป็น<b>ข้อความตั้งต้น</b>เพื่อให้ใช้งานได้ทันที ควรให้ฝ่ายกฎหมายหรือที่ปรึกษาตรวจก่อนใช้จริง และแก้ไขได้ที่ปุ่ม "แก้ไขแม่แบบ" • เงินเดือนที่กรอกจะแสดงในเอกสารเท่านั้น ระบบ<b>ไม่บันทึก</b>เงินเดือนและเลขบัตร</div>'
       +'<div class="ct-grid">'+kindsHtml+'</div></section>'
       +'<section class="card"><h3 style="margin-top:0">เอกสารที่สร้างแล้ว ('+docs.length+')</h3><div class="table-wrap"><table><thead><tr><th>พนักงาน</th><th>เอกสาร</th><th>บริษัท</th><th>สร้างเมื่อ</th><th>สถานะ</th><th>ไฟล์ที่ลงนาม</th><th></th></tr></thead><tbody>'
-      +(rows||'<tr><td colspan="7"><div class="empty">ยังไม่มีเอกสาร — กดเลือกประเภทเอกสารด้านบนเพื่อเริ่ม</div></td></tr>')+'</tbody></table></div></section>';
+      +(rows||'<tr><td colspan="7"><div class="empty">'+(loaded?'ยังไม่มีเอกสาร — กดเลือกประเภทเอกสารด้านบนเพื่อเริ่ม':'กำลังโหลดรายการเอกสาร…')+'</div></td></tr>')+'</tbody></table></div></section>';
   }
   window.renderContractsPanel = render;
 
@@ -10916,7 +10991,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var emps = employees().slice().sort(function(a,b){ return String(b.startDate||'').localeCompare(String(a.startDate||'')); });
     var empOpts = emps.map(function(e){ return '<option value="'+attr(e.empCode)+'">'+esc(e.fullName)+' ('+esc(e.empCode)+(e.startDate?' · เริ่ม '+esc(e.startDate):'')+')</option>'; }).join('');
     /* NDA: ผู้สมัครที่ทำสัญญาจ้างไว้แล้ว (ยังไม่อยู่ในฐานข้อมูลพนักงาน) ขึ้นเป็นตัวเลือกแรก พร้อมข้อมูลที่กรอกไว้ในสัญญาจ้าง */
-    var cands = kind==='nda' ? (DB.contractDocs||[]).filter(isNewHire).sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); }) : [];
+    var cands = kind==='nda' ? DOCS.filter(isNewHire).sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); }) : [];
     var opts = '<option value="">— กรอกเอง (ผู้สมัครที่ยังไม่อยู่ในระบบ) —</option>'
       +(cands.length ? '<optgroup label="ผู้สมัครที่ทำสัญญาจ้างแล้ว">'+cands.map(function(d){ var sn = d.snap||{}; return '<option value="doc:'+attr(d.id)+'">'+esc(d.empName)+' ('+esc(d.company)+(sn.position?' · '+esc(sn.position):'')+(sn.startDate?' · เริ่ม '+esc(sn.startDate):'')+')</option>'; }).join('')+'</optgroup><optgroup label="พนักงาน">'+empOpts+'</optgroup>' : empOpts);
     modal('<h3 style="margin-top:0">'+KINDS[kind].icon+' สร้าง'+KINDS[kind].label+'</h3>'
@@ -10950,7 +11025,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   window.ctFill = function(coOnly){
     var code = val('ct_emp'), e = (DB.employees||[]).find(function(x){ return x.empCode===code; });
     var set = function(id,v){ var el = document.getElementById(id); if(el) el.value = v==null?'':v; };
-    var doc = code.indexOf('doc:')===0 && (DB.contractDocs||[]).find(function(x){ return 'doc:'+x.id===code; });
+    var doc = code.indexOf('doc:')===0 && DOCS.find(function(x){ return 'doc:'+x.id===code; });
     if(doc && !coOnly){
       var sn = doc.snap||{};
       set('ct_co', doc.company||'CMN'); set('ct_pre', sn.prefix); set('ct_name', doc.empName); set('ct_age', sn.age); set('ct_id', sn.idNumber); set('ct_addr', sn.address);
@@ -10963,7 +11038,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     if(e) set('ct_age', ageAt(e.birthDate, val('ct_date')));
     /* พนักงานที่มีสัญญาจ้างในระบบ: ดึงเลขบัตร ที่อยู่ คำนำหน้า จากสัญญาฉบับล่าสุดของคนนั้น */
     if(e && !coOnly){
-      var last = (DB.contractDocs||[]).filter(function(x){ return x.empCode===code && x.id!==editingId && x.snap && (x.snap.idNumber || x.snap.address); })
+      var last = DOCS.filter(function(x){ return x.empCode===code && x.id!==editingId && x.snap && (x.snap.idNumber || x.snap.address); })
         .sort(function(a,b){ return (b.updatedAt||b.createdAt||'').localeCompare(a.updatedAt||a.createdAt||''); })[0];
       if(last){ var ls = last.snap; if(ls.idNumber && !e.idNumber) set('ct_id', ls.idNumber); if(ls.address) set('ct_addr', ls.address); if(ls.prefix) set('ct_pre', ls.prefix); }
     }
@@ -11023,28 +11098,27 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     if(!f.empName){ toast('กรุณากรอกชื่อ-นามสกุล'); return; }
     if(kind==='fixed' && !f.contractEnd){ toast('กรุณาระบุวันสิ้นสุดสัญญา'); return; }
     if(kind!=='nda' && !f.salary){ if(!confirm('ยังไม่ได้กรอกเงินเดือน เอกสารจะเว้นช่องว่างไว้ ต้องการสร้างต่อไหม?')) return; }
-    var old = editingId && (DB.contractDocs||[]).find(function(x){ return x.id===editingId; });
+    var old = editingId && DOCS.find(function(x){ return x.id===editingId; });
     if(old && old.status==='ลงนามแล้ว' && !confirm('เอกสารนี้ลงนามแล้ว ถ้าแก้ไขต้องพิมพ์ให้ลงนามใหม่ — ต้องการแก้ไขต่อไหม?')) return;
     who().then(function(by){
-      DB.contractDocs = DB.contractDocs||[];
       var snap = { idNumber:f.idNumber, address:f.address, age:f.age, prefix:f.prefix, position:f.position, department:f.department, startDate:f.startDate, contractEnd:f.contractEnd, probationDays:f.probationDays, docDate:f.docDate, hours:f.hours, dayOff:f.dayOff, breakTime:f.breakTime, workplace:f.workplace, signPlace:f.signPlace, signerName:f.signerName, signerTitle:f.signerTitle, witness1:f.witness1, witness2:f.witness2 };
       if(old){
         Object.assign(old, { fromDoc:f.fromDoc||old.fromDoc||'', empCode:f.empCode, empName:f.empName, company:f.company, snap:snap, updatedAt:new Date().toISOString(), updatedBy:by });
         if(old.status==='ลงนามแล้ว'){ old.status='ร่าง'; delete old.signedAt; }
-        editingId = null; saveDB();
+        editingId = null; persist(old);
         printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
         closeModal(); render(); toast('บันทึกการแก้ไขแล้ว'); return;
       }
       var rec = { id:uid('ctd_'), empCode:f.empCode, empName:f.empName, company:f.company, kind:kind, createdAt:new Date().toISOString(), by:by, status:'ร่าง', files:[],
         fromDoc:f.fromDoc||'', snap:snap };
-      DB.contractDocs.push(rec); saveDB();
+      DOCS.push(rec); persist(rec);
       printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
       closeModal(); render(); toast('สร้างเอกสารแล้ว');
     });
   };
   /* แก้ไขเอกสารที่สร้างแล้ว: เปิดฟอร์มเดิมพร้อมข้อมูลที่บันทึกไว้ · บันทึกทับรายการเดิม (ไฟล์แนบคงไว้) */
   window.ctEdit = function(id){
-    var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d || !KINDS[d.kind]) return;
+    var d = DOCS.find(function(x){ return x.id===id; }); if(!d || !KINDS[d.kind]) return;
     window.ctNew(d.kind); editingId = id;
     var set = function(k,v){ var el = document.getElementById(k); if(el && v!=null && v!=='') el.value = v; };
     var sel = document.getElementById('ct_emp');
@@ -11067,7 +11141,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   /* รหัสถัดไปของ prefix: มากสุดจากพนักงานทุกบริษัท/ทุกสถานะ + รหัสที่สัญญาอื่นจองไว้ แล้ว +1 (จำนวนหลักเท่าเดิม ขั้นต่ำ 3 หลัก) */
   function nextCode(pre){
     var max = 0, w = 3;
-    (DB.employees||[]).map(function(e){ return e.empCode; }).concat((DB.contractDocs||[]).map(function(d){ return d.empCode; })).forEach(function(c){
+    (DB.employees||[]).map(function(e){ return e.empCode; }).concat(DOCS.map(function(d){ return d.empCode; })).forEach(function(c){
       var p = codeParts(c); if(p && p.pre===pre){ if(p.n>max) max = p.n; if(p.w>w) w = p.w; }
     });
     return pre + String(max+1).padStart(w,'0');
@@ -11078,7 +11152,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     set.PT = 1; return Object.keys(set);
   }
   window.ctToEmp = function(id){
-    var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
+    var d = DOCS.find(function(x){ return x.id===id; }); if(!d) return;
     var sn = d.snap||{}, co = d.company||'CMN', pre = DEF_PREFIX[co]||'CB';
     var type = d.kind==='fixed' ? 'สัญญาจ้าง' : 'ประจำ';
     modal('<h3 style="margin-top:0">👤 ส่งเข้าฐานข้อมูลพนักงาน</h3>'
@@ -11101,7 +11175,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn-ghost" onclick="ctClose()">ยกเลิก</button><button class="btn-primary" onclick="ctToEmpSave(\''+attr(id)+'\')">บันทึกเข้าฐานข้อมูลพนักงาน</button></div>');
   };
   window.ctToEmpSave = function(id){
-    var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
+    var d = DOCS.find(function(x){ return x.id===id; }); if(!d) return;
     var code = val('te_code').toUpperCase(), name = val('te_name');
     if(!code || !name){ toast('กรุณาระบุรหัสพนักงานและชื่อ-นามสกุล'); var c = document.getElementById(code?'te_name':'te_code'); if(c) c.focus(); return; }
     DB.employees = DB.employees||[];
@@ -11113,23 +11187,25 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     DB.employees.push(rec);
     try{ if(window.hrdAudit) hrdAudit(code,[{field:'empCode',label:'เพิ่มพนักงานใหม่',from:'',to:name}],'เพิ่มพนักงานจากสัญญาจ้าง'); }catch(e){}
     d.empCode = code; d.empName = name;
-    (DB.contractDocs||[]).forEach(function(x){ if(x.fromDoc===d.id){ x.empCode = code; x.empName = name; } });
-    saveDB(); closeModal(); render();
+    var linked = DOCS.filter(function(x){ return x.fromDoc===d.id; }); linked.forEach(function(x){ x.empCode = code; x.empName = name; });
+    saveDB(); persist.apply(null, [d].concat(linked)); closeModal(); render();
     try{ if(typeof renderEmployeesTable==='function') renderEmployeesTable(); if(typeof renderEmployeeSummary==='function') renderEmployeeSummary(); }catch(e){}
     toast('เพิ่ม '+name+' เป็นพนักงานรหัส '+code+' แล้ว');
   };
   window.ctReprint = function(id){
-    var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
+    var d = DOCS.find(function(x){ return x.id===id; }); if(!d) return;
     var e = (DB.employees||[]).find(function(x){ return x.empCode===d.empCode; }) || {};
     var f = Object.assign({ company:d.company, empCode:d.empCode, empName:d.empName, address:'', salary:'' }, d.snap||{});
     if(!f.idNumber) f.idNumber = e.idNumber||''; if(!f.age) f.age = ageAt(e.birthDate, f.docDate);
     if(d.kind!=='nda') toast('พิมพ์ซ้ำ: เงินเดือนไม่ได้บันทึกไว้ จะเป็นช่องว่างให้เขียนเอง (หรือกด ✏️ แก้ไข เพื่อกรอก)');
     printDoc(KINDS[d.kind].label+' - '+d.empName, build(d.kind,f));
   };
-  window.ctStatus = function(id,s){ var d=(DB.contractDocs||[]).find(function(x){return x.id===id;}); if(!d) return; d.status=s; if(s==='ลงนามแล้ว') d.signedAt=new Date().toISOString(); saveDB(); render(); };
+  window.ctStatus = function(id,s){ var d=DOCS.find(function(x){return x.id===id;}); if(!d) return; d.status=s; if(s==='ลงนามแล้ว') d.signedAt=new Date().toISOString(); persist(d); render(); };
   window.ctDel = function(id){ if(!confirm('ลบรายการเอกสารนี้ใช่ไหม? (ไฟล์ที่แนบไว้จะถูกลบด้วย กู้คืนไม่ได้)')) return;
-    var d=(DB.contractDocs||[]).find(function(x){return x.id===id;}); if(d&&d.files&&d.files.length){ try{ supabaseClient.storage.from('resumes').remove(d.files.map(function(f){return f.path;})); }catch(e){} }
-    DB.contractDocs=(DB.contractDocs||[]).filter(function(x){return x.id!==id;}); saveDB(); render(); };
+    var d=DOCS.find(function(x){return x.id===id;}); if(d&&d.files&&d.files.length){ try{ supabaseClient.storage.from('resumes').remove(d.files.map(function(f){return f.path;})); }catch(e){} }
+    DOCS=DOCS.filter(function(x){return x.id!==id;});
+    supabaseClient.from('hr_contract_docs').update({deleted_at:new Date().toISOString()}).eq('id',id).then(function(r){ if(r.error) toast('ลบไม่สำเร็จ: '+r.error.message); });
+    paint(); };
 
   /* ---------- ไฟล์ที่ลงนาม ---------- */
   window.ctFileAdd = function(id){
@@ -11138,7 +11214,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       var files=Array.from(inp.files||[]); if(!files.length) return;
       supabaseClient.auth.getSession().then(function(r){
         if(!r||!r.data||!r.data.session){ toast('ต้องล็อกอินก่อนจึงจะแนบไฟล์ได้'); return; }
-        var d=(DB.contractDocs||[]).find(function(x){return x.id===id;}); if(!d) return; d.files=d.files||[];
+        var d=DOCS.find(function(x){return x.id===id;}); if(!d) return; d.files=d.files||[];
         Promise.all(files.map(function(f){
           if(f.size>10*1024*1024){ toast('ไฟล์ '+f.name+' ใหญ่เกิน 10 MB'); return Promise.resolve(); }
           var path='hrd/cdoc/'+id+'/'+Date.now()+'_'+Math.random().toString(36).slice(2,6)+'_'+f.name.replace(/[^\w.\-]+/g,'_');
@@ -11146,23 +11222,23 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
             if(u.error) toast('แนบไฟล์ไม่สำเร็จ: '+u.error.message+' (ต้องรัน recruit_setup.sql ใน Supabase ก่อน)');
             else d.files.push({name:f.name,path:path,size:f.size,at:new Date().toISOString()});
           });
-        })).then(function(){ if(d.files.length && d.status!=='ลงนามแล้ว'){ d.status='ลงนามแล้ว'; d.signedAt=new Date().toISOString(); } saveDB(); render(); toast('แนบไฟล์แล้ว'); });
+        })).then(function(){ if(d.files.length && d.status!=='ลงนามแล้ว'){ d.status='ลงนามแล้ว'; d.signedAt=new Date().toISOString(); } persist(d); render(); toast('แนบไฟล์แล้ว'); });
       });
     };
     inp.click();
   };
   window.ctFileOpen = function(id,i){
-    var d=(DB.contractDocs||[]).find(function(x){return x.id===id;}), f=d&&d.files&&d.files[i]; if(!f) return;
+    var d=DOCS.find(function(x){return x.id===id;}), f=d&&d.files&&d.files[i]; if(!f) return;
     var w=window.open('','_blank');
     supabaseClient.storage.from('resumes').createSignedUrl(f.path,3600).then(function(r){
       if(r.error){ if(w) w.close(); toast('เปิดไฟล์ไม่สำเร็จ: '+r.error.message); } else if(w) w.location.href=r.data.signedUrl; else toast('เบราว์เซอร์บล็อกหน้าต่างใหม่');
     });
   };
   window.ctFileDel = function(id,i){
-    var d=(DB.contractDocs||[]).find(function(x){return x.id===id;}), f=d&&d.files&&d.files[i]; if(!f) return;
+    var d=DOCS.find(function(x){return x.id===id;}), f=d&&d.files&&d.files[i]; if(!f) return;
     if(!confirm('ลบไฟล์ "'+f.name+'" ใช่ไหม? (กู้คืนไม่ได้)')) return;
     try{ supabaseClient.storage.from('resumes').remove([f.path]); }catch(e){}
-    d.files.splice(i,1); saveDB(); render();
+    d.files.splice(i,1); persist(d); render();
   };
 
   /* ---------- แก้ไขแม่แบบ / ผู้ลงนาม ---------- */
@@ -11205,7 +11281,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       if(on){
         ['onboarding-sub-calendar'].forEach(function(id){ var e=document.getElementById(id); if(e) e.classList.remove('active'); });
         ['onboardSubBtnCalendar'].forEach(function(id){ var e=document.getElementById(id); if(e) e.classList.remove('active'); });
-        render();
+        refresh();
       }
     };
     showOnboardingSubtab = window.showOnboardingSubtab;
