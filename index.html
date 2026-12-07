@@ -10862,6 +10862,12 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       set('ct_start', (e.startDate||'').slice(0,10)); set('ct_prob', e.probationDays||120); set('ct_end', (e.contractEndDate||'').slice(0,10));
     }
     if(e) set('ct_age', ageAt(e.birthDate, val('ct_date')));
+    /* พนักงานที่มีสัญญาจ้างในระบบ: ดึงเลขบัตร ที่อยู่ คำนำหน้า จากสัญญาฉบับล่าสุดของคนนั้น */
+    if(e && !coOnly){
+      var last = (DB.contractDocs||[]).filter(function(x){ return x.empCode===code && x.id!==editingId && x.snap && (x.snap.idNumber || x.snap.address); })
+        .sort(function(a,b){ return (b.updatedAt||b.createdAt||'').localeCompare(a.updatedAt||a.createdAt||''); })[0];
+      if(last){ var ls = last.snap; if(ls.idNumber && !e.idNumber) set('ct_id', ls.idNumber); if(ls.address) set('ct_addr', ls.address); if(ls.prefix) set('ct_pre', ls.prefix); }
+    }
     if(coOnly==='age') return;
     var co = val('ct_co')||'CMN', s = signerOf(co); set('ct_sname', s.name); set('ct_stitle', s.title); set('ct_w1', s.w1); set('ct_w2', s.w2);
   };
