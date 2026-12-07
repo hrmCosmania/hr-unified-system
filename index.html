@@ -9343,7 +9343,7 @@ window.refreshPerfEmployeeSelects=function(){
     var tabs = '<div class="card ep-tabs">'+TABS.map(function(t){return '<button type="button" class="ep-tab'+(currentTab===t[0]?' active':'')+'" onclick="epTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>';
     var cards = [cardPersonal(e), cardWork(e), cardLeave(e), cardPerf(e), cardJd(e), cardSummary(e), cardMiles(e)].join('') + (window.hrdEmpExt ? window.hrdEmpExt.cards(e) : '') + (window.subAppEmpCards ? window.subAppEmpCards(e) : '');
     el.innerHTML = '<div class="ep-wrap"><div class="ep-actions"><button class="btn-ghost ep-back" onclick="showEmployeeSubtab(\'search\')">← กลับรายชื่อพนักงาน</button>'
-      + '<input class="ep-jump" list="epJumpList" placeholder="🔎 สลับไปดูพนักงานคนอื่น" onchange="epJump(this.value)" style="max-width:240px"><datalist id="epJumpList">'+(DB.employees||[]).map(function(x){return '<option value="'+attr(x.empCode+' · '+x.fullName)+'"></option>';}).join('')+'</datalist>'
+      + '<input class="ep-jump" list="epJumpList" placeholder="🔎 สลับไปดูพนักงานคนอื่น" onchange="epJump(this.value)" style="max-width:240px"><datalist id="epJumpList">'+(DB.employees||[]).map(function(x){return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('')+'</datalist>'
       + '<button class="btn-ghost" onclick="editEmployee(\''+attr(e.empCode)+'\')">✏️ แก้ไขประวัติ</button>'
       + '<button class="btn-ghost" onclick="printEmployeePositionDocument(\''+attr(e.empCode)+'\')">🖨️ พิมพ์ JD/KPI</button></div>'
       + '<div class="ep-top">'+head+tiles+'</div>'+tabs+'<div class="ep-grid" id="epGrid">'+cards+'</div></div>';
@@ -9703,7 +9703,7 @@ window.refreshPerfEmployeeSelects=function(){
         }
         var dl = document.getElementById('hrdEmpList');
         if(!dl){ document.body.insertAdjacentHTML('beforeend','<datalist id="hrdEmpList"></datalist>'); dl=document.getElementById('hrdEmpList'); }
-        dl.innerHTML = (DB.employees||[]).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'"></option>';}).join('');
+        dl.innerHTML = (DB.employees||[]).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('');
         renderForm(); renderTable();
       },
       add: function(prefill){ st.editing=null; st.show=true; st.prefill=prefill||null; renderForm(); var b=document.getElementById(cfg.id+'-form'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'}); },
@@ -10418,7 +10418,7 @@ html:not(.theme-soft) .side-sub button.on{background:rgba(255,255,255,.14);color
     d.innerHTML='<div class="hx-box"><h3>'+esc(title)+'</h3><div class="hx-grid">'+fields.map(function(f){ return '<div class="'+(f.span?'f2':'')+'"><label>'+esc(f.label)+(f.req?' *':'')+'</label>'+inp(f)+'</div>'; }).join('')+'</div><div class="hx-err" id="hxErr"></div><div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button class="btn-ghost" type="button" id="hxCancel">ยกเลิก</button><button class="btn-primary" type="button" id="hxSave">บันทึก</button></div></div>';
     document.body.appendChild(d);
     var dl=document.getElementById('hxEmpList'); if(!dl){ document.body.insertAdjacentHTML('beforeend','<datalist id="hxEmpList"></datalist>'); dl=document.getElementById('hxEmpList'); }
-    dl.innerHTML=(DB.employees||[]).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'"></option>';}).join('');
+    dl.innerHTML=(DB.employees||[]).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('');
     d.addEventListener('click',function(ev){ if(ev.target===d) d.remove(); });
     document.getElementById('hxCancel').onclick=function(){ d.remove(); };
     document.getElementById('hxSave').onclick=function(){
@@ -13918,7 +13918,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 
   /* ---------- หน้าจอฟอร์ม ---------- */
   function dl(id, arr){ return '<datalist id="'+id+'">'+arr.map(function(v){ return '<option value="'+attr(v)+'"></option>'; }).join('')+'</datalist>'; }
-  function empDl(){ return '<datalist id="scEmpList">'+visibleEmps().map(function(e){ return '<option value="'+attr(e.empCode+' · '+e.fullName)+'"></option>'; }).join('')+'</datalist>'; }
+  function empDl(){ return '<datalist id="scEmpList">'+visibleEmps().map(function(e){ return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>'; }).join('')+'</datalist>'; }
   function sigCard(key, title, hasPicker){
     var o = S[key];
     return '<div class="sc-sig"><h4>'+esc(title)+'</h4><div class="b">'
@@ -14130,7 +14130,23 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       + '<div class="sg">'+sigBlock('ผู้บังคับบัญชาเดิม',rec.supOld)+sigBlock('ผู้บังคับบัญชาใหม่',rec.supNew)+sigBlock('ผู้จัดการฝ่ายทรัพยากรบุคคล',rec.hr)+sigBlock('กรรมการผู้จัดการ',rec.md)+'</div>'
       + '</div><div class="ref"><span>เลขที่แบบฟอร์ม '+esc(rec.no||'-')+'</span><span>พิมพ์เมื่อ '+esc(longDate(new Date()))+'</span></div></div>';
   }
-  function printRec(rec, secrets){ renderTrainingApprovalPrintArea(buildPrint(rec, secrets||{})); }
+  /* ปรับให้พอดี A4 หน้าเดียว: ยาวเกิน → ย่อ, สั้นไป → ขยายช่องรายละเอียดประกอบให้เต็มหน้า (พื้นที่พิมพ์ = 190×277 มม. ที่ margin 10 มม.) */
+  function fitA4(){
+    var area = document.getElementById('trainingApprovalPrintArea'); if(!area) return;
+    var doc = area.querySelector('.sc-doc'); if(!doc) return;
+    var PAGE = 277/25.4*96 - 14;
+    var probe = document.createElement('div'); probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:190mm;visibility:hidden';
+    probe.innerHTML = area.innerHTML; document.body.appendChild(probe);
+    var pd = probe.querySelector('.sc-doc'), h = pd.getBoundingClientRect().height;
+    if(h > PAGE){ doc.style.zoom = String(PAGE/h); }
+    else {
+      var ex = doc.querySelector('.ex'), pex = pd.querySelector('.ex');
+      if(ex && pex){ ex.style.minHeight = (pex.getBoundingClientRect().height + (PAGE - h)) + 'px'; }
+    }
+    probe.remove();
+    doc.style.pageBreakInside = 'avoid'; doc.style.breakInside = 'avoid';
+  }
+  function printRec(rec, secrets){ renderTrainingApprovalPrintArea(buildPrint(rec, secrets||{})); fitA4(); }
   window.scPrintRec = function(id){
     var r = list().find(function(x){ return x.id===id; }); if(!r) return;
     toast('พิมพ์ซ้ำ: ค่าจ้าง/ค่าตอบแทนไม่ได้ถูกบันทึกไว้ในระบบ จะเป็นช่องว่างให้เขียนเอง');

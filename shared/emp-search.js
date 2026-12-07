@@ -16,10 +16,47 @@
   document.addEventListener('DOMContentLoaded', function(){ document.body.appendChild(pop); });
   if (document.body) document.body.appendChild(pop);
 
+  /* ดัชนีพนักงาน: รหัส/ชื่อ → ชื่อเล่น ชื่อจริง (จาก DB ในหน้าหลัก หรือดึงจาก hr_db ตามสิทธิ์ล็อกอินเดียวกัน) */
+  var SB_URL='https://zkqewnwulnugbhndtnkr.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0', TOKEN_KEY='sb-zkqewnwulnugbhndtnkr-auth-token', CACHE_KEY='hru_emp_index_v1';
+  var idx = null, idxN = -1;
+  function hrDB(){ try{ return (typeof DB!=='undefined' && DB) ? DB : window.DB; }catch(e){ return window.DB; } }
+  function strip(n){ return String(n||'').replace(/^(นาย|นางสาว|นาง|น\.ส\.|คุณ)\s*/,'').trim(); }
+  function mkIdx(list){
+    var m = {}; list.forEach(function(e){
+      var code = String(e.empCode||e.code||'').trim(), name = String(e.fullName||e.name||'').trim(), nick = String(e.nickname||e.nick||'').trim();
+      var extra = [code, nick, strip(name).split(/\s+/)[0], e.nickEn||''].filter(Boolean).join(' ');
+      if(code) m[code.toLowerCase()] = extra; if(name) m[name.toLowerCase()] = extra;
+    }); return m;
+  }
+  function getIdx(){
+    var list = hrDB() && hrDB().employees;
+    if(list && list.length){ if(idx && idxN===list.length && idx.__local) return idx; idx = mkIdx(list); idx.__local = true; idxN = list.length; return idx; }
+    return idx;
+  }
+  function loadRemote(){
+    if(hrDB() && hrDB().employees && hrDB().employees.length) return;
+    try{ var c = JSON.parse(sessionStorage.getItem(CACHE_KEY)||'null'); if(c && Date.now()-c.t < 600000){ idx = mkIdx(c.list); return; } }catch(e){}
+    var tok; try{ tok = JSON.parse(localStorage.getItem(TOKEN_KEY)||'null'); }catch(e){}
+    if(!tok || !tok.access_token || !window.fetch) return;
+    fetch(SB_URL+'/rest/v1/hr_db?id=eq.main&select=employees:data->employees', {headers:{apikey:SB_KEY, Authorization:'Bearer '+tok.access_token}})
+      .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+        var emps = j && j[0] && j[0].employees; if(!emps || !emps.length) return;
+        var list = emps.map(function(e){ return {code:e.empCode, name:e.fullName, nick:e.nickname, nickEn:e.nickEn}; });
+        try{ sessionStorage.setItem(CACHE_KEY, JSON.stringify({t:Date.now(), list:list})); }catch(e){}
+        idx = mkIdx(list);
+      }).catch(function(){});
+  }
+  function extraFor(o){
+    var m = getIdx(); if(!m) return '';
+    var keys = [String(o.value||'').toLowerCase()].concat(o.text.split(/\s*[·\-–()]\s*/).map(function(x){ return x.trim().toLowerCase(); }));
+    for(var i=0;i<keys.length;i++){ if(keys[i] && m[keys[i]]) return m[keys[i]]; }
+    var codes = o.text.match(/[A-Za-z]{2,5}\d{2,}/g)||[]; for(var j=0;j<codes.length;j++){ if(m[codes[j].toLowerCase()]) return m[codes[j].toLowerCase()]; }
+    return '';
+  }
   var dbNames = null;
   function empNamesFromDB(){
     try{
-      var list = (window.DB && window.DB.employees) || null; if(!list || !list.length) return null;
+      var list = (hrDB() && hrDB().employees) || null; if(!list || !list.length) return null;
       if (dbNames && dbNames.n === list.length) return dbNames.set;
       var set = {}; list.forEach(function(e){ if(e.fullName) set[String(e.fullName).trim()] = 1; if(e.empCode) set[String(e.empCode).trim()] = 1; });
       dbNames = {n:list.length,set:set}; return set;
@@ -39,7 +76,7 @@
     if(opts.length < 6) return false;
     var codeLike = opts.filter(function(o){ return CODE_RE.test(o.text) || /\(\s*[A-Za-z]{2,5}\d{2,}\s*\)/.test(o.text) || /[A-Za-z]{2,5}\d{2,}\s*[·\-–]/.test(o.text); }).length;
     if(codeLike/opts.length >= .6) return true;
-    var names = empNamesFromDB();
+    var names = empNamesFromDB() || (getIdx() ? getIdx() : null);
     if(names){
       var hit = opts.filter(function(o){ var t=o.text.trim(); if(names[t]) return true; var m=t.split(/\s*[·\-–(]\s*/); return m.some(function(x){ return names[x.trim()]; }); }).length;
       if(hit/opts.length >= .6) return true;
@@ -58,8 +95,8 @@
   }
   function render(state, q){
     var toks = q.toLowerCase().split(/\s+/).filter(Boolean);
-    items = Array.prototype.slice.call(state.sel.options).map(function(o,i){ return {i:i,t:o.text.trim(),v:o.value,d:o.disabled}; })
-      .filter(function(x){ if(x.d) return false; var s = x.t.toLowerCase(); return toks.every(function(k){ return s.indexOf(k)>=0; }); }).slice(0,200);
+    items = Array.prototype.slice.call(state.sel.options).map(function(o,i){ return {i:i,t:o.text.trim(),v:o.value,d:o.disabled,x:extraFor(o)}; })
+      .filter(function(x){ if(x.d) return false; var s = (x.t+' '+x.x).toLowerCase(); return toks.every(function(k){ return s.indexOf(k)>=0; }); }).slice(0,200);
     pop.innerHTML = '';
     if(!items.length){ var n = document.createElement('div'); n.className='none'; n.textContent='ไม่พบรายชื่อที่ตรงกับ "'+q+'"'; pop.appendChild(n); hi=-1; }
     items.forEach(function(x,k){
@@ -124,10 +161,12 @@
     if(!pending && roots.length){ pending = true; setTimeout(function(){ pending=false; var r = roots; roots=[]; r.forEach(function(n){ if(n.isConnected) scan(n); }); }, 60); }
   }).observe(document.documentElement,{childList:true,subtree:true});
   // เก็บตกกรณีโค้ดเดิมตั้งค่า select.value เอง หรือเติมตัวเลือกทีหลัง
-  setInterval(function(){
+  var tries=0; setInterval(function(){
+    if(!idx && tries++<20) { try{ loadRemote(); }catch(e){} }
     var all = document.querySelectorAll('select');
     Array.prototype.forEach.call(all, function(s){ if(s.__es){ if(!s.__es.inp.isConnected){ s.__es=null; s.style.display=''; } else sync(s.__es); } else { try{ if(isEmpSelect(s)) enhance(s); }catch(e){} } });
   }, 1500);
   window.addEventListener('resize', closePop); window.addEventListener('scroll', function(e){ if(active && !pop.contains(e.target)) closePop(); }, true);
+  loadRemote();
   if(document.readyState!=='loading') scan(document); else document.addEventListener('DOMContentLoaded', function(){ scan(document); });
 })();
