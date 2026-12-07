@@ -10756,7 +10756,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   };
   var DEF_SIGNER = { CMN:{name:'',title:'กรรมการผู้จัดการ'}, CIL:{name:'',title:'กรรมการผู้จัดการ'} };
   /* ข้อมูลนิติบุคคล (ใช้ในสัญญาเก็บรักษาความลับ) — แก้ได้ที่ "แก้ไขแม่แบบ / ผู้ลงนาม" */
-  var DEF_CO_INFO = { CMN:{regNo:'',address:''}, CIL:{regNo:'0105559047642',address:'47 ซ.สุขุมวิท 60/1 แขวงพระโขนงใต้ เขตพระโขนง กรุงเทพมหานคร'} };
+  var DEF_CO_INFO = { CMN:{regNo:'0655556000853',address:'143/3 ม.8 ต.บ้านยาง อ.เมือง จ.นครปฐม 73000'}, CIL:{regNo:'0105559047642',address:'47 ซ.สุขุมวิท 60/1 แขวงพระโขนงใต้ เขตพระโขนง กรุงเทพมหานคร'} };
   var DEF_WORK = { hours:'วันจันทร์ ถึง วันเสาร์ ตั้งแต่เวลา 08.30 – 17.30 น.', dayOff:'วันอาทิตย์', breakTime:'12.00 – 13.00 น.', workplace:'กรุงเทพมหานคร หรือ สำนักงานที่นครปฐม หรือ สาขาอื่น ๆ ของบริษัท', signPlace:'กรุงเทพมหานคร' };
 
   function settings(){ DB.settings = DB.settings||{}; var s = DB.settings.docTemplates = DB.settings.docTemplates||{}; s.signer = s.signer||{}; return s; }
@@ -10883,13 +10883,19 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       ? '<table class="sig"><tr>'+box(vars.signerName===BLANK?'':vars.signerName,'ผู้เปิดเผยข้อมูล','เพื่อและในนาม '+co.th)+box(empTitleName.indexOf('(')===0?f.empName:empTitleName,'ผู้รับข้อมูล')+'</tr></table>'
       : '<table class="sig"><tr>'+box(vars.signerName===BLANK?'':vars.signerName,'บริษัทฯ',vars.signerTitle)+box(empTitleName.indexOf('(')===0?f.empName:empTitleName,'พนักงาน')+'</tr>'
         +'<tr>'+box(f.witness1,'พยาน')+box(f.witness2,'พยาน')+'</tr></table>';
-    return body+sig;
+    /* หัวกระดาษแยกบริษัท (doc-assets/letterhead-CMN.png / -CIL.png) อยู่ใน thead → พิมพ์ซ้ำทุกหน้า */
+    var lh = location.origin + '/doc-assets/letterhead-' + (f.company==='CIL'?'CIL':'CMN') + '.png';
+    return '<table class="pg"><thead><tr><td><div class="lh"><img src="'+attr(lh)+'" alt="'+attr(co.th)+'"></div></td></tr></thead><tbody><tr><td>'+body+sig+'</td></tr></tbody></table>';
   }
-  var PRINT_CSS = '@page{size:A4;margin:18mm 20mm}body{font-family:"Sarabun","Tahoma",sans-serif;font-size:15px;line-height:1.65;color:#000}h1{font-size:20px;text-align:center;margin:0 0 10px}p{margin:0 0 6px;text-align:justify}p.c{text-align:center}p.r{text-align:right;margin-bottom:10px}p.i{text-indent:2.5em}p.s{padding-left:2.5em;text-indent:1.5em}p.h{margin-top:10px}table.sig{width:100%;margin-top:30px;border-collapse:collapse;page-break-inside:avoid}table.sig td{width:50%;text-align:center;padding:18px 6px;vertical-align:top}table.sig .d{color:#333}';
+  var PRINT_CSS = 'table.pg{width:100%;border-collapse:collapse}table.pg>thead>tr>td,table.pg>tbody>tr>td{padding:0}.lh{margin:0 0 12px}.lh img{display:block;width:100%;height:auto}@page{size:A4;margin:10mm 16mm 16mm}body{font-family:"Sarabun","Tahoma",sans-serif;font-size:15px;line-height:1.65;color:#000}h1{font-size:20px;text-align:center;margin:0 0 10px}p{margin:0 0 6px;text-align:justify}p.c{text-align:center}p.r{text-align:right;margin-bottom:10px}p.i{text-indent:2.5em}p.s{padding-left:2.5em;text-indent:1.5em}p.h{margin-top:10px}table.sig{width:100%;margin-top:30px;border-collapse:collapse;page-break-inside:avoid}table.sig td{width:50%;text-align:center;padding:18px 6px;vertical-align:top}table.sig .d{color:#333}';
   function printDoc(title, body){
     var w = window.open('','_blank'); if(!w){ toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up'); return; }
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet"><style>'+PRINT_CSS+'</style></head><body>'+body+'</body></html>');
-    w.document.close(); setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} }, 700);
+    w.document.close();
+    /* รอรูปหัวกระดาษและฟอนต์โหลดก่อนสั่งพิมพ์ (สูงสุด 4 วินาที) */
+    var t0 = Date.now();
+    (function go(){ var imgs = Array.from(w.document.images||[]); if(imgs.some(function(i){ return !i.complete; }) && Date.now()-t0 < 4000) return setTimeout(go, 150);
+      setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} }, 400); })();
   }
   function readForm(kind){
     return { company:val('ct_co')||'CMN', empCode:val('ct_emp'), prefix:val('ct_pre'), empName:val('ct_name'), age:val('ct_age'), idNumber:val('ct_id'), address:val('ct_addr'), position:val('ct_pos'), department:val('ct_dept'),
