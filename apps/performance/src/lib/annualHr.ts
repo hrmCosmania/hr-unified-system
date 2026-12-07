@@ -37,6 +37,8 @@ export interface HrApi {
   setPerson(planId: string, patch: PersonPatch): Promise<{ weight2: number }>;
   saveForm(planId: string, slot: 1 | 2, form: AnnualForm, submit: boolean): Promise<SaveResult>;
   reopen(planId: string, slot: 1 | 2): Promise<boolean>;
+  /** ล้างคะแนนกลับเป็นแบบฟอร์มเปล่า (planId ว่าง = ทุกฉบับในรอบ, slot ว่าง = ทั้ง 2 ผู้ประเมิน) — คืนจำนวนฉบับที่ล้าง */
+  resetForms(planId?: string | null, slot?: 1 | 2 | null): Promise<number>;
   importPortal(year?: number): Promise<ImportResult>;
   /** ทะเบียนพนักงาน + กรอบสมรรถนะ/KPI จากแอปหลัก (ใช้สร้างแบบฟอร์มของคนที่ดึงเข้ารอบ) */
   roster(): Promise<Roster>;
@@ -132,6 +134,7 @@ function realApi(): HrApi {
     setPerson: (planId, patch) => rpc<{ weight2: number }>("annual_hr_set_person", { p_plan: planId, p_patch: patch }),
     saveForm: (planId, slot, form, submit) => rpc<SaveResult>("annual_hr_save_form", { p_plan: planId, p_slot: slot, p_form: form, p_submit: submit }),
     async reopen(planId, slot) { return !!(await rpc<{ reopened: boolean }>("annual_hr_reopen", { p_plan: planId, p_slot: slot })).reopened; },
+    async resetForms(planId, slot) { return (await rpc<{ reset: number }>("annual_hr_reset_forms", { p_plan: planId ?? null, p_slot: slot ?? null })).reset; },
     importPortal: (year) => rpc<ImportResult>("annual_import_portal", { p_year: year ?? null }),
     async roster() {
       const { data, error } = await sb.schema("public").from("hr_db").select("employees:data->employees, comps:data->competencies, kpis:data->kpiDefinitions, dict:data->competencyDictionary").eq("id", "main").maybeSingle();
@@ -277,6 +280,16 @@ function demoApi(): HrApi {
       if (!f || f.status !== "submitted") return false;
       f.status = "draft"; f.submitted_at = null; f.updated_at = new Date().toISOString(); f.updated_by = "hr";
       return true;
+    },
+    async resetForms(planId, slot) {
+      await wait();
+      if (settings.phase === 4) throw new Error("รอบนี้ประกาศผลแล้ว (ขั้นตอน 4) — เปลี่ยนขั้นตอนกลับก่อนจึงล้างคะแนนได้");
+      let n = 0;
+      people.filter((p) => !planId || p.plan_id === planId).forEach((p) => p.forms.forEach((f) => {
+        if ((slot && f.slot !== slot) || (f.status === "none" && !f.updated_at)) return;
+        f.form = JSON.parse(JSON.stringify(skeleton(p.info.level || "O1"))); f.status = "none"; f.updated_at = null; f.updated_by = null; f.submitted_at = null; n++;
+      }));
+      return n;
     },
     async importPortal() { await wait(500); imported = true; return { year, cycle_id: "demo-cycle", items: people.filter((p) => p.forms.length).length, skipped_items: 0, flags: 1, skipped_flags: 0 }; },
     async accounts() { await wait(); void imported; return JSON.parse(JSON.stringify(accounts)); },

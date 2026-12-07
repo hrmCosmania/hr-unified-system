@@ -11822,8 +11822,8 @@ function flash(msg) {
   clearTimeout(flashTimer); flashTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 const COMP_TYPE_PILL = { Core: ['blue', 'Core'], Functional: ['green', 'Functional'], Managerial: ['amber', 'Managerial'] };
-const CORE_FALLBACK = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06'];
-const CORE_WEIGHTS = [17, 17, 17, 17, 16, 16];
+/* ไม่มีกรอบตามรหัสตำแหน่ง = Core 2570 (CC70) 5 ข้อตามกลุ่มระดับ P = S1–S3, O = O1–O2, M = O3/M1 ขึ้นไป · ข้อละ 20 · คาดหวังระดับ 4 (เหมือน GrowTogether annualRoster.ts) */
+function coreFallback(level) { const l = String(level || '').split(',')[0].trim().toUpperCase(); const g = l.startsWith('S') ? 'P' : (l === 'O1' || l === 'O2' || !l) ? 'O' : 'M'; return [1, 2, 3, 4, 5].map((i) => 'CC70-0' + i + '-' + g); }
 
 /* ---------- ข้อมูล / ที่เก็บ (DB.annualAppraisal) ---------- */
 function defaultSettings(year) {
@@ -11983,7 +11983,7 @@ function planFor(p) {
     matchedKpi: kp.length > 0,
     comps: comps.length
       ? comps.map((c) => ({ id: c.code, type: c.type, name: c.name || compInfo(c.code).th, weight: Number(c.weight) || 0, expected: Number(c.expectedLevel) || '', rating: '' }))
-      : CORE_FALLBACK.map((id, i) => ({ id, type: 'Core', name: compInfo(id).th, weight: CORE_WEIGHTS[i], expected: 3, rating: '' })),
+      : coreFallback(p.level).map((id) => ({ id, type: 'Core', name: compInfo(id).th, weight: 20, expected: 4, rating: '' })),
     kpis: kp.length ? kp.map((k) => ({ code: k.code, name: k.name, weight: Number(k.weight) || 0, rating: '' })) : [1, 2, 3].map(() => ({ code: '', name: '', weight: '', rating: '' })),
   };
 }
@@ -12130,15 +12130,26 @@ function summaryHTML(p) {
     + chk(Math.abs(own.kpi.weightSum - 100) < 0.001, 'น้ำหนัก KPI รวม ' + fmtN(own.kpi.weightSum) + '% (ต้องเท่ากับ 100%)') + '</ul>'
     + (r.ready ? '<div class="ap-note" style="margin-top:10px;font-size:13px">' + ico('info', 'sm') + '<div>โบนัส: ' + (r.bonusEligible ? '<b>มีสิทธิ์</b> (เกรด C ขึ้นไป)' : '<b>ไม่มีสิทธิ์</b> — ' + E(r.bonusReasons.join(', '))) + '<br>ปรับเงินเดือน: ' + (r.raiseEligible ? '<b>มีสิทธิ์</b>' : '<b>ไม่มีสิทธิ์</b> — ' + E(r.raiseReasons.join(', '))) + '</div></div>' : '');
 }
+const COMP_GROUP_ORDER = ['Core', 'Functional', 'Managerial'];
+const COMP_GROUP_LABEL = { Core: 'Core Competency', Functional: 'Functional Competency', Managerial: 'Managerial Competency' };
+/* แบ่งสมรรถนะเป็นกลุ่ม Core → Functional → Managerial → อื่น ๆ (คง index เดิมไว้ใช้บันทึกคะแนน) */
 function compRowsHTML(dis) {
-  return form.comps.map((c, i) => {
-    const info = compInfo(c.id), tp = COMP_TYPE_PILL[c.type] || ['gray', c.type || ''];
-    return '<div class="ap-comp"><div class="ap-comphead"><div><span class="ap-pill ' + tp[0] + '">' + E(tp[1]) + '</span> <span class="t">' + E(c.name || info.th) + '</span> <small class="ap-muted">' + E(info.en) + '</small></div>'
+  const groups = new Map();
+  form.comps.forEach((c, i) => { const t = COMP_GROUP_ORDER.find((g) => g.toLowerCase() === String(c.type || '').trim().toLowerCase()) || String(c.type || '').trim() || 'อื่น ๆ'; if (!groups.has(t)) groups.set(t, []); groups.get(t).push(i); });
+  const rank = (t) => { const n = COMP_GROUP_ORDER.indexOf(t); return n < 0 ? COMP_GROUP_ORDER.length : n; };
+  return [...groups.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([t, idx]) => {
+    const tp = COMP_TYPE_PILL[t] || ['gray', t], w = idx.reduce((s, i) => s + (Number(form.comps[i].weight) || 0), 0);
+    return '<div class="ap-compgroup"><div class="ap-comphead" style="margin:6px 0 8px"><div><span class="ap-pill ' + tp[0] + '">' + E(COMP_GROUP_LABEL[t] || t) + '</span> <small class="ap-muted">' + idx.length + ' ข้อ · น้ำหนักรวม ' + fmtN(w) + '%</small></div></div>'
+      + idx.map((i) => compRowHTML(form.comps[i], i, dis)).join('') + '</div>';
+  }).join('');
+}
+function compRowHTML(c, i, dis) {
+    const info = compInfo(c.id);
+    return '<div class="ap-comp"><div class="ap-comphead"><div><span class="t">' + E(c.name || info.th) + '</span> <small class="ap-muted">' + E(info.en) + '</small></div>'
       + '<div class="ap-chips"><span class="ap-pill gray">น้ำหนัก ' + fmtN(c.weight) + '%</span><span class="ap-pill blue" title="ระดับความสามารถที่ตำแหน่งนี้คาดหวัง">คาดหวังระดับ ' + (c.expected || '-') + '</span></div></div>'
       + '<div class="h">' + E(info.def) + '</div>'
       + '<div class="ap-rating" role="radiogroup" aria-label="' + A(c.name) + '">' + [1, 2, 3, 4, 5].map((v) => '<label><input type="radio" name="rc-' + i + '" data-in="rating" data-k="comps" data-i="' + i + '" value="' + v + '"' + (+c.rating === v ? ' checked' : '') + (dis ? ' disabled' : '') + '><span class="' + (c.expected === v ? 'exp' : '') + '"><b>' + v + '</b>' + RATING_LABELS[v] + '</span></label>').join('') + '</div>'
       + (info.lv.some(Boolean) ? '<details><summary>ดูพฤติกรรมที่คาดหวังแต่ละระดับ</summary><ol class="ap-lv">' + info.lv.map((t, j) => t ? '<li class="' + (c.expected === j + 1 ? 'exp' : '') + '"><b>ระดับ ' + (j + 1) + ':</b> ' + E(t) + '</li>' : '').join('') + '</ol></details>' : '') + '</div>';
-  }).join('');
 }
 function kpiRowsHTML(dis, p) {
   return form.kpi.map((k, i) => {

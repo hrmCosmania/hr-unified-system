@@ -45,10 +45,11 @@ test('buildPlan: ใช้กรอบตามรหัสตำแหน่ง
   assert.deepEqual(p.kpi.map((k) => k.code), ['K1', 'K2'])
   assert.deepEqual((p.kpi[1] as any).r, ['a', 'b', 'c', 'd', 'e']); assert.equal((p.kpi[1] as any).target, '<2%')
 })
-test('buildPlan: ไม่มีกรอบ = สมรรถนะหลัก 6 ข้อ (น้ำหนักรวม 100) + KPI ว่าง 3 แถวให้กรอกเอง', () => {
+test('buildPlan: ไม่มีกรอบ = Core 2570 (CC70) 5 ข้อตามกลุ่มระดับ (น้ำหนักรวม 100) + KPI ว่าง 3 แถวให้กรอกเอง', () => {
   const p = R.buildPlan({ empCode: 'T', jobCode: '' }, { competencies: [], kpis: [], dict: [] })
-  assert.equal(p.comps.length, 6); assert.equal(p.comps.reduce((s, c) => s + Number(c.weight), 0), 100)
-  assert.ok(p.comps.every((c) => c.expected === 3 && c.rating === ''))
+  assert.equal(p.comps.length, 5); assert.equal(p.comps.reduce((s, c) => s + Number(c.weight), 0), 100)
+  assert.ok(p.comps.every((c) => c.expected === 4 && c.rating === '' && /^CC70-0[1-5]-O$/.test(c.id)))
+  assert.deepEqual(['S2', 'O2', 'O3', 'M1', 'D1', 'C'].map((l) => R.coreGroup(l)), ['P', 'O', 'M', 'M', 'M', 'M'])
   assert.equal(p.kpi.length, 3); assert.ok(p.kpi.every((k) => k.code === '' && k.weight === ''))
 })
 test('buildItem: ข้อมูลพนักงานและคะแนนเต็มตามระดับ', () => {

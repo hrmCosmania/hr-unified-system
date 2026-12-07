@@ -13,7 +13,7 @@ export interface AnnualInfo {
   name: string; nick?: string; position?: string; dept?: string; company?: string; level: string; levelName?: string;
   hireDate?: string; jobId?: string; compMax: number; kpiMax: number; behaviorMax: number;
 }
-export interface CompRow { id?: string; name: string; weight: number | string; expected?: number | string; rating: number | string; def?: string; lv?: string[] }
+export interface CompRow { id?: string; type?: string; name: string; weight: number | string; expected?: number | string; rating: number | string; def?: string; lv?: string[] }
 export interface KpiRow { code?: string; name: string; weight: number | string; rating: number | string; target?: string; formula?: string; r?: string[] }
 export interface AnnualForm { comps: CompRow[]; kpi: KpiRow[]; strengths: string; develop: string; comment: string }
 export type FormStatus = "none" | "draft" | "submitted";
@@ -69,9 +69,20 @@ function realApi(): AnnualApi {
   };
 }
 
+/** กลุ่มสมรรถนะตามลำดับที่แสดง: Core → Functional → Managerial (ระดับจัดการขึ้นไป) → อื่น ๆ · คงลำดับเดิมในกลุ่มและเก็บ index เดิมไว้ใช้บันทึก */
+const COMP_GROUPS = ["Core", "Functional", "Managerial"] as const;
+export const COMP_GROUP_LABEL: Record<string, string> = { Core: "Core Competency", Functional: "Functional Competency", Managerial: "Managerial Competency" };
+export function groupComps(comps: CompRow[]): { type: string; label: string; rows: { row: CompRow; i: number }[] }[] {
+  const key = (t?: string) => COMP_GROUPS.find((g) => g.toLowerCase() === String(t ?? "").trim().toLowerCase()) ?? (String(t ?? "").trim() || "อื่น ๆ");
+  const map = new Map<string, { row: CompRow; i: number }[]>();
+  comps.forEach((row, i) => { const k = key(row.type); map.set(k, [...(map.get(k) ?? []), { row, i }]); });
+  const rank = (k: string) => { const n = COMP_GROUPS.indexOf(k as (typeof COMP_GROUPS)[number]); return n < 0 ? COMP_GROUPS.length : n; };
+  return [...map.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([type, rows]) => ({ type, label: COMP_GROUP_LABEL[type] ?? type, rows }));
+}
+
 /* ---------- ตัวอย่าง (?demo=1) ---------- */
 export const demoComps = (n: number): CompRow[] => ["การมุ่งผลสัมฤทธิ์", "การทำงานเป็นทีม", "การสื่อสาร", "ความรับผิดชอบ", "การเรียนรู้และพัฒนาตนเอง", "การบริการลูกค้า"].slice(0, n).map((name, i) => ({
-  id: "C0" + (i + 1), name, weight: i < 4 ? 17 : 16, expected: 3, rating: "", def: "ตัวอย่างคำอธิบายสมรรถนะ " + name,
+  id: "C0" + (i + 1), type: i < 3 ? "Core" : i < 5 ? "Functional" : "Managerial", name, weight: i < 4 ? 17 : 16, expected: 3, rating: "", def: "ตัวอย่างคำอธิบายสมรรถนะ " + name,
   lv: ["ต่ำกว่ามาตรฐาน", "ต้องปรับปรุง", "ตามมาตรฐาน", "ดีมาก", "ดีเยี่ยม"],
 }));
 export const demoKpis: KpiRow[] = [
