@@ -10938,7 +10938,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var form = document.querySelector('#ctModal .ct-form');
     if(form) form.insertAdjacentHTML('beforebegin', '<div class="ct-warn" style="margin-bottom:10px">เงินเดือน เลขบัตรประชาชน และที่อยู่ ไม่ได้เก็บไว้ในระบบ (ข้อมูลส่วนบุคคล) — กรอกใหม่ก่อนพิมพ์ ถ้าเว้นว่างจะเป็นช่องให้เขียนเอง'+(d.status==='ลงนามแล้ว'?'<br><b>เอกสารนี้ลงนามแล้ว</b> — บันทึกการแก้ไขจะเปลี่ยนสถานะกลับเป็น "ร่าง" เพื่อพิมพ์ลงนามใหม่ (ไฟล์ที่แนบไว้ยังอยู่)':'')+'</div>');
   };
-  /* ---------- ส่งผู้สมัครที่ทำสัญญาแล้วเข้าฐานข้อมูลพนักงาน (รันรหัสต่อจากรหัสล่าสุด) ---------- */
+  /* ---------- ส่งผู้สมัครที่ทำสัญญาแล้วเข้าฐานข้อมูลพนักงาน (HR ระบุรหัสเอง · แสดงรหัสล่าสุดในระบบเป็นข้อมูลอ้างอิง) ---------- */
   var DEF_PREFIX = { CMN:'CB', CIL:'CIL' };
   function isNewHire(d){ return d.kind!=='nda' && !(d.empCode && (DB.employees||[]).some(function(e){ return e.empCode===d.empCode; })); }
   function codeParts(c){ var m = String(c||'').trim().toUpperCase().match(/^([A-Z]+)-?(\d+)$/); return m ? { pre:m[1], n:+m[2], w:m[2].length } : null; }
@@ -10962,8 +10962,8 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     modal('<h3 style="margin-top:0">👤 ส่งเข้าฐานข้อมูลพนักงาน</h3>'
       +'<div class="sub" style="margin-bottom:10px">'+esc(d.empName)+' · '+esc((KINDS[d.kind]||{}).label||'')+' · '+esc(co)+'</div>'
       +'<div class="ct-form">'
-      +'<div><label>ชุดรหัส</label><select id="te_pre" onchange="ctToEmpCode()">'+prefixesOf(co).map(function(p){ return '<option'+(p===pre?' selected':'')+'>'+esc(p)+'</option>'; }).join('')+'</select></div>'
-      +'<div><label>รหัสพนักงาน (รันต่อจากรหัสล่าสุด — แก้ได้)</label><input id="te_code" value="'+attr(nextCode(pre))+'"></div>'
+      +'<div class="full"><label>รหัสพนักงาน * (ระบุเอง — ตรวจกับทะเบียนพนักงาน/เงินเดือนก่อน)</label><input id="te_code" placeholder="เช่น '+attr(pre)+'xxx" autocomplete="off">'
+      +'<div class="small">รหัสล่าสุดที่มีในระบบ: '+prefixesOf(co).map(function(p){ var n = nextCode(p), c = codeParts(n); return c.n>1 ? esc(p+String(c.n-1).padStart(c.w,'0')) : ''; }).filter(Boolean).join(' · ')+'</div></div>'
       +'<div><label>ชื่อ-นามสกุล</label><input id="te_name" value="'+attr(d.empName)+'"></div>'
       +'<div><label>ชื่อเล่น</label><input id="te_nick"></div>'
       +'<div><label>ตำแหน่ง</label><input id="te_pos" value="'+attr(sn.position||'')+'"></div>'
@@ -10978,11 +10978,10 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       +'</div><div class="ct-warn" style="margin-top:10px">ฝ่าย หัวหน้างาน Job Code และระดับ — เพิ่มต่อได้ที่หน้าพนักงานหลังส่งแล้ว</div>'
       +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn-ghost" onclick="ctClose()">ยกเลิก</button><button class="btn-primary" onclick="ctToEmpSave(\''+attr(id)+'\')">บันทึกเข้าฐานข้อมูลพนักงาน</button></div>');
   };
-  window.ctToEmpCode = function(){ var el = document.getElementById('te_code'); if(el) el.value = nextCode(val('te_pre')); };
   window.ctToEmpSave = function(id){
     var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
     var code = val('te_code').toUpperCase(), name = val('te_name');
-    if(!code || !name){ toast('กรุณากรอกรหัสพนักงานและชื่อ-นามสกุล'); return; }
+    if(!code || !name){ toast('กรุณาระบุรหัสพนักงานและชื่อ-นามสกุล'); var c = document.getElementById(code?'te_name':'te_code'); if(c) c.focus(); return; }
     DB.employees = DB.employees||[];
     if(DB.employees.some(function(e){ return String(e.empCode).toUpperCase()===code; })){ toast('รหัส "'+code+'" ถูกใช้แล้ว — ใช้รหัสอื่น'); return; }
     var rec = { empCode:code, fullName:name, nickname:val('te_nick'), company:d.company||'CMN', employmentType:val('te_type')||'ประจำ', contractEndDate:val('te_end'),
