@@ -10815,7 +10815,11 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   window.ctNew = function(kind){
     editingId = null;
     var emps = employees().slice().sort(function(a,b){ return String(b.startDate||'').localeCompare(String(a.startDate||'')); });
-    var opts = '<option value="">— กรอกเอง (ผู้สมัครที่ยังไม่อยู่ในระบบ) —</option>'+emps.map(function(e){ return '<option value="'+attr(e.empCode)+'">'+esc(e.fullName)+' ('+esc(e.empCode)+(e.startDate?' · เริ่ม '+esc(e.startDate):'')+')</option>'; }).join('');
+    var empOpts = emps.map(function(e){ return '<option value="'+attr(e.empCode)+'">'+esc(e.fullName)+' ('+esc(e.empCode)+(e.startDate?' · เริ่ม '+esc(e.startDate):'')+')</option>'; }).join('');
+    /* NDA: ผู้สมัครที่ทำสัญญาจ้างไว้แล้ว (ยังไม่อยู่ในฐานข้อมูลพนักงาน) ขึ้นเป็นตัวเลือกแรก พร้อมข้อมูลที่กรอกไว้ในสัญญาจ้าง */
+    var cands = kind==='nda' ? (DB.contractDocs||[]).filter(isNewHire).sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); }) : [];
+    var opts = '<option value="">— กรอกเอง (ผู้สมัครที่ยังไม่อยู่ในระบบ) —</option>'
+      +(cands.length ? '<optgroup label="ผู้สมัครที่ทำสัญญาจ้างแล้ว">'+cands.map(function(d){ var sn = d.snap||{}; return '<option value="doc:'+attr(d.id)+'">'+esc(d.empName)+' ('+esc(d.company)+(sn.position?' · '+esc(sn.position):'')+(sn.startDate?' · เริ่ม '+esc(sn.startDate):'')+')</option>'; }).join('')+'</optgroup><optgroup label="พนักงาน">'+empOpts+'</optgroup>' : empOpts);
     modal('<h3 style="margin-top:0">'+KINDS[kind].icon+' สร้าง'+KINDS[kind].label+'</h3>'
       +'<div class="ct-form">'
       +'<div class="full"><label>เลือกพนักงาน (ใหม่สุดอยู่บนสุด)</label><select id="ct_emp" onchange="ctFill()">'+opts+'</select></div>'
@@ -10847,6 +10851,12 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   window.ctFill = function(coOnly){
     var code = val('ct_emp'), e = (DB.employees||[]).find(function(x){ return x.empCode===code; });
     var set = function(id,v){ var el = document.getElementById(id); if(el) el.value = v==null?'':v; };
+    var doc = code.indexOf('doc:')===0 && (DB.contractDocs||[]).find(function(x){ return 'doc:'+x.id===code; });
+    if(doc && !coOnly){
+      var sn = doc.snap||{};
+      set('ct_co', doc.company||'CMN'); set('ct_pre', sn.prefix); set('ct_name', doc.empName); set('ct_age', sn.age); set('ct_id', sn.idNumber); set('ct_addr', sn.address);
+      set('ct_pos', sn.position); set('ct_dept', sn.department); set('ct_start', sn.startDate);
+    }
     if(e && !coOnly){
       set('ct_co', e.company||'CMN'); set('ct_name', e.fullName); set('ct_id', e.idNumber||''); set('ct_pos', e.position); set('ct_dept', e.department);
       set('ct_start', (e.startDate||'').slice(0,10)); set('ct_prob', e.probationDays||120); set('ct_end', (e.contractEndDate||'').slice(0,10));
@@ -10885,9 +10895,9 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
         +'<tr>'+box(f.witness1,'พยาน')+box(f.witness2,'พยาน')+'</tr></table>';
     /* หัวกระดาษแยกบริษัท (doc-assets/letterhead-CMN.png / -CIL.png) อยู่ใน thead → พิมพ์ซ้ำทุกหน้า */
     var lh = location.origin + '/doc-assets/letterhead-' + (f.company==='CIL'?'CIL':'CMN') + '.png';
-    return '<table class="pg"><thead><tr><td><div class="lh"><img src="'+attr(lh)+'" alt="'+attr(co.th)+'"></div></td></tr></thead><tbody><tr><td>'+body+sig+'</td></tr></tbody></table>';
+    return '<table class="pg"><thead><tr><td><div class="lh"><img src="'+attr(lh)+'" alt="'+attr(co.th)+'"></div></td></tr></thead><tbody><tr><td>'+body+'<div class="sigwrap">'+sig+'</div></td></tr></tbody></table>';
   }
-  var PRINT_CSS = 'table.pg{width:100%;border-collapse:collapse}table.pg>thead>tr>td,table.pg>tbody>tr>td{padding:0}.lh{margin:0 0 12px}.lh img{display:block;width:100%;height:auto}@page{size:A4;margin:10mm 16mm 16mm}body{font-family:"Sarabun","Tahoma",sans-serif;font-size:15px;line-height:1.65;color:#000}h1{font-size:20px;text-align:center;margin:0 0 10px}p{margin:0 0 6px;text-align:justify}p.c{text-align:center}p.r{text-align:right;margin-bottom:10px}p.i{text-indent:2.5em}p.s{padding-left:2.5em;text-indent:1.5em}p.h{margin-top:10px}table.sig{width:100%;margin-top:30px;border-collapse:collapse;page-break-inside:avoid}table.sig td{width:50%;text-align:center;padding:18px 6px;vertical-align:top}table.sig .d{color:#333}';
+  var PRINT_CSS = 'table.pg{width:100%;border-collapse:collapse}table.pg>thead>tr>td,table.pg>tbody>tr>td{padding:0}.lh{margin:0 0 12px}.lh img{display:block;width:100%;height:auto}@page{size:A4;margin:10mm 16mm 16mm}body{font-family:"Sarabun","Tahoma",sans-serif;font-size:15px;line-height:1.65;color:#000}h1{font-size:20px;text-align:center;margin:0 0 10px}p{margin:0 0 6px;text-align:justify}p.c{text-align:center}p.r{text-align:right;margin-bottom:10px}p.i{text-indent:2.5em}p.s{padding-left:2.5em;text-indent:1.5em}p.h{margin-top:10px}.sigwrap{padding-top:60px;break-inside:avoid;page-break-inside:avoid}table.sig{width:100%;border-collapse:collapse}table.sig tr{break-inside:avoid}table.sig td{width:50%;text-align:center;padding:22px 6px 26px;vertical-align:top}table.sig .d{color:#333}';
   function printDoc(title, body){
     var w = window.open('','_blank'); if(!w){ toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up'); return; }
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet"><style>'+PRINT_CSS+'</style></head><body>'+body+'</body></html>');
@@ -10898,7 +10908,8 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} }, 400); })();
   }
   function readForm(kind){
-    return { company:val('ct_co')||'CMN', empCode:val('ct_emp'), prefix:val('ct_pre'), empName:val('ct_name'), age:val('ct_age'), idNumber:val('ct_id'), address:val('ct_addr'), position:val('ct_pos'), department:val('ct_dept'),
+    var pick = val('ct_emp'), fromDoc = pick.indexOf('doc:')===0 ? pick.slice(4) : '';
+    return { company:val('ct_co')||'CMN', empCode:fromDoc?'':pick, fromDoc:fromDoc, prefix:val('ct_pre'), empName:val('ct_name'), age:val('ct_age'), idNumber:val('ct_id'), address:val('ct_addr'), position:val('ct_pos'), department:val('ct_dept'),
       startDate:val('ct_start'), contractEnd:val('ct_end'), probationDays:val('ct_prob'), salary:val('ct_sal'), docDate:val('ct_date'), hours:val('ct_hours'), dayOff:val('ct_off'), breakTime:val('ct_break'), workplace:val('ct_place'), signPlace:val('ct_splace'),
       signerName:val('ct_sname'), signerTitle:val('ct_stitle'), witness1:val('ct_w1'), witness2:val('ct_w2') };
   }
@@ -10911,16 +10922,16 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     if(old && old.status==='ลงนามแล้ว' && !confirm('เอกสารนี้ลงนามแล้ว ถ้าแก้ไขต้องพิมพ์ให้ลงนามใหม่ — ต้องการแก้ไขต่อไหม?')) return;
     who().then(function(by){
       DB.contractDocs = DB.contractDocs||[];
-      var snap = { prefix:f.prefix, position:f.position, department:f.department, startDate:f.startDate, contractEnd:f.contractEnd, probationDays:f.probationDays, docDate:f.docDate, hours:f.hours, dayOff:f.dayOff, breakTime:f.breakTime, workplace:f.workplace, signPlace:f.signPlace, signerName:f.signerName, signerTitle:f.signerTitle, witness1:f.witness1, witness2:f.witness2 };
+      var snap = { idNumber:f.idNumber, address:f.address, age:f.age, prefix:f.prefix, position:f.position, department:f.department, startDate:f.startDate, contractEnd:f.contractEnd, probationDays:f.probationDays, docDate:f.docDate, hours:f.hours, dayOff:f.dayOff, breakTime:f.breakTime, workplace:f.workplace, signPlace:f.signPlace, signerName:f.signerName, signerTitle:f.signerTitle, witness1:f.witness1, witness2:f.witness2 };
       if(old){
-        Object.assign(old, { empCode:f.empCode, empName:f.empName, company:f.company, snap:snap, updatedAt:new Date().toISOString(), updatedBy:by });
+        Object.assign(old, { fromDoc:f.fromDoc||old.fromDoc||'', empCode:f.empCode, empName:f.empName, company:f.company, snap:snap, updatedAt:new Date().toISOString(), updatedBy:by });
         if(old.status==='ลงนามแล้ว'){ old.status='ร่าง'; delete old.signedAt; }
         editingId = null; saveDB();
         printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
         closeModal(); render(); toast('บันทึกการแก้ไขแล้ว'); return;
       }
       var rec = { id:uid('ctd_'), empCode:f.empCode, empName:f.empName, company:f.company, kind:kind, createdAt:new Date().toISOString(), by:by, status:'ร่าง', files:[],
-        snap:{ prefix:f.prefix, position:f.position, department:f.department, startDate:f.startDate, contractEnd:f.contractEnd, probationDays:f.probationDays, docDate:f.docDate, hours:f.hours, dayOff:f.dayOff, breakTime:f.breakTime, workplace:f.workplace, signPlace:f.signPlace, signerName:f.signerName, signerTitle:f.signerTitle, witness1:f.witness1, witness2:f.witness2 } };
+        fromDoc:f.fromDoc||'', snap:snap };
       DB.contractDocs.push(rec); saveDB();
       printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
       closeModal(); render(); toast('สร้างเอกสารแล้ว');
@@ -10933,16 +10944,16 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var set = function(k,v){ var el = document.getElementById(k); if(el && v!=null && v!=='') el.value = v; };
     var sel = document.getElementById('ct_emp');
     if(sel && d.empCode && !Array.from(sel.options).some(function(o){ return o.value===d.empCode; })){ var o = document.createElement('option'); o.value = d.empCode; o.textContent = d.empName+' ('+d.empCode+')'; sel.appendChild(o); }
-    set('ct_emp', d.empCode); set('ct_co', d.company); window.ctFill();
+    set('ct_emp', d.empCode || (d.fromDoc ? 'doc:'+d.fromDoc : '')); set('ct_co', d.company); window.ctFill();
     var sn = d.snap||{};
-    set('ct_name', d.empName); set('ct_pre', sn.prefix); set('ct_pos', sn.position); set('ct_dept', sn.department); set('ct_start', sn.startDate); set('ct_end', sn.contractEnd); set('ct_prob', sn.probationDays);
+    set('ct_name', d.empName); set('ct_pre', sn.prefix); set('ct_id', sn.idNumber); set('ct_addr', sn.address); set('ct_age', sn.age); set('ct_pos', sn.position); set('ct_dept', sn.department); set('ct_start', sn.startDate); set('ct_end', sn.contractEnd); set('ct_prob', sn.probationDays);
     set('ct_date', sn.docDate); set('ct_hours', sn.hours); set('ct_off', sn.dayOff); set('ct_break', sn.breakTime); set('ct_place', sn.workplace); set('ct_splace', sn.signPlace);
     set('ct_sname', sn.signerName); set('ct_stitle', sn.signerTitle); set('ct_w1', sn.witness1); set('ct_w2', sn.witness2);
     window.ctFill('age');
     var h = document.querySelector('#ctModal h3'); if(h) h.textContent = '✏️ แก้ไข'+KINDS[d.kind].label;
     var go = document.getElementById('ct_go'); if(go) go.textContent = '💾 บันทึกการแก้ไขและพิมพ์';
     var form = document.querySelector('#ctModal .ct-form');
-    if(form) form.insertAdjacentHTML('beforebegin', '<div class="ct-warn" style="margin-bottom:10px">เงินเดือน เลขบัตรประชาชน และที่อยู่ ไม่ได้เก็บไว้ในระบบ (ข้อมูลส่วนบุคคล) — กรอกใหม่ก่อนพิมพ์ ถ้าเว้นว่างจะเป็นช่องให้เขียนเอง'+(d.status==='ลงนามแล้ว'?'<br><b>เอกสารนี้ลงนามแล้ว</b> — บันทึกการแก้ไขจะเปลี่ยนสถานะกลับเป็น "ร่าง" เพื่อพิมพ์ลงนามใหม่ (ไฟล์ที่แนบไว้ยังอยู่)':'')+'</div>');
+    if(form) form.insertAdjacentHTML('beforebegin', '<div class="ct-warn" style="margin-bottom:10px">'+(d.kind!=='nda'?'เงินเดือนไม่ได้เก็บไว้ในระบบ — กรอกใหม่ก่อนพิมพ์ ถ้าเว้นว่างจะเป็นช่องให้เขียนเอง':'ตรวจข้อมูลแล้วกดบันทึก')+(d.status==='ลงนามแล้ว'?'<br><b>เอกสารนี้ลงนามแล้ว</b> — บันทึกการแก้ไขจะเปลี่ยนสถานะกลับเป็น "ร่าง" เพื่อพิมพ์ลงนามใหม่ (ไฟล์ที่แนบไว้ยังอยู่)':'')+'</div>');
   };
   /* ---------- ส่งผู้สมัครที่ทำสัญญาแล้วเข้าฐานข้อมูลพนักงาน (HR ระบุรหัสเอง · แสดงรหัสล่าสุดในระบบเป็นข้อมูลอ้างอิง) ---------- */
   var DEF_PREFIX = { CMN:'CB', CIL:'CIL' };
@@ -10993,10 +11004,11 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var rec = { empCode:code, fullName:name, nickname:val('te_nick'), company:d.company||'CMN', employmentType:val('te_type')||'ประจำ', contractEndDate:val('te_end'),
       division:'', department:val('te_dept'), position:val('te_pos'), jobCode:'', level:'', parentId:null, supervisorEmail:'', phone:val('te_phone'), email:val('te_email'),
       birthDate:val('te_birth'), startDate:val('te_start'), probationDays:Number(val('te_prob'))||120, status:'Active', endDate:'', note:'สร้างจากสัญญาจ้าง', dottedLineManagerCodes:[],
-      emergencyName:'', emergencyPhone:'', emergencyRelation:'', idNumber:'', updatedAt:new Date().toISOString() };
+      emergencyName:'', emergencyPhone:'', emergencyRelation:'', idNumber:(d.snap||{}).idNumber||'', updatedAt:new Date().toISOString() };
     DB.employees.push(rec);
     try{ if(window.hrdAudit) hrdAudit(code,[{field:'empCode',label:'เพิ่มพนักงานใหม่',from:'',to:name}],'เพิ่มพนักงานจากสัญญาจ้าง'); }catch(e){}
     d.empCode = code; d.empName = name;
+    (DB.contractDocs||[]).forEach(function(x){ if(x.fromDoc===d.id){ x.empCode = code; x.empName = name; } });
     saveDB(); closeModal(); render();
     try{ if(typeof renderEmployeesTable==='function') renderEmployeesTable(); if(typeof renderEmployeeSummary==='function') renderEmployeeSummary(); }catch(e){}
     toast('เพิ่ม '+name+' เป็นพนักงานรหัส '+code+' แล้ว');
@@ -11004,9 +11016,9 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   window.ctReprint = function(id){
     var d = (DB.contractDocs||[]).find(function(x){ return x.id===id; }); if(!d) return;
     var e = (DB.employees||[]).find(function(x){ return x.empCode===d.empCode; }) || {};
-    var f = Object.assign({ company:d.company, empCode:d.empCode, empName:d.empName, idNumber:e.idNumber||'', address:'', salary:'' }, d.snap||{});
-    f.age = ageAt(e.birthDate, f.docDate);
-    toast('พิมพ์ซ้ำ: เงินเดือน เลขบัตร และที่อยู่ไม่ถูกบันทึกไว้ จะเป็นช่องว่างให้เขียนเอง');
+    var f = Object.assign({ company:d.company, empCode:d.empCode, empName:d.empName, address:'', salary:'' }, d.snap||{});
+    if(!f.idNumber) f.idNumber = e.idNumber||''; if(!f.age) f.age = ageAt(e.birthDate, f.docDate);
+    if(d.kind!=='nda') toast('พิมพ์ซ้ำ: เงินเดือนไม่ได้บันทึกไว้ จะเป็นช่องว่างให้เขียนเอง (หรือกด ✏️ แก้ไข เพื่อกรอก)');
     printDoc(KINDS[d.kind].label+' - '+d.empName, build(d.kind,f));
   };
   window.ctStatus = function(id,s){ var d=(DB.contractDocs||[]).find(function(x){return x.id===id;}); if(!d) return; d.status=s; if(s==='ลงนามแล้ว') d.signedAt=new Date().toISOString(); saveDB(); render(); };
