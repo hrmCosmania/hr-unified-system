@@ -79,53 +79,55 @@ export default function AppraisalList() {
 
       <Card className="p-5">
         <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2"><ClipboardCheck size={18} className="text-brand-600" />รายชื่อพนักงาน</h3>
-        <p className="text-[13px] text-ink-3 mt-1 mb-3">บันทึกร่างไว้ก่อนได้ เมื่อส่งแล้วจะแก้ไขไม่ได้ (ถ้าต้องแก้ ติดต่อ HR)</p>
+        <p className="text-[13px] text-ink-3 mt-1 mb-2.5">บันทึกร่างไว้ก่อนได้ เมื่อส่งแล้วจะแก้ไขไม่ได้ (ถ้าต้องแก้ ติดต่อ HR)</p>
         {items.length === 0 ? (
           <Empty icon={<Users size={22} />} title="ยังไม่มีพนักงานที่ต้องประเมิน" text="HR ยังไม่ได้มอบหมายให้คุณประเมินพนักงานในรอบนี้" />
         ) : (<>
-          <div className="flex flex-wrap items-center gap-2 mb-3">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
             <label className="relative flex-1 min-w-[180px]">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-              <input type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="ค้นหาชื่อ ชื่อเล่น หรือรหัสพนักงาน" autoComplete="off"
-                className="w-full h-9 rounded-[10px] border border-[#d5dfeb] bg-white pl-9 pr-3 text-sm text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="ค้นหาชื่อ ชื่อเล่น หรือรหัส" autoComplete="off"
+                className="w-full h-8 rounded-[9px] border border-[#d5dfeb] bg-white pl-8 pr-3 text-[13px] text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" />
             </label>
-            <button type="button" onClick={() => setMore((v) => !v)} className="sm:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border border-brand-200 bg-white text-[13px] font-medium text-brand-700">
+            <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="sm:hidden inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] border border-brand-200 bg-white text-[13px] font-medium text-brand-700">
               <SlidersHorizontal size={14} />ตัวกรอง
             </button>
             <div className={cx("w-full sm:w-auto flex-wrap gap-2", more ? "flex" : "hidden sm:flex")}>
               {depts.length > 1 && (
-                <select value={f.dept} onChange={(e) => set({ dept: e.target.value })} aria-label="แผนก" className="h-9 rounded-[10px] border border-[#d5dfeb] bg-white px-3 text-sm text-ink outline-none focus:border-brand-500">
+                <select value={f.dept} onChange={(e) => set({ dept: e.target.value })} aria-label="แผนก" className="h-8 max-w-[170px] rounded-[9px] border border-[#d5dfeb] bg-white px-2 text-[13px] text-ink outline-none focus:border-brand-500">
                   <option value="">ทุกแผนก</option>{depts.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               )}
-              <select value={f.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} aria-label="เรียงลำดับ" className="h-9 rounded-[10px] border border-[#d5dfeb] bg-white px-3 text-sm text-ink outline-none focus:border-brand-500">
-                <option value="name">เรียง: ชื่อ ก–ฮ</option><option value="code">เรียง: รหัสพนักงาน</option><option value="status">เรียง: ยังไม่เริ่มก่อน</option>
+              <select value={f.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} aria-label="เรียงลำดับ" className="h-8 rounded-[9px] border border-[#d5dfeb] bg-white px-2 text-[13px] text-ink outline-none focus:border-brand-500">
+                <option value="name">ชื่อ ก–ฮ</option><option value="code">รหัสพนักงาน</option><option value="status">ยังไม่เริ่มก่อน</option>
               </select>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 mb-2">
-            {ST_LABEL.map(([v, label]) => (
-              <button key={v} type="button" onClick={() => set({ st: v })} aria-pressed={f.st === v}
-                className={cx("rounded-full border px-3 py-1 text-[13px]", f.st === v ? "bg-brand-600 border-brand-600 text-white" : "bg-white border-[#d5dfeb] text-ink-2 hover:border-brand-500")}>
-                {label}<span className="opacity-75 ml-1 text-xs">({count(v)})</span>
-              </button>
-            ))}
-          </div>
-          {levels.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5 mb-2">
-              <span className="text-xs text-ink-3 mr-1">ระดับ</span>
-              {levels.map((l) => {
-                const on = f.levels.includes(l);
-                return (
-                  <button key={l} type="button" aria-pressed={on} onClick={() => set({ levels: on ? f.levels.filter((v) => v !== l) : [...f.levels, l] })}
-                    className={cx("rounded-full border px-3 py-1 text-[13px]", on ? "bg-brand-600 border-brand-600 text-white" : "bg-white border-[#d5dfeb] text-ink-2 hover:border-brand-500")}>{l}</button>
-                );
-              })}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1">
+            <div className="inline-flex max-w-full overflow-x-auto rounded-[9px] bg-[#eef1f5] p-0.5" role="group" aria-label="สถานะ">
+              {ST_LABEL.map(([v, label]) => (
+                <button key={v} type="button" onClick={() => set({ st: v })} aria-pressed={f.st === v}
+                  className={cx("h-7 px-2.5 rounded-[7px] text-[13px] whitespace-nowrap", f.st === v ? "bg-white text-brand-700 font-medium shadow-sm" : "text-ink-2 hover:text-ink")}>
+                  {label}<span className="text-ink-3 ml-1 text-xs">{count(v)}</span>
+                </button>
+              ))}
             </div>
-          )}
-          <div className="flex items-center justify-between text-[13px] text-ink-3 mb-1">
-            <span>{active ? `แสดง ${rows.length} จาก ${items.length} คน` : `ทั้งหมด ${items.length} คน`}</span>
-            {active && <button type="button" onClick={() => setF(EMPTY)} className="text-brand-600 hover:underline">ล้างตัวกรอง</button>}
+            {levels.length > 1 && (
+              <div className="inline-flex flex-wrap items-center gap-1" role="group" aria-label="ระดับ">
+                <span className="text-xs text-ink-3 mr-0.5">ระดับ</span>
+                {levels.map((l) => {
+                  const on = f.levels.includes(l);
+                  return (
+                    <button key={l} type="button" aria-pressed={on} onClick={() => set({ levels: on ? f.levels.filter((v) => v !== l) : [...f.levels, l] })}
+                      className={cx("h-7 px-2.5 rounded-[7px] border text-[13px]", on ? "bg-brand-600 border-brand-600 text-white" : "bg-white border-[#d5dfeb] text-ink-2 hover:border-brand-500")}>{l}</button>
+                  );
+                })}
+              </div>
+            )}
+            <span className="ml-auto text-xs text-ink-3 whitespace-nowrap">
+              {active ? `แสดง ${rows.length} จาก ${items.length} คน` : `${items.length} คน`}
+              {active && <button type="button" onClick={() => setF(EMPTY)} className="ml-2 text-brand-600 hover:underline">ล้าง</button>}
+            </span>
           </div>
           {rows.length === 0 ? (
             <div className="text-center py-8 text-ink-3 text-sm">ไม่พบพนักงานตามเงื่อนไข<br /><button type="button" onClick={() => setF(EMPTY)} className="text-brand-600 hover:underline mt-1">ล้างตัวกรอง</button></div>
