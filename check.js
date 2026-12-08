@@ -252,6 +252,15 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   else bad('สถิติขาด ลา มาสายอัตโนมัติ (GrowTogether, TypeScript) ไม่ผ่าน:\n' + ((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => /✖|not ok|Error|ไม่ตรง/.test(l)).slice(0, 8).join('\n'));
 })();
 
+/* ---------- 3c-4) ปรับเงินเดือนตามผลประเมิน → ระบบเงินเดือน (apps/performance/src/lib/annualRaise.ts) ---------- */
+(function annualRaiseTsTests() {
+  const file = path.join('apps', 'performance', 'tests', 'annualRaise.test.ts');
+  if (!fs.existsSync(file)) return;
+  const r = require('child_process').spawnSync(process.execPath, [file], { encoding: 'utf8' });
+  if (r.status === 0) ok('ปรับเงินเดือนตามผลประเมิน (GrowTogether, TypeScript): ผ่านการทดสอบ');
+  else bad('ปรับเงินเดือนตามผลประเมิน (GrowTogether, TypeScript) ไม่ผ่าน:\n' + ((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => /✖|not ok|Error/.test(l)).slice(0, 8).join('\n'));
+})();
+
 /* ---------- 3c-3) ดึงพนักงานเข้ารอบประเมิน (apps/performance/src/lib/annualRoster.ts) ---------- */
 (function annualRosterTsTests() {
   const file = path.join('apps', 'performance', 'tests', 'annualRoster.test.ts');

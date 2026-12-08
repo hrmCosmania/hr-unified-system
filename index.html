@@ -10884,6 +10884,7 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
      แยกจากข้อมูลก้อนใหญ่ (hr_db) ตั้งแต่ 2026-12-07: สร้าง/แก้ฉบับไหนก็บันทึกเฉพาะฉบับนั้น ไม่ทับงานของคนอื่น
      สิทธิ์: บัญชี admin/hr (plfl_profile) · ลบ = ซ่อน (deleted_at) กู้คืนได้ */
   var DOCS = [], loaded = false, loadingP = null, pending = {};
+  var SAL = {};   // เงินเดือนที่เพิ่งกรอกตอนสร้าง/แก้เอกสาร (หน่วยความจำเท่านั้น ใช้เติมช่องตอนส่งเข้าระบบเงินเดือน)
   function rowOf(d){ return { id:d.id, company:d.company||null, kind:d.kind, emp_code:d.empCode||null, emp_name:d.empName||'', status:d.status||'ร่าง', doc:d, created_at:d.createdAt||new Date().toISOString(), updated_at:new Date().toISOString() }; }
   function persist(){
     var list = Array.prototype.slice.call(arguments).filter(Boolean); if(!list.length) return Promise.resolve();
@@ -10961,7 +10962,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var rows = docs.map(function(d){
       var files = (d.files||[]).map(function(f,i){ return '<div class="small"><a href="#" onclick="ctFileOpen(\''+attr(d.id)+'\','+i+');return false">📎 '+esc(f.name)+'</a> <a href="#" title="ลบไฟล์" onclick="ctFileDel(\''+attr(d.id)+'\','+i+');return false">✕</a></div>'; }).join('');
       var sel = '<select onchange="ctStatus(\''+attr(d.id)+'\',this.value)">'+STATUSES.map(function(s){ return '<option'+(s===d.status?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>';
-      return '<tr><td><strong>'+esc(d.empName)+'</strong><div class="small">'+esc(d.empCode||'')+'</div></td><td>'+esc((KINDS[d.kind]||{}).label||d.kind)+'</td><td><span class="badge '+esc(d.company)+'">'+esc(d.company)+'</span></td><td>'+esc(longDate(d.createdAt))+'<div class="small">'+esc(d.by||'')+'</div></td><td>'+sel+'</td><td>'+files+'<button class="btn-ghost btn-sm" onclick="ctFileAdd(\''+attr(d.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td><td>'+(isNewHire(d)?'<button class="btn-primary btn-sm" onclick="ctToEmp(\''+attr(d.id)+'\')">👤 ส่งเข้าฐานข้อมูลพนักงาน</button> ':'')+'<button class="btn-ghost btn-sm" onclick="ctEdit(\''+attr(d.id)+'\')">✏️ แก้ไข</button> <button class="btn-ghost btn-sm" onclick="ctReprint(\''+attr(d.id)+'\')">🖨️ พิมพ์ซ้ำ</button> <button class="btn-danger btn-sm" onclick="ctDel(\''+attr(d.id)+'\')">ลบ</button></td></tr>';
+      return '<tr><td><strong>'+esc(d.empName)+'</strong><div class="small">'+esc(d.empCode||'')+'</div></td><td>'+esc((KINDS[d.kind]||{}).label||d.kind)+'</td><td><span class="badge '+esc(d.company)+'">'+esc(d.company)+'</span></td><td>'+esc(longDate(d.createdAt))+'<div class="small">'+esc(d.by||'')+'</div></td><td>'+sel+'</td><td>'+files+'<button class="btn-ghost btn-sm" onclick="ctFileAdd(\''+attr(d.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td><td>'+(isNewHire(d)?'<button class="btn-primary btn-sm" onclick="ctToEmp(\''+attr(d.id)+'\')">👤 ส่งเข้าฐานข้อมูลพนักงาน</button> ':'')+(d.kind!=='nda' && d.empCode && !isNewHire(d)?'<button class="btn-primary btn-sm" onclick="ctToPay(\''+attr(d.id)+'\')">💰 ส่งเข้าระบบเงินเดือน</button> '+(d.payrollAt?'<div class="small">ส่งเงินเดือนแล้ว '+esc(longDate(d.payrollAt))+'</div>':''):'')+'<button class="btn-ghost btn-sm" onclick="ctEdit(\''+attr(d.id)+'\')">✏️ แก้ไข</button> <button class="btn-ghost btn-sm" onclick="ctReprint(\''+attr(d.id)+'\')">🖨️ พิมพ์ซ้ำ</button> <button class="btn-danger btn-sm" onclick="ctDel(\''+attr(d.id)+'\')">ลบ</button></td></tr>';
     }).join('');
     host.innerHTML =
       '<section class="card"><div class="toolbar"><div class="toolbar-left"><h2 style="margin:0">📝 สัญญาจ้าง & NDA</h2></div><div class="toolbar-right"><button class="btn-ghost" onclick="ctEditTpl()">⚙️ แก้ไขแม่แบบ / ผู้ลงนาม</button></div></div>'
@@ -11106,13 +11107,13 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       if(old){
         Object.assign(old, { fromDoc:f.fromDoc||old.fromDoc||'', empCode:f.empCode, empName:f.empName, company:f.company, snap:snap, updatedAt:new Date().toISOString(), updatedBy:by });
         if(old.status==='ลงนามแล้ว'){ old.status='ร่าง'; delete old.signedAt; }
-        editingId = null; persist(old);
+        editingId = null; persist(old); SAL[old.id] = f.salary;
         printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
         closeModal(); render(); toast('บันทึกการแก้ไขแล้ว'); return;
       }
       var rec = { id:uid('ctd_'), empCode:f.empCode, empName:f.empName, company:f.company, kind:kind, createdAt:new Date().toISOString(), by:by, status:'ร่าง', files:[],
         fromDoc:f.fromDoc||'', snap:snap };
-      DOCS.push(rec); persist(rec);
+      DOCS.push(rec); persist(rec); SAL[rec.id] = f.salary;
       printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
       closeModal(); render(); toast('สร้างเอกสารแล้ว');
     });
@@ -11192,6 +11193,11 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     saveDB(); persist.apply(null, [d].concat(linked)); closeModal(); render();
     try{ if(typeof renderEmployeesTable==='function') renderEmployeesTable(); if(typeof renderEmployeeSummary==='function') renderEmployeeSummary(); }catch(e){}
     toast('เพิ่ม '+name+' เป็นพนักงานรหัส '+code+' แล้ว');
+  };
+  window.ctToPay = function(id){
+    var d = DOCS.find(function(x){ return x.id===id; }); if(!d || !d.empCode || !window.plSendRate) return;
+    window.plSendRate({ code:d.empCode, name:d.empName, salary:SAL[d.id], from:(d.snap||{}).startDate, note:'สัญญาจ้าง ลงวันที่ '+((d.snap||{}).docDate||String(d.createdAt||'').slice(0,10)),
+      onDone:function(){ d.payrollAt = new Date().toISOString(); persist(d); render(); } });
   };
   window.ctReprint = function(id){
     var d = DOCS.find(function(x){ return x.id===id; }); if(!d) return;
@@ -11296,7 +11302,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
 .pl-src{display:inline-block;background:rgba(19,184,196,.14);color:#0b7f88;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
 .pl-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pl-money{font-variant-numeric:tabular-nums;white-space:nowrap}
-.modal.pl-modal{width:760px}.pl-modal h4{margin:16px 0 8px;font-size:14px}
+.modal.pl-modal{width:760px}.modal.pl-send .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}.modal.pl-send .pl-lock{margin-top:8px}@media(max-width:640px){.modal.pl-send .pl-grid{grid-template-columns:1fr}}.pl-modal h4{margin:16px 0 8px;font-size:14px}
 .pl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-bottom:4px;align-items:start}
 .pl-f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;min-width:0}.pl-f.wide{grid-column:1/-1}.pl-f input{width:100%;box-sizing:border-box}
 .pl-f em{font-size:11.5px;opacity:.65;font-style:normal}.pl-c{display:flex;gap:8px;align-items:center;font-size:13px;align-self:center}.pl-c input{width:auto}
@@ -11518,6 +11524,53 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
         alert('บันทึกลงระบบเงินเดือนแล้ว — งวดที่ยังไม่ปิดต้องคำนวณเงินเดือนใหม่');
       }).catch(function(e){ fail('บันทึกไม่สำเร็จ: '+(e&&e.message||e)); });
     });
+  };
+
+  /* ---------- ส่งอัตราค่าจ้างเข้าระบบเงินเดือน จากสัญญาจ้าง / FM-HR 015 (เฟส 3) ----------
+     ตัวเลขอยู่แค่ในหน้าต่างนี้ ไม่เก็บในระบบ HR · opt = {code, name, salary, from, note, onDone} */
+  function toNum(v){ var n=Number(String(v==null?'':v).replace(/[,\s]|บาท/g,'')); return isFinite(n)?n:0; }
+  window.plSendRate=function(opt){
+    closeEdit();
+    var m=document.createElement('div'); m.id='plEditModal'; m.className='modal-bg show';
+    m.innerHTML='<form class="modal pl-send" novalidate><h3>💰 ส่งอัตราค่าจ้างเข้าระบบเงินเดือน</h3><div class="pl-note">'+esc(opt.name||'')+' · '+esc(opt.code)+' · '+esc(opt.note||'')+'</div><div class="pl-body"><div class="small">กำลังโหลดข้อมูลจากระบบเงินเดือน…</div></div></form>';
+    document.body.appendChild(m);
+    var form=m.querySelector('form'), body=m.querySelector('.pl-body');
+    function stop(html){ body.innerHTML='<div class="pl-lock">'+html+'</div><div class="pl-actions"><button type="button" class="btn-ghost" onclick="plEditClose()">ปิด</button></div>'; }
+    function done(){ delete cache[opt.code]; closeEdit(); if(opt.onDone) opt.onDone(); if(cur()===opt.code) rerender(); }
+    supabaseClient.rpc('plfl_emp_pay',{p_code:opt.code}).then(function(r){
+      if(!m.isConnected) return;
+      if(r.error) return stop('โหลดข้อมูลไม่สำเร็จ: '+esc(r.error.message));
+      var d=r.data||{};
+      if(d.denied) return stop('🔒 บัญชีนี้ไม่มีสิทธิ์ดู/แก้ข้อมูลเงินเดือน');
+      if(d.missing) return stop('ยังไม่มีพนักงานรหัสนี้ในระบบเงินเดือน<br><a href="/payroll/" target="_blank" rel="noopener">เปิดระบบเงินเดือน ↗</a> หนึ่งครั้งให้ดึงรายชื่อ แล้วกลับมากดส่งอีกครั้ง');
+      var base=d.prof||{}, old=+base.salary||0, daily=(d.emp||{}).payType==='D';
+      var sent=(base.rates||[]).filter(function(h){ return opt.note && h.note===opt.note; });
+      body.innerHTML='<div class="ep-row"><span class="ep-k">อัตราปัจจุบันในระบบเงินเดือน</span><span class="ep-v"><b>'+num(old)+'</b> บาท'+(daily?'/วัน':'/เดือน')+'</span></div>'
+        +(daily?'<div class="pl-lock">พนักงานคนนี้ตั้งเป็น <b>รายวัน</b> ในระบบเงินเดือน — กรอกเป็นค่าแรงต่อวัน</div>':'')
+        +(sent.length?'<div class="pl-lock">⚠️ เอกสารนี้เคยส่งแล้ว (มีผล '+dth(sent[0].from)+' เป็น '+num(sent[0].salary)+' บาท)</div>':'')
+        +'<div class="pl-grid">'+fnum('salary',daily?'ค่าแรงใหม่ (บาท/วัน)':'เงินเดือนใหม่ (บาท/เดือน)',toNum(opt.salary)||'')
+        +'<label class="pl-f"><span>มีผลตั้งแต่</span><input type="date" name="rateFrom" value="'+attr(String(opt.from||'').slice(0,10))+'"></label></div>'
+        +'<div class="pl-note">ย้อนไปงวดที่ปิดแล้ว = ระบบเงินเดือนคิดตกเบิกให้ · ตรวจตัวเลขกับเอกสารที่ลงนามก่อนส่ง</div>'
+        +'<div class="pl-err" role="alert"></div><div class="pl-actions"><button type="button" class="btn-ghost" onclick="plEditClose()">ยกเลิก</button><button type="submit" class="btn-primary">ส่งเข้าระบบเงินเดือน</button></div>';
+      var err=body.querySelector('.pl-err'), ok=body.querySelector('[type=submit]');
+      form.onsubmit=function(ev){
+        ev.preventDefault(); err.textContent='';
+        var sal=+form.elements.salary.value||0, from=form.elements.rateFrom.value;
+        if(!(sal>0)){ err.textContent='กรุณากรอกอัตราใหม่'; return; }
+        if(sal===old){ alert('อัตรานี้ตรงกับระบบเงินเดือนอยู่แล้ว ไม่ต้องปรับ'); done(); return; }
+        if(!from){ err.textContent='กรุณาระบุวันที่มีผล'; return; }
+        if(!confirm('ปรับอัตราค่าจ้างของ '+(opt.name||opt.code)+'\n'+num(old)+' → '+num(sal)+' บาท\nมีผลตั้งแต่ '+dth(from))) return;
+        ok.disabled=true;
+        function fail(msg){ err.textContent=msg; ok.disabled=false; }
+        supabaseClient.rpc('plfl_emp_pay_save',{p_code:opt.code,p_base:base,p_patch:{salary:sal,rateFrom:from,note:opt.note||''}}).then(function(r2){
+          if(r2.error) return fail('บันทึกไม่สำเร็จ: '+r2.error.message);
+          var x=r2.data||{};
+          if(x.conflict) return fail('มีคนแก้ข้อมูลเงินเดือนของคนนี้ไปก่อน — ปิดหน้าต่างแล้วกดส่งอีกครั้ง');
+          if(!x.ok) return fail(x.denied?'บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลเงินเดือน':'ไม่พบพนักงานคนนี้ในระบบเงินเดือน');
+          alert('ส่งเข้าระบบเงินเดือนแล้ว — งวดที่ยังไม่ปิดต้องคำนวณเงินเดือนใหม่'); done();
+        }).catch(function(e){ fail('บันทึกไม่สำเร็จ: '+(e&&e.message||e)); });
+      };
+    }).catch(function(e){ stop('โหลดข้อมูลไม่สำเร็จ: '+esc(e&&e.message||e)); });
   };
 
   window.plToggle=function(){ show=!show; rerender(); };
@@ -13922,6 +13975,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   var STATUSES = ['ร่าง','รอลงนาม','อนุมัติแล้ว','ปรับข้อมูลพนักงานแล้ว','ยกเลิก'];
   var CO = { CMN:'บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด', CIL:'บริษัท คอสซูติค อินโนเวชั่น แลบอราทอรี่ส์ จำกัด' };
   var S = null, dirty = false;   // แบบฟอร์มที่กำลังกรอก
+  var WAGE = {};                // ค่าจ้างใหม่ที่เพิ่งกรอก (หน่วยความจำเท่านั้น ใช้เติมช่องตอนส่งเข้าระบบเงินเดือน)
 
   function list(){ if(!Array.isArray(DB.statusChanges)) DB.statusChanges = []; return DB.statusChanges; }
   function settings(){ DB.settings = DB.settings || {}; return DB.settings; }
@@ -14123,9 +14177,10 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     return who().then(function(by){
       var arr = list(), i = S.id ? arr.findIndex(function(x){ return x.id===S.id; }) : -1;
       if(i<0){ rec.id = uid('sc_'); rec.no = nextNo(); rec.createdAt = new Date().toISOString(); rec.createdBy = by; arr.push(rec); }
-      else { rec.id = arr[i].id; rec.no = arr[i].no; rec.createdAt = arr[i].createdAt; rec.createdBy = arr[i].createdBy; rec.status = arr[i].status; rec.files = arr[i].files||[]; rec.appliedAt = arr[i].appliedAt; arr[i] = rec; }
+      else { rec.id = arr[i].id; rec.no = arr[i].no; rec.createdAt = arr[i].createdAt; rec.createdBy = arr[i].createdBy; rec.status = arr[i].status; rec.files = arr[i].files||[]; rec.appliedAt = arr[i].appliedAt; rec.payrollAt = arr[i].payrollAt; arr[i] = rec; }
       rec.updatedAt = new Date().toISOString(); rec.updatedBy = by;
       S.id = rec.id; S.no = rec.no; S.secrets = secrets; dirty = false;
+      if(secrets.wage && secrets.wage.n) WAGE[rec.id] = secrets.wage.n;
       saveDB(); renderHistory();
       return rec;
     });
@@ -14231,7 +14286,9 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
         + '<td>'+files+'<button class="btn-ghost btn-sm" onclick="scFileAdd(\''+attr(r.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td>'
         + '<td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick="scEdit(\''+attr(r.id)+'\')">✏️ เปิด/แก้ไข</button> <button class="btn-ghost btn-sm" onclick="scPrintRec(\''+attr(r.id)+'\')">🖨️</button>'
         + (canApply?' <button class="btn-primary btn-sm" onclick="scApply(\''+attr(r.id)+'\')">✅ ปรับข้อมูลพนักงาน</button>':'')
+        + (canPay(r)?' <button class="btn-primary btn-sm" onclick="scToPay(\''+attr(r.id)+'\')">💰 ส่งเข้าระบบเงินเดือน</button>':'')
         + (r.appliedAt?'<div class="small">ปรับข้อมูลแล้ว '+esc(longDate(r.appliedAt))+'</div>':'')
+        + (r.payrollAt?'<div class="small">ส่งเงินเดือนแล้ว '+esc(longDate(r.payrollAt))+'</div>':'')
         + ' <button class="btn-danger btn-sm" onclick="scDel(\''+attr(r.id)+'\')">ลบ</button></td></tr>';
     }).join('') : '<tr><td colspan="7"><div class="empty">ยังไม่มีแบบฟอร์ม — กด "+ สร้างแบบฟอร์มแจ้งเปลี่ยนสถานะ" เพื่อเริ่ม</div></td></tr>';
     c.innerHTML = '<div class="sc-top"><h2>📝 แจ้งเปลี่ยนแปลงสถานะพนักงาน <span class="small" style="font-weight:400">FM-HR 015</span></h2><span class="sp"></span>'
@@ -14241,6 +14298,13 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       + '<div class="sub" style="margin-bottom:10px">โยกย้าย ปรับระดับ รักษาการณ์ เปลี่ยนตำแหน่ง ขึ้นค่าจ้าง แต่งตั้ง — กรอกแล้วพิมพ์ตามแบบ FM-HR 015 เมื่ออนุมัติแล้วกด "ปรับข้อมูลพนักงาน" เพื่อแก้ตำแหน่ง/ระดับ/แผนก/ฝ่ายในฐานข้อมูลอัตโนมัติ</div>'
       + '<div class="table-wrap"><table><thead><tr><th>เลขที่</th><th>พนักงาน</th><th>เหตุผล / สิ่งที่เปลี่ยน</th><th>มีผลวันที่</th><th>สถานะ</th><th>ไฟล์ที่ลงนาม</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>';
   }
+  /* ขึ้นค่าจ้างที่อนุมัติแล้ว → ส่งอัตราใหม่เข้าระบบเงินเดือน */
+  function canPay(r){ return (r.reasons||[]).indexOf('ขึ้นค่าจ้าง')>=0 && (r.status==='อนุมัติแล้ว' || r.status==='ปรับข้อมูลพนักงานแล้ว') && r.empCode && emp(r.empCode); }
+  window.scToPay = function(id){
+    var r = list().find(function(x){ return x.id===id; }); if(!r || !canPay(r) || !window.plSendRate) return;
+    window.plSendRate({ code:r.empCode, name:r.empName, salary:WAGE[r.id], from:r.effective, note:'FM-HR 015 เลขที่ '+r.no,
+      onDone:function(){ var x = list().find(function(y){ return y.id===id; }); if(!x) return; x.payrollAt = new Date().toISOString(); x.updatedAt = x.payrollAt; saveDB(); renderHistory(); } });
+  };
   window.scFilter = function(k,v){ filter[k] = v; renderHistory(); var i = document.querySelector('#scHistoryCard .sc-top input'); if(k==='q' && i){ i.focus(); i.setSelectionRange(v.length,v.length); } };
   window.scStatus = function(id,s){ var r = list().find(function(x){ return x.id===id; }); if(!r) return; r.status = s; r.updatedAt = new Date().toISOString(); saveDB(); renderHistory(); };
   window.scDel = function(id){

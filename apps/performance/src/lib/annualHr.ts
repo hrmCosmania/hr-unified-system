@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 import { DEMO, cleanDemoForm, demoComps, demoKpis, normalizeForm, type AnnualForm, type AnnualInfo, type FormStatus, type SaveResult } from "./annual";
 import { DISCIPLINE_DEFAULT, computeResult, type Att, type DisciplineRow } from "./annualScoring";
 import type { PublishItem, Roster } from "./annualRoster";
+import type { PayInfo } from "./annualRaise";
 import { autoAttByCode, allAttendanceRecords, effectiveAtt, payrollAttendanceFromDocs, type AttCounts, type AttRecord, type PlDoc } from "./annualAttendance";
 
 export interface HrSettings {
@@ -43,6 +44,10 @@ export interface HrApi {
   /** ทะเบียนพนักงาน + กรอบสมรรถนะ/KPI จากแอปหลัก (ใช้สร้างแบบฟอร์มของคนที่ดึงเข้ารอบ) */
   roster(): Promise<Roster>;
   addToRound(items: PublishItem[]): Promise<number>;
+  /** อัตราค่าจ้างปัจจุบันของ 1 คนจากระบบเงินเดือน (สิทธิ์คุมฝั่งฐานข้อมูล) */
+  payInfo(code: string): Promise<PayInfo>;
+  /** ปรับอัตรา 1 คนเข้าระบบเงินเดือน — ฟังก์ชันเดียวกับปุ่มแก้ไขในโปรไฟล์พนักงาน */
+  payRaise(code: string, base: unknown, salary: number, from: string, note: string): Promise<"ok" | "conflict" | "denied" | "missing">;
   accounts(): Promise<AccountRow[]>;
   accountAction(action: "create" | "reset", people: { code: string; name: string }[]): Promise<AccountResult[]>;
 }
@@ -144,6 +149,17 @@ function realApi(): HrApi {
       return { employees: arr(d.employees), fw: { competencies: arr(d.comps), kpis: arr(d.kpis), dict: arr(d.dict) } };
     },
     async addToRound(items) { return (await rpc<{ items: number }>("annual_hr_publish", { p_items: items })).items; },
+    async payInfo(code) {
+      const d = (await rpc<any>("plfl_emp_pay", { p_code: code }, "public")) ?? {};
+      return {
+        state: d.denied ? "denied" : d.missing ? "missing" : "ok",
+        salary: Number(d.prof?.salary) || 0, daily: d.emp?.payType === "D", rates: Array.isArray(d.prof?.rates) ? d.prof.rates : [], base: d.prof ?? {},
+      };
+    },
+    async payRaise(code, base, salary, from, note) {
+      const d = (await rpc<any>("plfl_emp_pay_save", { p_code: code, p_base: base, p_patch: { salary, rateFrom: from, note } }, "public")) ?? {};
+      return d.ok ? "ok" : d.conflict ? "conflict" : d.denied ? "denied" : "missing";
+    },
     async accounts() { return (await rpc<AccountRow[] | null>("appr_admin_accounts", {}, "public")) ?? []; },
     async accountAction(action, people) {
       const { data, error } = await sb.functions.invoke("appr-accounts", { body: { action, people } });
@@ -167,6 +183,7 @@ function demoApi(): HrApi {
     { code: "D007", name: "พิมพ์ ไม่อยู่ในเกณฑ์", nick: "พิมพ์" }, { code: "D009", name: "ลาภ ลาออกแล้ว", nick: "ลาภ" }, { code: "D010", name: "ปรีชา ผู้ประเมินลาออก", nick: "ชา" }, { code: "D008", name: "ชาติ ยังไม่มีผู้ประเมิน", nick: "ชาติ" },
   ];
   const nameOf = (c: string) => dir.find((d) => d.code === c);
+  const demoPay: Record<string, { salary: number; rates: { from: string; salary: number; note: string }[] }> = {};   // อัตราสมมติ
   const maxes = (level: string) => { const bm = ["M1", "M2", "D1", "D2", "C"].includes(level) ? 75 : 50; return { compMax: +(bm * 0.3).toFixed(2), kpiMax: +(bm * 0.7).toFixed(2), behaviorMax: bm }; };
   const skeleton = (level: string, manual = false): AnnualForm => ({ comps: demoComps(["M1", "M2"].includes(level) ? 6 : 5), kpi: manual ? [] : JSON.parse(JSON.stringify(demoKpis)), strengths: "", develop: "", comment: "" });
   const filled = (f: AnnualForm, r: number[]): AnnualForm => ({ ...f, comps: f.comps.map((c, i) => ({ ...c, rating: String(r[i % r.length]) })), kpi: f.kpi.map((k, i) => ({ ...k, rating: String(r[(i + 1) % r.length]) })), strengths: "ตัวอย่างจุดเด่น", comment: "ตัวอย่างความเห็น" });
@@ -292,6 +309,20 @@ function demoApi(): HrApi {
       return n;
     },
     async importPortal() { await wait(500); imported = true; return { year, cycle_id: "demo-cycle", items: people.filter((p) => p.forms.length).length, skipped_items: 0, flags: 1, skipped_flags: 0 }; },
+    async payInfo(code) {
+      await wait();
+      const n = Number(code.replace(/\D/g, "")) || 1;
+      if (n === 5) return { state: "missing", salary: 0, daily: false, rates: [], base: {} };
+      const p = (demoPay[code] ??= { salary: 18000 + n * 1500, rates: [] });
+      return { state: "ok", salary: p.salary, daily: false, rates: [...p.rates], base: {} };
+    },
+    async payRaise(code, _base, salary, from, note) {
+      await wait();
+      const p = demoPay[code];
+      if (!p) return "missing";
+      p.salary = salary; p.rates.push({ from, salary, note });
+      return "ok";
+    },
     async accounts() { await wait(); void imported; return JSON.parse(JSON.stringify(accounts)); },
     async accountAction(action, ppl) {
       await wait(400);

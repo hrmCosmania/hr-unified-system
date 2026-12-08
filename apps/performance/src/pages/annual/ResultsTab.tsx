@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { Check, Download, Search, X } from "lucide-react";
+import { Banknote, Check, Download, Search, X } from "lucide-react";
 import { Button, Card, Empty, Modal, Stat } from "../../components/ui";
 import { ATTENDANCE_RULES, GRADES, groupOf, type AttKey } from "../../lib/annualScoring";
 import { isLineLead, type HrPerson, type PersonResult } from "../../lib/annualHr";
 import { PersonName, fmtN } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
+import RaiseModal from "./RaiseModal";
 
 const PAGE = 25;
 const pctText = (n: number) => `${fmtN(n)}%`;
@@ -76,12 +77,14 @@ export default function ResultsTab() {
   const [ready, setReady] = useState<Ready>("all");
   const [page, setPage] = useState(0);
   const [detail, setDetail] = useState<string | null>(null);
+  const [raising, setRaising] = useState(false);
 
   const people = useMemo(() => ov.people.filter((p) => results.has(p.plan_id)), [ov.people, results]);
   const readyCount = people.filter((p) => results.get(p.plan_id)!.ready).length;
   const dist = GRADES.map((g) => ({ g, n: people.filter((p) => { const r = results.get(p.plan_id)!; return r.ready && r.grade.grade === g.grade; }).length }));
   const bonus = people.filter((p) => { const r = results.get(p.plan_id)!; return r.ready && r.bonusEligible; }).length;
-  const raise = people.filter((p) => { const r = results.get(p.plan_id)!; return r.ready && r.raiseEligible; }).length;
+  const raisePeople = useMemo(() => people.filter((p) => { const r = results.get(p.plan_id)!; return r.ready && r.raiseEligible; }), [people, results]);
+  const raise = raisePeople.length;
   const maxN = Math.max(1, ...dist.map((d) => d.n));
 
   const rows = useMemo(() => {
@@ -145,6 +148,7 @@ export default function ResultsTab() {
           <option value="all">ทุกสถานะ</option><option value="ready">ประเมินครบ</option><option value="waiting">ยังไม่ครบ</option>
         </select>
         <Button variant="secondary" className="ml-auto" onClick={exportCsv} disabled={!rows.length}><Download size={15} />ส่งออก CSV ({rows.length})</Button>
+        <Button onClick={() => setRaising(true)} disabled={!raise}><Banknote size={15} />ปรับเงินเดือน ({raise})</Button>
       </div>
 
       <Card className="overflow-x-auto">
@@ -190,6 +194,7 @@ export default function ResultsTab() {
           <Button variant="ghost" size="sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>ถัดไป</Button>
         </div>
       </div>
+      {raising && <RaiseModal people={raisePeople} results={results} onClose={() => setRaising(false)} />}
       {dp && <Detail p={dp} r={results.get(dp.plan_id)!} onClose={() => setDetail(null)} />}
     </div>
   );
