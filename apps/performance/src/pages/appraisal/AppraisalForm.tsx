@@ -180,7 +180,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
   return (
     <div className="fade-up">
       <Button variant="ghost" size="sm" className="mb-3" onClick={back}><ArrowLeft size={15} />{backLabel}</Button>
-      <div className="grid lg:grid-cols-[1fr_460px] gap-5 items-start">
+      <div className="grid lg:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="space-y-4 min-w-0">
           <Card className="p-5">
             <div className="flex items-center gap-3">
@@ -285,8 +285,8 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
         </div>
 
         <aside className="lg:sticky lg:top-20 min-w-0">
-          <div className="grid sm:grid-cols-2 gap-3 items-start">
-          <Card className="p-4">
+          <div className="grid gap-3 items-start">
+          <Card className="p-5">
             <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-3"><ClipboardCheck size={18} className="text-brand-600" />สรุปคะแนนด้านผลงาน</h3>
             <div className="flex justify-center my-2">
               <div className="relative w-[132px] h-[132px]">
@@ -297,8 +297,8 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
                 <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[26px] text-navy-800 leading-none">{fmtN(raw)}</b><small className="text-xs text-ink-3 mt-1">จาก {fmtN(max)} คะแนน</small></div>
               </div>
             </div>
-            <div className="flex justify-between gap-2 text-[13px] py-1.5 border-t border-line mt-2"><span className="text-ink-2">สมรรถนะ (Competency)</span><b>{fmtN(c.score)} / {fmtN(c.max)}</b></div>
-            <div className="flex justify-between gap-2 text-[13px] py-1.5 border-t border-line"><span className="text-ink-2">ผลงานตาม KPI</span><b>{fmtN(k.score)} / {fmtN(k.max)}</b></div>
+            <div className="flex justify-between text-sm py-1.5 border-t border-line mt-2"><span className="text-ink-2">สมรรถนะ (Competency)</span><b>{fmtN(c.score)} / {fmtN(c.max)}</b></div>
+            <div className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2">ผลงานตาม KPI</span><b>{fmtN(k.score)} / {fmtN(k.max)}</b></div>
             <ul className="mt-3 space-y-1.5">
               {check(c.total > 0 && c.answered === c.total, `สมรรถนะ ${c.answered}/${c.total} ข้อ`)}
               {check(k.total > 0 && k.answered === k.total, `KPI ${k.answered}/${k.total} ตัว`)}
@@ -308,24 +308,28 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
           </Card>
           {!asHr && (
             <Card className="p-4">
-              <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-1"><CalendarCheck size={18} className="text-brand-600" />สถิติการมาทำงาน</h3>
-              <p className="text-xs text-ink-3">{att?.from && att.to ? `รอบ ${fmtDate(att.from)} – ${fmtDate(att.to)}` : "ตามรอบประเมิน"}</p>
-              <div className="flex justify-center my-2">
-                <div className="relative w-[132px] h-[132px]">
-                  <svg width="132" height="132" viewBox="0 0 132 132" className="-rotate-90" aria-hidden>
-                    <circle cx="66" cy="66" r="54" fill="none" stroke="#e8eef6" strokeWidth="12" />
-                    <circle cx="66" cy="66" r="54" fill="none" stroke="var(--color-leaf-500)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${((ring * attPct) / 100).toFixed(1)} ${ring.toFixed(1)}`} />
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-display text-[14px] font-semibold text-ink flex items-center gap-2"><CalendarCheck size={16} className="text-brand-600" />สถิติการมาทำงาน</h3>
+                <span className="text-[11px] text-ink-3">{att?.from && att.to ? `${fmtDate(att.from)} – ${fmtDate(att.to)}` : "ตามรอบประเมิน"}</span>
+              </div>
+              <div className="flex items-center gap-4 mt-2">
+                <div className="relative w-[84px] h-[84px] shrink-0">
+                  <svg width="84" height="84" viewBox="0 0 132 132" className="-rotate-90" aria-hidden>
+                    <circle cx="66" cy="66" r="54" fill="none" stroke="#e8eef6" strokeWidth="14" />
+                    <circle cx="66" cy="66" r="54" fill="none" stroke="var(--color-leaf-500)" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${((ring * attPct) / 100).toFixed(1)} ${ring.toFixed(1)}`} />
                   </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[26px] text-navy-800 leading-none">{att ? fmtN(att.score.total) : "–"}</b><small className="text-xs text-ink-3 mt-1">จาก {att ? fmtN(att.score.max) : 50} คะแนน</small></div>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[19px] text-navy-800 leading-none">{att ? fmtN(att.score.total) : "–"}</b><small className="text-[10px] text-ink-3 mt-0.5">จาก {att ? fmtN(att.score.max) : 50}</small></div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  {ATT_ROWS.map(([k, label, unit, mx], i) => (
+                    <div key={k} className={cx("flex justify-between items-baseline gap-2 text-[12.5px] py-1", i > 0 && "border-t border-line")}>
+                      <span className="text-ink-2 truncate">{label}{att && <small className="text-ink-3 ml-1">{fmtN(att[k])} {unit}</small>}</span>
+                      <b className="tabular-nums whitespace-nowrap">{att ? fmtN(att.score[k]) : "–"}/{mx}</b>
+                    </div>
+                  ))}
                 </div>
               </div>
-              {ATT_ROWS.map(([k, label, unit, mx], i) => (
-                <div key={k} className={cx("flex justify-between gap-2 items-baseline text-[13px] py-1.5 border-t border-line", i === 0 && "mt-2")}>
-                  <span className="text-ink-2">{label}{att && <small className="text-ink-3 ml-1.5">{fmtN(att[k])} {unit}</small>}</span>
-                  <b className="tabular-nums">{att ? fmtN(att.score[k]) : "–"} / {mx}</b>
-                </div>
-              ))}
-              <p className="text-xs text-ink-3 mt-3">{att ? `${att.at ? `ข้อมูล ณ ${fmtDate(att.at)} · ` : ""}HR เป็นผู้บันทึก ใช้ประกอบการพิจารณาเท่านั้น` : "ยังไม่มีข้อมูลสถิติ — รอ HR ส่งรายชื่อใหม่จากหน้าประเมินประจำปี"}</p>
+              <p className="text-[11px] text-ink-3 mt-2">{att ? `${att.at ? `ข้อมูล ณ ${fmtDate(att.at)} · ` : ""}HR เป็นผู้บันทึก ใช้ประกอบการพิจารณาเท่านั้น` : "ยังไม่มีข้อมูลสถิติ — รอ HR ส่งรายชื่อใหม่จากหน้าประเมินประจำปี"}</p>
             </Card>
           )}
           </div>
