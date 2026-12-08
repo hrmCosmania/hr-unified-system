@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CircleCheck, ClipboardCheck, Clock, Eraser, Info, Lock, Pencil, Plus, Send, TriangleExclamationPoint, X } from "lucide-react";
+import { ArrowLeft, CalendarCheck, CircleCheck, ClipboardCheck, Clock, Eraser, Info, Lock, Pencil, Plus, Send, TriangleExclamationPoint, X } from "lucide-react";
 import { Button, Card, Modal, cx } from "../../components/ui";
 import { normalizeForm, getAnnualApi, groupComps, type AnnualForm, type AnnualItem, type CompRow, type KpiRow, type SaveResult } from "../../lib/annual";
 import { RATING_LABELS, behaviorMax, competencyScore, kpiScore, round } from "../../lib/annualScoring";
@@ -96,8 +96,13 @@ const blankForm = (f: AnnualForm): AnnualForm => ({
 });
 
 /** แบบประเมิน 1 ฉบับ — ใช้ทั้งหน้าผู้ประเมิน (#/appraisal/:id) และ HR กรอกแทน (#/annual/form/:id/:slot) */
+const ATT_ROWS: ["late" | "sick" | "personal" | "absent", string, string, number][] = [
+  ["late", "มาสาย", "ครั้ง", 10], ["sick", "ลาป่วย", "วัน", 10], ["personal", "ลากิจ", "วัน", 10], ["absent", "ขาดงาน", "ครั้ง", 20],
+];
+
 export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, onSaved, exit, toast, asHr = false, backLabel = "กลับรายชื่อ" }: FormEditorProps) {
   const info = item.info;
+  const att = info.att;
   const manualKpi = (f: AnnualForm) => !f.kpi.some((k) => k.code);
 
   const initial = useMemo(() => {
@@ -297,8 +302,24 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
               {check(k.total > 0 && k.answered === k.total, `KPI ${k.answered}/${k.total} ตัว`)}
               {check(Math.abs(k.weightSum - 100) < 0.001, `น้ำหนัก KPI รวม ${fmtN(k.weightSum)}%`)}
             </ul>
-            {!asHr && <p className="text-xs text-ink-3 mt-3">คะแนนสถิติการมาทำงานและวินัย HR เป็นผู้บันทึก · เกรดสุดท้ายประกาศโดย HR</p>}
+            {!asHr && <p className="text-xs text-ink-3 mt-3">{att ? "คะแนนวินัย" : "คะแนนสถิติการมาทำงานและวินัย"} HR เป็นผู้บันทึก · เกรดสุดท้ายประกาศโดย HR</p>}
           </Card>
+          {att && (
+            <Card className="p-5 mt-4">
+              <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-1"><CalendarCheck size={18} className="text-brand-600" />สถิติการมาทำงาน</h3>
+              <p className="text-xs text-ink-3 mb-2">{att.from && att.to ? `รอบ ${fmtDate(att.from)} – ${fmtDate(att.to)}` : "ตามรอบประเมิน"}</p>
+              <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 text-[11px] text-ink-3 pb-1"><span /><span className="text-right">ครั้ง/วัน</span><span className="text-right w-14">คะแนน</span></div>
+              {ATT_ROWS.map(([k, label, unit, max]) => (
+                <div key={k} className="grid grid-cols-[1fr_auto_auto] gap-x-3 items-baseline text-sm py-1.5 border-t border-line">
+                  <span className="text-ink-2">{label}</span>
+                  <span className="text-right tabular-nums">{fmtN(att[k])} <small className="text-ink-3">{unit}</small></span>
+                  <b className="text-right w-14 tabular-nums">{fmtN(att.score[k])}<span className="text-ink-3 font-normal">/{max}</span></b>
+                </div>
+              ))}
+              <div className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2 font-medium">รวมสถิติการมาทำงาน</span><b className="tabular-nums">{fmtN(att.score.total)} / {fmtN(att.score.max)}</b></div>
+              <p className="text-xs text-ink-3 mt-2">{att.at ? `ข้อมูล ณ ${fmtDate(att.at)} · ` : ""}HR เป็นผู้บันทึก ใช้ประกอบการพิจารณาเท่านั้น</p>
+            </Card>
+          )}
         </aside>
       </div>
 

@@ -12508,6 +12508,13 @@ function withDefs(f, p) {
   (out.kpi || []).forEach((k) => { if (!k.code) return; const i = kpiInfo(p.jobId, k.code); k.target = i.target; k.formula = i.formula; k.r = i.r; });
   return out;
 }
+/* สถิติ สาย/ลาป่วย/ลากิจ/ขาดงาน + คะแนนส่วนนี้ ให้ผู้ประเมินเห็นใต้สรุปคะแนน (ไม่ส่งวินัย/เกรด/เงินเดือน) — ตัวเลขรวมที่ HR ปรับแก้แล้ว (attOf) */
+function attForPortal(code, s) {
+  const a = attOf(code), sc = attendanceScore(a);
+  return { late: a.late, sick: a.sick, personal: a.personal, absent: a.absent,
+    score: { late: sc.parts.late, sick: sc.parts.sick, personal: sc.parts.personal, absent: sc.parts.absent, total: sc.total, max: sc.max },
+    from: s.cycleStart, to: s.cycleEnd, at: new Date().toISOString() };
+}
 function publishPayload() {
   const s = settings(), evs = bucket('evals'), evs2 = bucket('evals2');
   const items = roundPeople().map((p) => {
@@ -12515,7 +12522,8 @@ function publishPayload() {
     return {
       emp_code: p.id, evaluator_code: p.evaluatorId || '', evaluator2_code: p.evaluator2Id || '', weight2: p.evaluator2Id ? p.weight2 : 0,
       info: { name: p.name, nick: nickOf(p), position: p.position, dept: p.dept, company: p.company, level: p.level, levelName: levelOf(p.level).name, hireDate: p.hireDate, jobId: p.jobId,
-        compMax: competencyMax(p.level), kpiMax: kpiMax(p.level), behaviorMax: behaviorMax(p.level) },
+        compMax: competencyMax(p.level), kpiMax: kpiMax(p.level), behaviorMax: behaviorMax(p.level),
+        att: attForPortal(p.id, s) },
       plan: withDefs({ comps: pl.comps, kpi: pl.kpis, strengths: '', develop: '', comment: '' }, p),
       ev: ev && ev.updatedAt ? Object.assign(withDefs(ev, p), { status: ev.status, updatedAt: ev.updatedAt, submittedAt: ev.submittedAt || '' }) : undefined,
       ev2: ev2 && ev2.updatedAt ? Object.assign(withDefs(ev2, p), { status: ev2.status, updatedAt: ev2.updatedAt, submittedAt: ev2.submittedAt || '' }) : undefined,

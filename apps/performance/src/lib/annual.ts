@@ -12,6 +12,13 @@ export interface AnnualMe { code: string; name: string; must_change: boolean; li
 export interface AnnualInfo {
   name: string; nick?: string; position?: string; dept?: string; company?: string; level: string; levelName?: string;
   hireDate?: string; jobId?: string; compMax: number; kpiMax: number; behaviorMax: number;
+  /** สถิติการมาทำงานในรอบประเมิน + คะแนนส่วนนี้ (HR ส่งมาพร้อมรายชื่อ) */
+  att?: AttStats;
+}
+export interface AttStats {
+  late: number; sick: number; personal: number; absent: number;
+  score: { late: number; sick: number; personal: number; absent: number; total: number; max: number };
+  from?: string; to?: string; at?: string;
 }
 export interface CompRow { id?: string; type?: string; name: string; weight: number | string; expected?: number | string; rating: number | string; def?: string; lv?: string[] }
 export interface KpiRow { code?: string; name: string; weight: number | string; rating: number | string; target?: string; formula?: string; r?: string[] }
@@ -109,7 +116,9 @@ function demoApi(): AnnualApi {
   const mk = (n: number, role: 1 | 2, name: string, nick: string, level: string, code: string, manual = false): AnnualItem => ({
     plan_id: "demo-" + n, year: new Date().getFullYear(), emp_code: code, role, status: "none", updated_at: null, submitted_at: null,
     info: { name, nick, position: ["เจ้าหน้าที่ขาย", "ผู้ช่วยผู้จัดการ", "เจ้าหน้าที่บัญชี"][n % 3], dept: ["ฝ่ายขาย", "ฝ่ายปฏิบัติการ", "ฝ่ายบัญชี"][n % 3], company: "CMN", level, levelName: level === "M1" ? "ผู้ช่วยผู้จัดการ/ผู้จัดการ" : "เจ้าหน้าที่",
-      hireDate: "2021-04-01", jobId: "DEMO0" + n, compMax: level === "M1" ? 22.5 : 15, kpiMax: level === "M1" ? 52.5 : 35, behaviorMax: level === "M1" ? 75 : 50 },
+      hireDate: "2021-04-01", jobId: "DEMO0" + n, compMax: level === "M1" ? 22.5 : 15, kpiMax: level === "M1" ? 52.5 : 35, behaviorMax: level === "M1" ? 75 : 50,
+      att: { late: n * 2, sick: n, personal: n > 2 ? 3 : 0, absent: n > 3 ? 1 : 0, score: { late: n * 2 <= 3 ? 10 : 7, sick: 10, personal: n > 2 ? 7 : 10, absent: n > 3 ? 10 : 20, total: (n * 2 <= 3 ? 10 : 7) + 10 + (n > 2 ? 7 : 10) + (n > 3 ? 10 : 20), max: 50 },
+        from: new Date().getFullYear() + "-01-01", to: new Date().getFullYear() + "-12-31", at: new Date().toISOString() } },
     form: { comps: demoComps(level === "M1" ? 6 : 5), kpi: manual ? [] : JSON.parse(JSON.stringify(demoKpis)), strengths: "", develop: "", comment: "" },
   });
   let items: AnnualItem[] = [
