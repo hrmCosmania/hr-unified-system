@@ -304,20 +304,20 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
             </ul>
             {!asHr && <p className="text-xs text-ink-3 mt-3">{att ? "คะแนนวินัย" : "คะแนนสถิติการมาทำงานและวินัย"} HR เป็นผู้บันทึก · เกรดสุดท้ายประกาศโดย HR</p>}
           </Card>
-          {att && (
+          {!asHr && (
             <Card className="p-5 mt-4">
               <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-1"><CalendarCheck size={18} className="text-brand-600" />สถิติการมาทำงาน</h3>
-              <p className="text-xs text-ink-3 mb-2">{att.from && att.to ? `รอบ ${fmtDate(att.from)} – ${fmtDate(att.to)}` : "ตามรอบประเมิน"}</p>
+              <p className="text-xs text-ink-3 mb-2">{att?.from && att.to ? `รอบ ${fmtDate(att.from)} – ${fmtDate(att.to)}` : "ตามรอบประเมิน"}</p>
               <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 text-[11px] text-ink-3 pb-1"><span /><span className="text-right">ครั้ง/วัน</span><span className="text-right w-14">คะแนน</span></div>
               {ATT_ROWS.map(([k, label, unit, max]) => (
                 <div key={k} className="grid grid-cols-[1fr_auto_auto] gap-x-3 items-baseline text-sm py-1.5 border-t border-line">
                   <span className="text-ink-2">{label}</span>
-                  <span className="text-right tabular-nums">{fmtN(att[k])} <small className="text-ink-3">{unit}</small></span>
-                  <b className="text-right w-14 tabular-nums">{fmtN(att.score[k])}<span className="text-ink-3 font-normal">/{max}</span></b>
+                  <span className="text-right tabular-nums">{att ? fmtN(att[k]) : "–"} <small className="text-ink-3">{unit}</small></span>
+                  <b className="text-right w-14 tabular-nums">{att ? fmtN(att.score[k]) : "–"}<span className="text-ink-3 font-normal">/{max}</span></b>
                 </div>
               ))}
-              <div className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2 font-medium">รวมสถิติการมาทำงาน</span><b className="tabular-nums">{fmtN(att.score.total)} / {fmtN(att.score.max)}</b></div>
-              <p className="text-xs text-ink-3 mt-2">{att.at ? `ข้อมูล ณ ${fmtDate(att.at)} · ` : ""}HR เป็นผู้บันทึก ใช้ประกอบการพิจารณาเท่านั้น</p>
+              <div className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2 font-medium">รวมสถิติการมาทำงาน</span><b className="tabular-nums">{att ? fmtN(att.score.total) : "–"} / {att ? fmtN(att.score.max) : 50}</b></div>
+              <p className="text-xs text-ink-3 mt-2">{att ? `${att.at ? `ข้อมูล ณ ${fmtDate(att.at)} · ` : ""}HR เป็นผู้บันทึก ใช้ประกอบการพิจารณาเท่านั้น` : "ยังไม่มีข้อมูลสถิติ — รอ HR ส่งรายชื่อใหม่จากหน้าประเมินประจำปี"}</p>
             </Card>
           )}
         </aside>
