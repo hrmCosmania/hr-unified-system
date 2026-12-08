@@ -116,6 +116,21 @@
   .prow:last-child { border-bottom: 0; }
   .prow .who2 { flex: 1; min-width: 0; } .prow .who2 b { display: block; font-weight: 600; } .prow .who2 small { color: var(--ink-3); font-size: 12.5px; }
   .prow .pos { width: 30%; font-size: 14px; color: var(--ink-2); } .prow .pos small { display: block; color: var(--ink-3); font-size: 12.5px; }
+  /* ตัวกรองรายชื่อ */
+  .fbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 4px 0 12px; }
+  .fbar .fsearch { position: relative; flex: 1 1 220px; min-width: 180px; } .fbar .fsearch svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ink-3); }
+  .fbar input[type=search], .fbar select { border: 1px solid #d5dfeb; border-radius: 10px; padding: 8px 12px; background: #fff; font-size: 14px; color: var(--ink); outline: none; font-family: inherit; }
+  .fbar input[type=search] { width: 100%; padding-left: 34px; } .fbar input[type=search]:focus, .fbar select:focus { border-color: var(--brand-500); box-shadow: 0 0 0 3px rgba(42,120,214,.15); }
+  .fbar .fmore { display: contents; }
+  .fbar .ftoggle { display: none; }
+  .fchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+  .fchip { border: 1px solid #d5dfeb; background: #fff; color: var(--ink-2); border-radius: 99px; padding: 4px 12px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .fchip:hover { border-color: var(--brand-500); } .fchip.on { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
+  .fchip small { opacity: .75; margin-left: 3px; }
+  .fchips .flbl { font-size: 12.5px; color: var(--ink-3); margin-right: 2px; }
+  .fcount { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-3); margin-bottom: 2px; }
+  .flink { background: none; border: 0; color: var(--brand-600); cursor: pointer; font-size: 13px; padding: 0; font-family: inherit; } .flink:hover { text-decoration: underline; }
+  .fempty { text-align: center; padding: 26px 10px; color: var(--ink-3); }
   .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 500; white-space: nowrap; }
   .pill.amber { background: #eef1f5; color: var(--ink-2); }
   .pill.blue { background: var(--brand-50); color: var(--brand-700); }
@@ -170,6 +185,8 @@
     .rating span { font-size: 11px; }
     .kpirow { grid-template-columns: 1fr 80px; } .kpirow select { grid-column: 1 / 2; }
     .prow .pos, .hide-sm, .who .nm { display: none; }
+    .fbar .fmore { display: none; width: 100%; gap: 8px; flex-wrap: wrap; } .fbar .fmore.open { display: flex; }
+    .fbar .ftoggle { display: inline-flex; }
     main { padding: 18px 14px 60px; } .top .in { padding: 0 14px; }
   }
 </style>
@@ -294,6 +311,7 @@ const ICON = {
   pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
   back: '<path d="m12 19-7-7 7-7M19 12H5"/>',
   arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
 };
@@ -383,6 +401,69 @@ function viewChangePw() {
 
 const PILL = { none: ['gray', 'dash', 'ยังไม่เริ่ม'], draft: ['blue', 'clock', 'กำลังประเมิน'], submitted: ['green', 'check', 'ส่งแล้ว'] };
 const pill = (st) => { const p = PILL[st] || PILL.none; return '<span class="pill ' + p[0] + '">' + ic(p[1], 13) + p[2] + '</span>'; };
+/* ตัวกรองรายชื่อ — จำค่าไว้ตลอดที่เปิดหน้า (กลับจากแบบประเมินแล้วยังอยู่) */
+const lf = { q: '', st: '', dept: '', levels: [], sort: 'name' };
+const lfActive = () => !!(lf.q || lf.st || lf.dept || lf.levels.length);
+const norm = (v) => String(v == null ? '' : v).toLowerCase().replace(/\s+/g, '');
+const uniq = (k) => [...new Set(items.map((x) => (x.info[k] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
+const ST_ORDER = { none: 0, draft: 1, submitted: 2 };
+function listRows() {
+  const q = norm(lf.q);
+  let rows = items.map((x, n) => ({ x, n })).filter(({ x }) =>
+    (!q || [x.info.name, x.info.nick, x.emp_code].some((v) => norm(v).includes(q)))
+    && (!lf.st || x.status === lf.st || (lf.st === 'none' && !PILL[x.status]))
+    && (!lf.dept || (x.info.dept || '').trim() === lf.dept)
+    && (!lf.levels.length || lf.levels.includes((x.info.level || '').trim())));
+  const th = (a, b) => String(a).localeCompare(String(b), 'th');
+  rows.sort(lf.sort === 'code' ? (a, b) => th(a.x.emp_code, b.x.emp_code)
+    : lf.sort === 'status' ? (a, b) => (ST_ORDER[a.x.status] || 0) - (ST_ORDER[b.x.status] || 0) || th(a.x.info.name, b.x.info.name)
+    : (a, b) => th(a.x.info.name, b.x.info.name));
+  return rows;
+}
+function filterBar() {
+  const depts = uniq('dept'), levels = uniq('level');
+  const cnt = (s) => items.filter((x) => (s === 'none' ? !PILL[x.status] || x.status === 'none' : x.status === s)).length;
+  const chip = (v, label, c) => '<button type="button" class="fchip' + (lf.st === v ? ' on' : '') + '" data-fst="' + v + '">' + label + '<small>(' + c + ')</small></button>';
+  return '<div class="fbar"><div class="fsearch">' + ic('search', 16) + '<input type="search" id="fq" placeholder="ค้นหาชื่อ ชื่อเล่น หรือรหัสพนักงาน" value="' + E(lf.q) + '" autocomplete="off"></div>'
+    + '<button type="button" class="btn sm ftoggle" id="ftoggle">ตัวกรอง</button>'
+    + '<div class="fmore" id="fmore">'
+    + (depts.length > 1 ? '<select id="fdept"><option value="">ทุกแผนก</option>' + depts.map((d) => '<option' + (lf.dept === d ? ' selected' : '') + ' value="' + E(d) + '">' + E(d) + '</option>').join('') + '</select>' : '')
+    + '<select id="fsort"><option value="name"' + (lf.sort === 'name' ? ' selected' : '') + '>เรียง: ชื่อ ก–ฮ</option><option value="code"' + (lf.sort === 'code' ? ' selected' : '') + '>เรียง: รหัสพนักงาน</option><option value="status"' + (lf.sort === 'status' ? ' selected' : '') + '>เรียง: ยังไม่เริ่มก่อน</option></select></div></div>'
+    + '<div class="fchips">' + chip('', 'ทั้งหมด', items.length) + chip('none', 'ยังไม่เริ่ม', cnt('none')) + chip('draft', 'กำลังประเมิน', cnt('draft')) + chip('submitted', 'ส่งแล้ว', cnt('submitted')) + '</div>'
+    + (levels.length > 1 ? '<div class="fchips"><span class="flbl">ระดับ</span>' + levels.map((l) => '<button type="button" class="fchip' + (lf.levels.includes(l) ? ' on' : '') + '" data-flv="' + E(l) + '">' + E(l) + '</button>').join('') + '</div>' : '')
+    + '<div class="fcount"><span id="fcount"></span><button type="button" class="flink" id="fclear" hidden>ล้างตัวกรอง</button></div>';
+}
+function paintList() {
+  const r = me.round || {}, host = document.getElementById('plistHost'); if (!host) return;
+  const AV = ['#2a78d6', '#1baf7a', '#eb6834', '#6250d6', '#e87ba4', '#eda100'], rows = listRows();
+  document.getElementById('fcount').textContent = lfActive() ? 'แสดง ' + rows.length + ' จาก ' + items.length + ' คน' : 'ทั้งหมด ' + items.length + ' คน';
+  document.getElementById('fclear').hidden = !lfActive();
+  host.innerHTML = rows.length ? '<div class="plist">' + rows.map(({ x, n }) => { const label = x.status === 'submitted' || !r.open ? 'ดูแบบประเมิน' : x.status === 'draft' ? 'ประเมินต่อ' : 'เริ่มประเมิน';
+      return '<div class="prow"><span class="avatar" style="background:' + AV[n % AV.length] + '">' + E(initial(x.info.name)) + '</span><div class="who2"><b>' + nm(x.info.name, x.info.nick) + '</b><small>' + E(x.emp_code) + ' · ระดับ ' + E(x.info.level) + (x.role === 2 ? ' · <span style="color:var(--brand-600);font-weight:500">คุณเป็นผู้ประเมินคนที่ 2</span>' : '') + '</small></div>'
+        + '<div class="pos">' + E(x.info.position || '-') + '<small>' + E(x.info.dept || '') + '</small></div>' + pill(x.status)
+        + '<button class="btn sm' + (x.status === 'none' && r.open ? ' primary' : '') + '" type="button" data-open="' + E(x.emp_code) + '">' + label + '</button></div>'; }).join('') + '</div>'
+    : '<div class="fempty">ไม่พบพนักงานตามเงื่อนไข<br><button type="button" class="flink" data-fclear2>ล้างตัวกรอง</button></div>';
+  host.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openForm(b.dataset.open)));
+  const c2 = host.querySelector('[data-fclear2]'); if (c2) c2.addEventListener('click', clearFilters);
+  document.querySelectorAll('[data-fst]').forEach((b) => b.classList.toggle('on', b.dataset.fst === lf.st));
+  document.querySelectorAll('[data-flv]').forEach((b) => b.classList.toggle('on', lf.levels.includes(b.dataset.flv)));
+}
+function clearFilters() {
+  Object.assign(lf, { q: '', st: '', dept: '', levels: [] });
+  const q = document.getElementById('fq'), d = document.getElementById('fdept'); if (q) q.value = ''; if (d) d.value = '';
+  paintList();
+}
+function bindFilters() {
+  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+  on('fq', 'input', (e) => { lf.q = e.target.value; paintList(); });
+  on('fdept', 'change', (e) => { lf.dept = e.target.value; paintList(); });
+  on('fsort', 'change', (e) => { lf.sort = e.target.value; paintList(); });
+  on('fclear', 'click', clearFilters);
+  on('ftoggle', 'click', () => document.getElementById('fmore').classList.toggle('open'));
+  document.querySelectorAll('[data-fst]').forEach((b) => b.addEventListener('click', () => { lf.st = b.dataset.fst; paintList(); }));
+  document.querySelectorAll('[data-flv]').forEach((b) => b.addEventListener('click', () => { const l = b.dataset.flv; lf.levels = lf.levels.includes(l) ? lf.levels.filter((v) => v !== l) : lf.levels.concat(l); paintList(); }));
+  paintList();
+}
 function viewList() {
   unbindForm(); appShell(); current = null; form = null;
   const r = me.round || {}, done = items.filter((x) => x.status === 'submitted').length, pct = items.length ? Math.round(done / items.length * 100) : 0;
@@ -395,13 +476,8 @@ function viewList() {
     + '<div class="stat"><span class="ic">' + ic('users', 20) + '</span><div><span class="lbl">พนักงานที่ต้องประเมิน</span><span class="v">' + items.length + ' คน</span><span class="lbl">ยังไม่ส่ง ' + (items.length - done) + ' คน</span></div></div>'
     + '<div class="stat"><span class="ic leaf">' + ic('check', 20) + '</span><div style="flex:1"><span class="lbl">ความคืบหน้า</span><span class="v">' + pct + '%</span><div class="bar"><i style="width:' + pct + '%"></i></div></div></div></section>'
     + '<section class="card"><h3>' + ic('clip', 18) + 'รายชื่อพนักงาน</h3><p class="muted sm" style="margin:-6px 0 8px">บันทึกร่างไว้ก่อนได้ เมื่อส่งแล้วจะแก้ไขไม่ได้ (ถ้าต้องแก้ ติดต่อ HR)</p>'
-    + (items.length ? '<div class="plist">'
-      + items.map((x, n) => { const label = x.status === 'submitted' || !r.open ? 'ดูแบบประเมิน' : x.status === 'draft' ? 'ประเมินต่อ' : 'เริ่มประเมิน';
-        return '<div class="prow"><span class="avatar" style="background:' + AV[n % AV.length] + '">' + E(initial(x.info.name)) + '</span><div class="who2"><b>' + nm(x.info.name, x.info.nick) + '</b><small>' + E(x.emp_code) + ' · ระดับ ' + E(x.info.level) + (x.role === 2 ? ' · <span style="color:var(--brand-600);font-weight:500">คุณเป็นผู้ประเมินคนที่ 2</span>' : '') + '</small></div>'
-          + '<div class="pos">' + E(x.info.position || '-') + '<small>' + E(x.info.dept || '') + '</small></div>' + pill(x.status)
-          + '<button class="btn sm' + (x.status === 'none' && r.open ? ' primary' : '') + '" type="button" data-open="' + E(x.emp_code) + '">' + label + '</button></div>'; }).join('')
-      + '</div>' : '<p class="muted">ยังไม่มีพนักงานที่ HR มอบหมายให้คุณประเมินในรอบนี้</p>') + '</section>';
-  app.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openForm(b.dataset.open)));
+    + (items.length ? filterBar() + '<div id="plistHost"></div>' : '<p class="muted">ยังไม่มีพนักงานที่ HR มอบหมายให้คุณประเมินในรอบนี้</p>') + '</section>';
+  if (items.length) bindFilters();
 }
 
 function openForm(code) {
