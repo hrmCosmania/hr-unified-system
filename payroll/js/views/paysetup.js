@@ -32,6 +32,15 @@
         if (b) PL.App.go('paysetup', { tab: b.dataset.tab });
       });
       this[st.tab](el.querySelector('[data-body]'));
+      // ลิงก์จากโปรไฟล์พนักงานในระบบ HR: #/paysetup?tab=emps&emp=<รหัสพนักงาน> → เปิดฟอร์มของคนนั้นเลย
+      // (ยังไม่พบ = อาจกำลังซิงก์รายชื่อจาก HR อยู่ จะลองอีกครั้งตอน route ใหม่หลังซิงก์เสร็จ)
+      if (params.emp && st.tab === 'emps') {
+        const emp = Store.s.employees.find((x) => x.code === params.emp);
+        if (emp) {
+          history.replaceState(null, '', '#/paysetup?tab=emps');
+          setTimeout(() => this.empForm(emp), 0);
+        }
+      }
     },
 
     /* ---------- ข้อมูลเงินเดือนพนักงาน ---------- */

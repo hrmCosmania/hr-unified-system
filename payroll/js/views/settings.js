@@ -565,7 +565,7 @@
         const host = body.querySelector('[data-list]');
         try {
           const rows = await C.audit({ doc: A.doc, q: A.q });
-          const OP = { insert: ['สร้าง', 'ok'], update: ['แก้ไข', 'info'], delete: ['ลบ', 'bad'], role: ['สิทธิ์', 'warn'] };
+          const OP = { insert: ['สร้าง', 'ok'], update: ['แก้ไข', 'info'], delete: ['ลบ', 'bad'], role: ['สิทธิ์', 'warn'], view: ['เปิดดูจากระบบ HR', 'off'] };
           host.innerHTML = rows.length
             ? `<div class="tbl-wrap" style="max-height:600px"><table class="tbl compact"><thead><tr><th>เมื่อ</th><th>ผู้แก้ไข</th><th>ข้อมูล</th><th></th><th>รายการ / ฟิลด์</th><th>ค่าเดิม</th><th>ค่าใหม่</th></tr></thead><tbody>
               ${rows.map((r) => `<tr><td class="nowrap">${U.fmtStamp(r.at)}</td><td>${esc(r.user_name || '–')}</td><td class="nowrap">${esc(r.doc === 'users' ? 'สิทธิ์ผู้ใช้' : C.DOC_TH(r.doc))}</td>

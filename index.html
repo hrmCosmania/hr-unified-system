@@ -9328,7 +9328,7 @@ window.refreshPerfEmployeeSelects=function(){
 <script id="employee-profile-script">
 (function(){
   var currentCode = '', currentTab = 'all';
-  var TABS = [['all','ข้อมูลพื้นฐาน'],['person','ประวัติส่วนตัว'],['pay','💰 เงินเดือน & การจ่าย'],['set','⚙️ ตั้งค่า'],['work','ประวัติการทำงาน'],['leave','การลา & สายงาน'],['train','การฝึกอบรม'],['perf','การประเมินผล'],['jd','JD / KPI'],['assets','สินทรัพย์'],['custom','ข้อมูลกำหนดเอง'],['miles','ไทม์ไลน์'],['audit','ประวัติการแก้ไข']];
+  var TABS = [['all','ข้อมูลพื้นฐาน'],['person','ประวัติส่วนตัว'],['pay','💰 เงินเดือน & การจ่าย'],['work','ประวัติการทำงาน'],['leave','การลา & สายงาน'],['train','การฝึกอบรม'],['perf','การประเมินผล'],['jd','JD / KPI'],['assets','สินทรัพย์'],['custom','ข้อมูลกำหนดเอง'],['miles','ไทม์ไลน์'],['audit','ประวัติการแก้ไข']];
 
   function esc(s){ return escapeHtml(String(s == null ? '' : s)); }
   function attr(s){ return v4EscapeAttr(s); }
@@ -9495,6 +9495,7 @@ window.refreshPerfEmployeeSelects=function(){
 
   window.epTab = function(t){ currentTab = t; applyTab(); };
   window.epCurrentCode = function(){ return currentCode; };
+  window.epCurrentTab = function(){ return currentTab; };
   window.epRerender = function(){ render(); };
   window.epJump = function(v){ var c = String(v||'').split(' · ')[0].trim(); if(c && getEmployeeByCode(c)) openEmployeeProfile(c); };
   window.epToggleId = function(){
@@ -11289,501 +11290,161 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   install();
 })();
 </script>
-<style id="payroll-ext-style">
-.py-lock{background:rgba(255,149,0,.12);border:1px solid rgba(255,149,0,.35);color:#8a4b00;border-radius:14px;padding:16px;line-height:1.7}
-.py-lock code{background:rgba(0,0,0,.06);padding:1px 6px;border-radius:6px}
-.py-badge{display:inline-block;background:rgba(52,199,89,.15);color:#1d8a3a;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
-.ps-wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
-.ps-menu{position:sticky;top:100px;display:flex;flex-direction:column;gap:2px;background:#fff;border:.5px solid rgba(60,60,67,.12);border-radius:16px;padding:8px}
-.ps-menu button{text-align:left;border:0;background:transparent;font-family:inherit;font-size:13.5px;padding:9px 12px;border-radius:10px;cursor:pointer;color:inherit}
-.ps-menu button:hover{background:rgba(118,118,128,.12)}
-.ps-menu button.on{background:rgba(0,122,255,.12);color:#007aff;font-weight:600}
-.ps-menu .grp{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#8e8e93;padding:10px 12px 4px}
-.ps-body .card{margin-bottom:14px}
-.ps-note{font-size:12.5px;color:#6c6c70;margin:4px 0 10px}
-.py-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}
-.py-tools select,.py-tools input{width:auto}
-.py-sum{font-size:13px;margin-top:8px;font-weight:600}
-@media(max-width:900px){.ps-wrap{grid-template-columns:1fr}.ps-menu{position:static}}
-html:not(.theme-soft) .ps-menu{background:#1c1c1e}
+<style id="payroll-link-style">
+.pl-lock{background:rgba(255,149,0,.12);border:1px solid rgba(255,149,0,.35);color:#8a4b00;border-radius:14px;padding:16px;line-height:1.7}
+.pl-lock.info{background:rgba(0,122,255,.08);border-color:rgba(0,122,255,.25);color:inherit}
+.pl-src{display:inline-block;background:rgba(19,184,196,.14);color:#0b7f88;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+.pl-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pl-money{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl-hide .pl-money{filter:blur(6px);user-select:none}
+.pl-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.pl-tbl th{text-align:left;font-weight:600;padding:7px 8px;border-bottom:1px solid rgba(128,138,160,.3);white-space:nowrap}
+.pl-tbl td{padding:7px 8px;border-bottom:1px solid rgba(128,138,160,.18);vertical-align:top}
+.pl-tbl .r{text-align:right}
+.pl-tbl tr.pl-run{cursor:pointer}.pl-tbl tr.pl-run:hover td{background:rgba(118,118,128,.08)}
+.pl-detail td{background:rgba(118,118,128,.06)}
+.pl-split{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pl-split h4{margin:0 0 4px;font-size:13px}
+.pl-line{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-size:13px}
+.pl-note{font-size:12.5px;opacity:.72;margin-top:8px}
+.pl-pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;background:rgba(118,118,128,.14)}
+.pl-pill.ok{background:rgba(52,199,89,.16);color:#1d8a3a}.pl-pill.warn{background:rgba(255,149,0,.16);color:#a35a00}
+@media(max-width:700px){.pl-split{grid-template-columns:1fr}}
 </style>
-<script id="payroll-ext-script">
+<script id="payroll-link-script">
+/* แท็บ "💰 เงินเดือน & การจ่าย" ในโปรไฟล์พนักงาน = หน้าต่างอ่านอย่างเดียวของระบบเงินเดือน (Payroll Full Loop, /payroll/)
+   ข้อมูลมาจาก RPC plfl_emp_pay(code) — คืนเฉพาะพนักงานคนนั้น สิทธิ์ admin/hr/บัญชี และบันทึกการเปิดดูในประวัติของระบบเงินเดือน
+   ไม่เก็บเงินเดือนใน DB ของระบบ HR (เก็บในหน่วยความจำ 2 นาที) · แก้ไขทำที่ระบบเงินเดือน (ปุ่ม "แก้ในระบบเงินเดือน") */
 (function(){
+  if(!window.hrdEmpExt || !window.hrdEmpExt.cards) return;
   function esc(s){ return escapeHtml(String(s==null?'':s)); }
   function attr(v){ return v4EscapeAttr(v); }
   function cur(){ return window.epCurrentCode ? window.epCurrentCode() : ''; }
-  function emp(c){ return getEmployeeByCode(c); }
-  function dfmt(v){ return v ? formatThaiDate(v) : '-'; }
-  function money(n){ if(n===''||n==null||isNaN(Number(n))) return '-'; return Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}); }
   function rerender(){ if(window.epRerender) window.epRerender(); }
-  function mask(v){ var s=String(v||''); if(!s) return ''; if(s.length<=4) return '••••'; return '•'.repeat(s.length-3)+s.slice(-3); }
+  function num(n){ n=Number(n); return isFinite(n) ? n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}) : '-'; }
+  function money(n){ return '<span class="pl-money">'+num(n)+'</span>'; }
+  function dth(v){ return v ? formatThaiDate(String(v).slice(0,10)) : '-'; }
+  var MTH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  function pkTh(pk){ var m=/^(\d{4})-(\d{2})$/.exec(pk||''); return m ? MTH[+m[2]-1]+' '+(+m[1]+543) : esc(pk); }
+  function maskAcct(a){ return a ? String(a).replace(/\d(?=[\d-]{4})/g,'•') : ''; }
+  function maskTax(t){ t=String(t||'').replace(/\D/g,''); return t ? t.slice(0,1)+'-••••-•••••-'+t.slice(10,12)+'-'+t.slice(12) : ''; }
+  var PATTERNS={OFFICE5:'จันทร์–ศุกร์ (หยุด เสาร์–อาทิตย์)',SIX:'จันทร์–เสาร์ (หยุด อาทิตย์)',ROTATE:'หมุนเวียนกะเช้า/กะดึก รายสัปดาห์'};
+  var RUN_ST={APPROVED:['ปิดงวดแล้ว','ok'],DRAFT:['ร่าง (ยังไม่ปิดงวด)','warn']};
+  var TTL=120000, cache={}, show=false, open={}, year='', last='';
+  function tabNow(){ return window.epCurrentTab ? window.epCurrentTab() : ''; }
 
-  /* =====================================================================
-     ที่เก็บข้อมูลเงินเดือน: ตาราง hr_payroll แยกจากข้อมูลหลัก (hr_db)
-     เฉพาะอีเมลใน payroll_admins เท่านั้นที่อ่าน/เขียนได้ (บังคับที่ฝั่งฐานข้อมูล RLS)
-     ===================================================================== */
-  var PAY = { state:'loading', ver:null, data:null, admins:[], msg:'' };
-  function defaults(){
-    var leave = (DB.leaveEntitlementDefaults||[]).map(function(r,i){ return {code:'LV'+String(i+1).padStart(2,'0'),name:r.leaveType,paid:'จ่ายเงินเดือน',visible:'ALL'}; });
-    return { settings:{
-      general:{ cycle:'รายเดือน', cutoffDay:'25', payDay:'สิ้นเดือน', daysPerMonth:'30', hoursPerDay:'8', rounding:'ทศนิยม 2 ตำแหน่ง' },
-      sso:{ rate:'5', minBase:'1650', maxBase:'15000', note:'ตรวจสอบอัตราและเพดานฐานเงินเดือนกับประกาศสำนักงานประกันสังคมล่าสุดก่อนใช้งานทุกปี' },
-      empTypes:[ {code:'ET0001',name:'พนักงานรายเดือน',basis:'รายเดือน',sso:'คิด',tax:'คิด'}, {code:'ET0002',name:'พนักงานเหมาจ่าย',basis:'เหมาจ่าย',sso:'ไม่คิด',tax:'หัก ณ ที่จ่าย'} ],
-      companyAccounts:[], incomeItems:[ {code:'IN01',name:'ค่าครองชีพ',kind:'รายรับ',taxable:'เสียภาษี',ssoBase:'รวมฐาน ปกส.'}, {code:'IN02',name:'ค่าตำแหน่ง',kind:'รายรับ',taxable:'เสียภาษี',ssoBase:'รวมฐาน ปกส.'}, {code:'IN03',name:'ค่าเดินทาง',kind:'รายรับ',taxable:'เสียภาษี',ssoBase:'ไม่รวม'}, {code:'IN04',name:'ค่าเบี้ยเลี้ยง',kind:'รายรับ',taxable:'เสียภาษี',ssoBase:'ไม่รวม'} ],
-      autoItems:[ {code:'AU01',name:'ประกันสังคม',kind:'รายจ่าย'}, {code:'AU02',name:'ภาษี',kind:'รายจ่าย'}, {code:'AU03',name:'ภาษีลาออก',kind:'รายจ่าย'}, {code:'AU04',name:'หัก ณ ที่จ่าย',kind:'รายจ่าย'}, {code:'AU05',name:'เงินสดย่อย',kind:'รายรับ'} ],
-      fundTypes:[ {code:'FD01',name:'กองทุนสงเคราะห์ลูกจ้าง',method:'เปอร์เซ็นต์ของเงินเดือน',empRate:'',coRate:''}, {code:'FD02',name:'กองทุนสำรองเลี้ยงชีพ 1',method:'เปอร์เซ็นต์ของเงินเดือน',empRate:'',coRate:''}, {code:'FD03',name:'กองทุนสำรองเลี้ยงชีพ 2',method:'เปอร์เซ็นต์ของเงินเดือน',empRate:'',coRate:''}, {code:'FD04',name:'กองทุนสำรองเลี้ยงชีพ 3',method:'เปอร์เซ็นต์ของเงินเดือน',empRate:'',coRate:''} ],
-      welfareTypes:[], shifts:[], holidays:[],
-      workweek:{ CMN:'จันทร์–ศุกร์', CIL:'จันทร์–ศุกร์' },
-      otTypes:[ {code:'OT1',name:'OT วันทำงานปกติ',mult:'1.5',max:'',visible:'ALL'}, {code:'OT2',name:'ทำงานในวันหยุด',mult:'1',max:'',visible:'ALL'}, {code:'OT3',name:'OT ในวันหยุด',mult:'3',max:'',visible:'ALL'} ],
-      leaveTypes:leave, timeRules:{ graceMin:'0', lateMethod:'หักตามนาที', absentMethod:'หักตามอัตราค่าจ้างรายวัน', otRoundMin:'15', otMinMin:'30' },
-      face:{ enabled:'ปิด', threshold:'80', requirePhoto:'ต้องมีรูปถ่าย' },
-      periodLabels:[], costCenters:[], costAlloc:[], dutyLabels:[]
-    }, emp:{} };
+  function load(code, force){
+    var c=cache[code];
+    if(c && (c.state==='loading' || (!force && Date.now()-c.at<TTL))) return;
+    cache[code]={state:'loading',at:Date.now()};
+    supabaseClient.rpc('plfl_emp_pay',{p_code:code}).then(function(r){
+      if(r.error){ cache[code]={state:'error',msg:r.error.message,at:Date.now()}; return; }
+      var d=r.data||{};
+      cache[code]={state:d.denied?'denied':d.missing?'missing':'ok',d:d,at:Date.now()};
+    }).catch(function(e){ cache[code]={state:'error',msg:String(e&&e.message||e),at:Date.now()}; })
+      .then(function(){ if(cur()===code) rerender(); });
   }
-  function ensure(){
-    var d = PAY.data, b = defaults();
-    d.settings = d.settings||{}; d.emp = d.emp||{};
-    Object.keys(b.settings).forEach(function(k){ if(d.settings[k]==null) d.settings[k]=b.settings[k]; });
-    return d;
-  }
-  function S(){ return PAY.data.settings; }
-  function pe(code){
-    var m = PAY.data.emp; if(!m[code]) m[code] = {};
-    var x = m[code]; ['salaryHistory','fixedItems','autoItems','funds','deposits','welfare','taxYears','costAlloc'].forEach(function(k){ if(!Array.isArray(x[k])) x[k]=[]; });
-    return x;
-  }
-  function cfg(code){
-    var p=pe(code); if(!p.cfg) p.cfg={};
-    var c=p.cfg; if(!c.deductions) c.deductions={};
-    // ย้ายค่าจากเวอร์ชันก่อน (ตั้งค่า ปกส./ภาษีเคยอยู่ในการ์ดค่าจ้าง)
-    if(!c.sso && (p.ssoMode||p.ssoFixed||p.ssoStart)) c.sso={mode:p.ssoMode||'',fixed:p.ssoFixed||'',start:p.ssoStart||''};
-    if(!c.tax && (p.taxMode||p.taxFixed||p.taxStart)) c.tax={method:p.taxMode==='คงที่ทุกเดือน'?'คงที่ทุกเดือน (ภงด.1)':'คำนวณตามจริง (ภงด.1)',fixed:p.taxFixed||'',start:p.taxStart||''};
-    return c;
-  }
-  var saveTimer=null, loading=false;
-  function savePay(){ clearTimeout(saveTimer); saveTimer=setTimeout(doSave,800); }
-  function doSave(){
-    if(PAY.state!=='ok') return;
-    var now=new Date().toISOString();
-    supabaseClient.from('hr_payroll').update({data:PAY.data,updated_at:now}).eq('id','main').eq('updated_at',PAY.ver).select('updated_at').then(function(r){
-      if(r.error){ toast('บันทึกข้อมูลเงินเดือนไม่สำเร็จ: '+r.error.message); return; }
-      if(!r.data||!r.data.length){ toast('⚠️ มีผู้ใช้อื่นแก้ข้อมูลเงินเดือนไปก่อน — โหลดข้อมูลล่าสุดแล้ว กรุณาทำรายการล่าสุดซ้ำอีกครั้ง'); loadPay(); return; }
-      PAY.ver = r.data[0].updated_at;
-    });
-  }
-  function loadPay(){
-    if(loading) return Promise.resolve(); loading=true; PAY.state='loading';
-    return supabaseClient.from('payroll_admins').select('email').then(function(r){
-      if(r.error){ PAY.state = /does not exist|schema cache|relation/i.test(r.error.message)?'nosetup':'error'; PAY.msg=r.error.message; return; }
-      PAY.admins=(r.data||[]).map(function(x){return x.email;});
-      if(!PAY.admins.length){ PAY.state='denied'; return; }
-      return supabaseClient.from('hr_payroll').select('data,updated_at').eq('id','main').maybeSingle().then(function(q){
-        if(q.error){ PAY.state='error'; PAY.msg=q.error.message; return; }
-        if(!q.data){ PAY.data={}; ensure(); var now=new Date().toISOString();
-          return supabaseClient.from('hr_payroll').insert({id:'main',data:PAY.data,updated_at:now}).select('updated_at').then(function(i){ if(i.error){ PAY.state='error'; PAY.msg=i.error.message; } else { PAY.ver=i.data[0].updated_at; PAY.state='ok'; } }); }
-        PAY.data=q.data.data||{}; ensure(); PAY.ver=q.data.updated_at; PAY.state='ok';
-      });
-    }).catch(function(e){ PAY.state='error'; PAY.msg=String(e&&e.message||e); }).then(function(){ loading=false; rerender(); refreshSettings(); });
-  }
-  try{
-    supabaseClient.auth.getSession().then(function(r){ if(r&&r.data&&r.data.session) loadPay(); });
-    supabaseClient.auth.onAuthStateChange(function(ev,sess){ if(sess&&sess.user && PAY.state!=='ok') loadPay(); if(!sess){ PAY={state:'loading',ver:null,data:null,admins:[],msg:''}; } });
-  }catch(e){}
-  window.PayrollData = {
-    get state(){ return PAY.state; },
-    get settings(){ return PAY.data ? PAY.data.settings : null; },
-    employee:function(code){ return PAY.state==='ok' ? pe(code) : null; },
-    all:function(){ return PAY.state==='ok' ? PAY.data.emp : null; },
-    reload:loadPay
-  };
-  function lockCard(){
-    var m = {
-      loading:'<b>กำลังโหลดข้อมูลเงินเดือน…</b> ถ้าค้างนานให้รีเฟรชหน้า',
-      nosetup:'<b>ยังไม่ได้ตั้งค่าที่เก็บข้อมูลเงินเดือน</b><br>ข้อมูลเงินเดือน/บัญชีธนาคารต้องเก็บแยกและจำกัดสิทธิ์ ไม่เก็บรวมกับข้อมูลทั่วไป<br>ให้เปิด Supabase Dashboard → SQL Editor แล้วรันไฟล์ <code>payroll_setup.sql</code> (แก้อีเมลของ HR ที่มีสิทธิ์ในไฟล์ก่อนรัน) จากนั้นรีเฟรชหน้านี้',
-      denied:'<b>🔒 คุณไม่มีสิทธิ์ดูข้อมูลเงินเดือน</b><br>เฉพาะอีเมลที่ถูกเพิ่มใน <code>payroll_admins</code> เท่านั้นที่เห็นแท็บนี้ได้ ติดต่อผู้ดูแลระบบเพื่อขอสิทธิ์',
-      error:'<b>โหลดข้อมูลเงินเดือนไม่สำเร็จ</b><br>'+esc(PAY.msg)
-    }[PAY.state] || '';
-    return '<section class="card ep-card ep-span4" data-sec="pay" data-only-tab="1"><div class="py-lock">'+m+'</div></section>';
-  }
-  function audit(code,label){ if(window.hrdAudit) hrdAudit(code,[{field:'pay_'+label,label:label+' (ข้อมูลเงินเดือน)',from:'(ปกปิด)',to:'(ปกปิด)'}],'แก้ไขข้อมูลเงินเดือน'); saveDB(); }
-
-  /* ---------- ตัวช่วยรายการ (ตาราง) ---------- */
-  var LS = {};  // key -> {title, fields:function, cols:[[head,fn]], scope:'s'|'e'}
-  function arr(key){
-    var sc=key.charAt(0), k=key.slice(2);
-    if(sc==='s'){ var a=S()[k]; if(!Array.isArray(a)) a=S()[k]=[]; return a; }
-    return pe(cur())[k];
-  }
-  function tableHtml(key, rows, opts){
-    var d=LS[key]; opts=opts||{};
-    var head='<tr>'+d.cols.map(function(c){return '<th>'+esc(c[0])+'</th>';}).join('')+'<th></th></tr>';
-    var body=rows.length ? rows.map(function(x){ var i=x._i;
-      return '<tr>'+d.cols.map(function(c){return '<td>'+c[1](x)+'</td>';}).join('')+'<td style="white-space:nowrap"><button class="btn-ghost btn-sm" type="button" onclick="pyEdit(\''+key+'\','+i+')">แก้ไข</button> <button class="btn-danger btn-sm" type="button" onclick="pyDel(\''+key+'\','+i+')">ลบ</button></td></tr>'; }).join('')
-      : '<tr><td colspan="'+(d.cols.length+1)+'"><div class="hx-empty">'+esc(opts.empty||'ยังไม่มีข้อมูล')+'</div></td></tr>';
-    return '<div class="table-wrap"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>';
-  }
-  function indexed(key, filter){ return arr(key).map(function(x,i){ var c=Object.assign({},x); c._i=i; return c; }).filter(filter||function(){return true;}); }
-  window.pyAdd = function(key){
-    var d=LS[key]; var seed = d.seed ? d.seed() : {};
-    hxForm('เพิ่ม — '+d.title, d.fields(), seed, function(v){ var o=d.onSave?d.onSave(v,null):v; if(o===false) return; arr(key).push(o); finish(key,'เพิ่ม'+d.title); });
-  };
-  window.pyEdit = function(key,i){
-    var d=LS[key], a=arr(key); hxForm('แก้ไข — '+d.title, d.fields(), a[i], function(v){ var o=d.onSave?d.onSave(v,a[i]):v; if(o===false) return; a[i]=Object.assign({},a[i],o); finish(key,'แก้ไข'+d.title); });
-  };
-  window.pyDel = function(key,i){
-    var d=LS[key]; if(!confirm('ลบรายการนี้ใช่ไหม? (กู้คืนไม่ได้)')) return; arr(key).splice(i,1); finish(key,'ลบ'+d.title);
-  };
-  function finish(key,label){
-    if(key.charAt(0)==='e') audit(cur(),label); else saveDB();
-    savePay(); rerender(); refreshSettings();
-  }
+  function link(code,label,cls){ return '<a class="'+(cls||'btn-ghost btn-sm')+'" href="/payroll/#/paysetup?tab=emps&emp='+encodeURIComponent(code)+'">'+(label||'✏️ แก้ในระบบเงินเดือน ↗')+'</a>'; }
   function head(title,btn){ return '<div class="hx-sec-head"><h3>'+title+'</h3>'+(btn||'')+'</div>'; }
-  function addBtn(key,label){ return '<button class="btn-ghost btn-sm" type="button" onclick="pyAdd(\''+key+'\')">'+(label||'+ เพิ่ม')+'</button>'; }
-  function card(title,btn,body,extra){ return '<section class="card ep-card ep-span4" data-sec="pay" data-only-tab="1">'+head(title,btn)+(extra||'')+body+'</section>'; }
-  function opts(list,name){ return ['']. concat((list||[]).map(function(x){return x[name||'name'];})); }
+  function card(title,btn,body){ return '<section class="card ep-card ep-span4'+(show?'':' pl-hide')+'" data-sec="pay" data-only-tab="1">'+head(title,btn)+body+'</section>'; }
   function rr(k,v){ return '<div class="ep-row"><span class="ep-k">'+esc(k)+'</span><span class="ep-v">'+(v==null||v===''?'-':v)+'</span></div>'; }
+  function lock(html,info){ return '<section class="card ep-card ep-span4" data-sec="pay" data-only-tab="1"><div class="pl-lock'+(info?' info':'')+'">'+html+'</div></section>'; }
 
-  /* ---------- รายการต่อพนักงาน ---------- */
-  var YEARS = function(){ var y=new Date().getFullYear(),a=['']; for(var i=y+1;i>=y-8;i--) a.push(String(i)); return a; };
-  var HIST_TYPES = ['ปรับเงินเดือน','ปรับเงินเดือนประจำปี','ปรับประเภทพนักงาน','ปรับตำแหน่ง','ผ่านทดลองงาน','อื่นๆ'];
-  LS['e:salaryHistory'] = { title:'ประวัติปรับเงินเดือน/ปรับประเภท',
-    fields:function(){ return [{k:'date',label:'วันที่มีผล',type:'date',req:1},{k:'type',label:'ประเภทการปรับ',type:'select',options:HIST_TYPES},{k:'oldValue',label:'ค่าเดิม (บาท / ประเภท)'},{k:'newValue',label:'ค่าใหม่ (บาท / ประเภท)',req:1},{k:'reason',label:'เหตุผล / เลขที่เอกสาร',span:1}]; },
-    seed:function(){ var w=pe(cur()).wage; return {date:new Date().toISOString().slice(0,10),type:'ปรับเงินเดือน',oldValue:w||''}; },
-    onSave:function(v){ if(/เงินเดือน|ทดลอง/.test(v.type) && v.newValue!=='' && !isNaN(Number(String(v.newValue).replace(/,/g,'')))){ var p=pe(cur()); p.wage=String(v.newValue).replace(/,/g,''); } return v; },
-    cols:[['วันที่มีผล',function(x){return esc(dfmt(x.date));}],['ประเภท',function(x){return esc(x.type);}],['ค่าเดิม',function(x){return esc(isNaN(Number(x.oldValue))||x.oldValue===''?(x.oldValue||'-'):money(x.oldValue));}],['ค่าใหม่',function(x){return '<b>'+esc(isNaN(Number(x.newValue))||x.newValue===''?(x.newValue||'-'):money(x.newValue))+'</b>';}],['เหตุผล/เอกสาร',function(x){return esc(x.reason||'');}]] };
-  LS['e:fixedItems'] = { title:'รายรับ/รายจ่ายคงที่',
-    fields:function(){ return [{k:'item',label:'รายการ',type:'select',options:opts(S().incomeItems),req:1},{k:'amount',label:'มูลค่า (บาท/เดือน)',type:'number',req:1},{k:'start',label:'วันที่เริ่ม',type:'date'},{k:'end',label:'วันที่สิ้นสุด',type:'date'}]; },
-    onSave:function(v){ var m=S().incomeItems.find(function(x){return x.name===v.item;}); v.kind=m?m.kind:'รายรับ'; return v; },
-    cols:[['ประเภท',function(x){ return '<span class="badge '+(x.kind==='รายจ่าย'?'inactive':'active')+'">'+esc(x.kind||'รายรับ')+'</span>'; }],['รายการ',function(x){return esc(x.item);}],['มูลค่า',function(x){return money(x.amount);}],['เริ่ม',function(x){return esc(dfmt(x.start));}],['สิ้นสุด',function(x){return esc(dfmt(x.end));}]] };
-  LS['e:autoItems'] = { title:'รายรับ/รายจ่ายอัตโนมัติ',
-    fields:function(){ return [{k:'item',label:'รายการ',type:'select',options:opts(S().autoItems),req:1},{k:'note',label:'หมายเหตุ',span:1}]; },
-    onSave:function(v){ var m=S().autoItems.find(function(x){return x.name===v.item;}); v.kind=m?m.kind:''; return v; },
-    cols:[['ประเภท',function(x){ return '<span class="badge '+(x.kind==='รายจ่าย'?'inactive':'active')+'">'+esc(x.kind||'-')+'</span>'; }],['รายการ',function(x){return esc(x.item);}],['หมายเหตุ',function(x){return esc(x.note||'');}]] };
-  LS['e:funds'] = { title:'กองทุน',
-    fields:function(){ return [{k:'name',label:'ชื่อกองทุน',type:'select',options:opts(S().fundTypes),req:1},{k:'fundNo',label:'เลขที่กองทุน'},{k:'contractDate',label:'วันที่สัญญา',type:'date'},{k:'method',label:'วิธีการหักเงิน',type:'select',options:['','เปอร์เซ็นต์ของเงินเดือน','จำนวนเงินคงที่']},{k:'rate',label:'เรทกองทุน (% หรือ บาท)'},{k:'coMethod',label:'วิธีการสมทบ',type:'select',options:['','เปอร์เซ็นต์ของเงินเดือน','จำนวนเงินคงที่']},{k:'coRate',label:'บริษัทสมทบ (% หรือ บาท)'},{k:'balance',label:'ยอดสะสม',type:'number'},{k:'coBalance',label:'ยอดสะสมบริษัทสมทบ',type:'number'},{k:'beneficiary',label:'ผู้ได้รับผลประโยชน์'},{k:'note',label:'หมายเหตุ',span:1}]; },
-    cols:[['กองทุน',function(x){return '<b>'+esc(x.name)+'</b><div class="small">'+esc(x.fundNo||'')+'</div>';}],['วันที่สัญญา',function(x){return esc(dfmt(x.contractDate));}],['หัก / สมทบ',function(x){return esc((x.rate||'-')+' / '+(x.coRate||'-'));}],['ยอดสะสม',function(x){return money(x.balance);}],['สะสม (บริษัท)',function(x){return money(x.coBalance);}],['ผู้รับผลประโยชน์',function(x){return esc(x.beneficiary||'');}]] };
-  LS['e:deposits'] = { title:'เงินประกันการทำงาน',
-    fields:function(){ return [{k:'month',label:'เดือน',type:'month',req:1},{k:'channel',label:'ช่องทาง',type:'select',options:['','หักเงินเดือน','โอนเงิน','เงินสด']},{k:'amount',label:'มูลค่า (บาท)',type:'number',req:1},{k:'note',label:'หมายเหตุ'}]; },
-    cols:[['เดือน',function(x){return esc(x.month||'');}],['ช่องทาง',function(x){return esc(x.channel||'');}],['มูลค่า',function(x){return money(x.amount);}],['หมายเหตุ',function(x){return esc(x.note||'');}]] };
-  LS['e:welfare'] = { title:'สวัสดิการ',
-    fields:function(){ return [{k:'year',label:'ปี',type:'select',options:YEARS().slice(1),req:1},{k:'item',label:'รายการ',type:'select',options:opts(S().welfareTypes),req:1},{k:'carry',label:'ยกมา',type:'number'},{k:'limit',label:'วงเงิน',type:'number'},{k:'perClaim',label:'วงเงินต่อฉบับ',type:'number'},{k:'used',label:'ใช้ไป',type:'number'}]; },
-    seed:function(){ return {year:String(new Date().getFullYear())}; },
-    cols:[['ปี',function(x){return esc(x.year);}],['รายการ',function(x){return esc(x.item);}],['ยกมา',function(x){return money(x.carry||0);}],['วงเงิน',function(x){return money(x.limit);}],['ต่อฉบับ',function(x){return money(x.perClaim);}],['ใช้ไป',function(x){return money(x.used||0);}],['คงเหลือ',function(x){var r=Number(x.carry||0)+Number(x.limit||0)-Number(x.used||0); return '<b style="color:'+(r<0?'#d70015':'inherit')+'">'+money(r)+'</b>';}]] };
-  LS['e:taxYears'] = { title:'ภาษีรายปี',
-    fields:function(){ return [{k:'year',label:'ปี',type:'select',options:YEARS().slice(1),req:1},{k:'months',label:'จำนวนเดือน',type:'number'},{k:'amount',label:'มูลค่าภาษี (บาท)',type:'number',req:1}]; },
-    seed:function(){ return {year:String(new Date().getFullYear()),months:'12'}; },
-    cols:[['ปี',function(x){return esc(x.year);}],['จำนวนเดือน',function(x){return esc(x.months||'');}],['มูลค่า',function(x){return money(x.amount);}]] };
-
-  /* ---------- การ์ดในโปรไฟล์ ---------- */
-  var hf = { type:'', year:'', month:'' };
-  window.pyHistFilter = function(k,v){ hf[k]=v; rerender(); };
-  window.pyHistExport = function(){
-    var e=emp(cur()); var rows=pe(cur()).salaryHistory;
-    var csv=['วันที่มีผล,ประเภท,ค่าเดิม,ค่าใหม่,เหตุผล'].concat(rows.map(function(x){ return [x.date,x.type,x.oldValue,x.newValue,x.reason].map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(','); })).join('\r\n');
-    downloadFile('salary_history_'+(e?e.empCode:'')+'.csv','﻿'+csv,'text/csv;charset=utf-8');
-  };
-  window.pyEditPay = function(){
-    var p=pe(cur()), before=JSON.stringify(p);
-    var accs=['']. concat((S().companyAccounts||[]).map(function(a){return a.code+' · '+a.bank+' '+a.accountNo;}));
-    hxForm('ค่าจ้างและการจ่ายเงิน',[
-      {k:'wage',label:'ค่าจ้าง (บาท/เดือน)',type:'number'},
-      {k:'advanceOn',label:'กำหนดวงเงินเบิกล่วงหน้า',type:'select',options:['ไม่กำหนด','กำหนด']},{k:'advanceLimit',label:'วงเงินเบิกล่วงหน้า (บาท)',type:'number'},
-      {k:'payChannel',label:'ช่องทางการชำระเงิน',type:'select',options:['','โอนเข้าบัญชี','เงินสด','เช็ค']},{k:'payAccount',label:'บัญชีบริษัทนำจ่าย',type:'select',options:accs},
-      {k:'bank',label:'ธนาคาร'},{k:'branch',label:'รหัสสาขาธนาคาร'},{k:'accountNo',label:'เลขที่บัญชี'}
-    ], p, function(v){
-      Object.keys(v).forEach(function(k){ p[k]=v[k]; });
-      if(String(p.wage||'')!==String(JSON.parse(before).wage||'')) audit(cur(),'ค่าจ้าง'); else audit(cur(),'ค่าจ้าง/การจ่ายเงิน');
-      savePay(); rerender();
-    });
-  };
-  window.pyShowAcc = function(id){ var s=document.getElementById(id); if(!s) return; var on=s.getAttribute('data-on')==='1'; s.textContent=on?mask(pe(cur()).accountNo):(pe(cur()).accountNo||'-'); s.setAttribute('data-on',on?'0':'1'); var b=s.nextElementSibling; if(b) b.textContent=on?'แสดง':'ซ่อน'; };
-  function payInfoCards(e){
-    var p=pe(e.empCode), c=cfg(e.empCode), so=c.sso||{}, tx=c.tax||{};
-    var ssoTxt = esc(so.mode||'คิดตามฐานเงินเดือนจริงที่ได้รับ') + (so.mode==='ค่าคงที่' ? ' · '+money(so.fixed)+' บาท' : '') + (so.start?' · เริ่ม '+esc(so.start):'') + ' <a href="#" onclick="epTab(\'set\');return false">ตั้งค่า</a>';
-    var taxTxt = esc(tx.method||'คำนวณตามจริง (ภงด.1)') + (/คงที่/.test(tx.method||'') ? ' · '+money(tx.fixed)+' บาท/เดือน' : '') + (tx.start?' · เริ่ม '+esc(tx.start):'') + ' <a href="#" onclick="epTab(\'set\');return false">ตั้งค่า</a>';
-    var acc = p.accountNo ? '<span id="pyAcc" data-on="0">'+esc(mask(p.accountNo))+'</span> <button class="btn-ghost btn-sm" type="button" onclick="pyShowAcc(\'pyAcc\')">แสดง</button>' : '-';
-    return '<section class="card ep-card ep-span4" data-sec="pay" data-only-tab="1">'+head('💰 ค่าจ้างและการจ่ายเงิน','<span class="py-badge">เฉพาะผู้มีสิทธิ์</span> <button class="btn-ghost btn-sm" type="button" onclick="pyEditPay()">✏️ แก้ไข</button>')
-      +'<div class="ep-rows">'+rr('ค่าจ้าง (บาท/เดือน)','<b>'+money(p.wage)+'</b>')+rr('เงินเบิกล่วงหน้า',p.advanceOn==='กำหนด'?'วงเงิน '+money(p.advanceLimit)+' บาท':'ไม่กำหนดวงเงิน')+rr('ประกันสังคม',ssoTxt)+rr('ภาษี ภงด.1',taxTxt)
-      +rr('ช่องทางจ่ายเงิน',esc(p.payChannel))+rr('บัญชีบริษัทนำจ่าย',esc(p.payAccount))+rr('ธนาคาร / สาขา',esc([p.bank,p.branch].filter(Boolean).join(' / ')))+rr('เลขที่บัญชี',acc)
-      +rr('ประเภทพนักงาน',esc(e.payType))+rr('วันที่เริ่มงาน',esc(dfmt(e.startDate)))+rr('วันที่บรรจุ',esc(dfmt(e.regularDate)))+rr('วันที่หมดสัญญาจ้าง',esc(dfmt(e.contractEndDate)))+'</div></section>';
-  }
-  function histCard(e){
-    var d=LS['e:salaryHistory'];
-    var rows=indexed('e:salaryHistory',function(x){ return (!hf.type||x.type===hf.type)&&(!hf.year||String(x.date||'').slice(0,4)===hf.year)&&(!hf.month||String(x.date||'').slice(5,7)===hf.month); }).sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
-    var tools='<div class="py-tools"><select onchange="pyHistFilter(\'type\',this.value)"><option value="">ทุกประเภทการปรับ</option>'+HIST_TYPES.map(function(t){return '<option'+(hf.type===t?' selected':'')+'>'+t+'</option>';}).join('')+'</select>'
-      +'<select onchange="pyHistFilter(\'year\',this.value)">'+YEARS().map(function(y){return '<option value="'+y+'"'+(hf.year===y?' selected':'')+'>'+(y||'ทุกปี')+'</option>';}).join('')+'</select>'
-      +'<select onchange="pyHistFilter(\'month\',this.value)"><option value="">ทุกเดือน</option>'+['01','02','03','04','05','06','07','08','09','10','11','12'].map(function(m){return '<option value="'+m+'"'+(hf.month===m?' selected':'')+'>เดือน '+m+'</option>';}).join('')+'</select>'
-      +'<button class="btn-ghost btn-sm" type="button" onclick="pyHistExport()">📥 Excel (CSV)</button></div>';
-    return card('📈 ประวัติการปรับเงินเดือน/ปรับประเภท',addBtn('e:salaryHistory','+ เพิ่ม'),tableHtml('e:salaryHistory',rows),tools);
-  }
-  function simpleCard(title,key,sumFn,empty){
-    var rows=indexed(key); var s=sumFn?'<div class="py-sum">'+sumFn(rows)+'</div>':'';
-    return card(title,addBtn(key,'+ เพิ่ม'),tableHtml(key,rows,{empty:empty})+s);
-  }
   function payCards(e){
-    if(PAY.state!=='ok') return lockCard();
-    return payInfoCards(e)+histCard(e)
-      +simpleCard('➕ รายรับ/รายจ่ายคงที่','e:fixedItems',function(r){ var i=0,o=0; r.forEach(function(x){ if(x.kind==='รายจ่าย') o+=Number(x.amount||0); else i+=Number(x.amount||0); }); return 'รวมรายรับคงที่ '+money(i)+' · รวมรายจ่ายคงที่ '+money(o)+' บาท'; })
-      +simpleCard('⚙️ รายรับ/รายจ่ายอัตโนมัติ','e:autoItems',null,'ยังไม่ได้กำหนดรายการอัตโนมัติ (เช่น ประกันสังคม ภาษี)')
-      +simpleCard('🏦 กองทุน','e:funds')
-      +simpleCard('🔐 เงินประกันการทำงาน','e:deposits',function(r){ return 'รวมเงินประกัน '+money(r.reduce(function(s,x){return s+Number(x.amount||0);},0))+' บาท'; })
-      +simpleCard('🎁 สวัสดิการ','e:welfare')
-      +simpleCard('🧾 ภาษี (สรุปรายปี)','e:taxYears');
+    var code=e.empCode, c=cache[code];
+    if(code!==last){ last=code; show=false; open={}; year=''; }
+    if(!c || (c.state!=='loading' && Date.now()-c.at>=TTL)){
+      if(tabNow()!=='pay') return lock('<b>กำลังเตรียมข้อมูลเงินเดือน…</b>',true);   // โหลดเฉพาะตอนเปิดแท็บนี้จริง
+      load(code); c=cache[code];
+    }
+    if(c.state==='loading') return lock('<b>กำลังโหลดข้อมูลจากระบบเงินเดือน…</b>',true);
+    if(c.state==='denied') return lock('<b>🔒 บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลเงินเดือน</b><br>เห็นได้เฉพาะบทบาท ผู้ดูแลระบบ / HR / บัญชี ในระบบเงินเดือน (ตั้งค่า › ผู้ใช้และสิทธิ์)');
+    if(c.state==='error') return lock('<b>โหลดข้อมูลเงินเดือนไม่สำเร็จ</b><br>'+esc(c.msg)+'<br><button class="btn-ghost btn-sm" type="button" onclick="plReload()">ลองใหม่</button>');
+    if(c.state==='missing') return lock('<b>พนักงานคนนี้ยังไม่อยู่ในระบบเงินเดือน</b><br>ระบบเงินเดือนดึงรายชื่อจากฐานข้อมูลพนักงานอัตโนมัติเมื่อ HR เปิดระบบเงินเดือน — กดปุ่มด้านล่างเพื่อเปิดและกรอกเงินเดือนของคนนี้<br><div style="margin-top:8px">'+link(code,'➕ เพิ่ม/กรอกเงินเดือนในระบบเงินเดือน ↗','btn-primary btn-sm')+'</div>',true);
+    var d=c.d, emp=d.emp||{}, prof=d.prof||{}, p=Object.assign({recur:{},sso:true,pvd:0,dilig:false},prof.pay||{});
+    var items={}; (d.items||[]).forEach(function(it){ items[it.code]=it; });
+    var daily=emp.payType==='D';
+    var tools='<div class="pl-tools"><span class="pl-src">จากระบบเงินเดือน</span>'
+      +'<button class="btn-ghost btn-sm" type="button" onclick="plToggle()">'+(show?'🙈 ซ่อนตัวเลข':'👁 แสดงตัวเลข')+'</button>'
+      +'<button class="btn-ghost btn-sm" type="button" onclick="plReload()" title="โหลดข้อมูลล่าสุดจากระบบเงินเดือน">⟳</button>'+link(code)+'</div>';
+    var shift=(d.shifts||[]).find(function(s){ return s.code===emp.shift; });
+    var acc=p.acct ? esc(p.bank||'')+' <span class="pl-money">'+esc(show?p.acct:maskAcct(p.acct))+'</span>' : '<span class="pl-pill warn">ยังไม่มีเลขบัญชี</span>';
+    var tax=p.taxId ? '<span class="pl-money">'+esc(show?p.taxId:maskTax(p.taxId))+'</span>' : '<span class="pl-pill warn">ยังไม่มี</span>';
+    var main=card('💰 ค่าจ้างและการจ่ายเงิน',tools,'<div class="ep-cols"><div class="ep-rows">'
+        +rr('ประเภทการจ้าง',daily?'รายวัน':'รายเดือน')
+        +rr(daily?'ค่าแรง (บาท/วัน)':'เงินเดือน (บาท/เดือน)','<b>'+money(prof.salary||0)+'</b>')
+        +rr('ประกันสังคม',p.sso!==false?'หัก':'<span class="pl-pill">ไม่หัก</span>')
+        +rr('กองทุนสำรองเลี้ยงชีพ',+p.pvd?esc(p.pvd)+'% (นายจ้างสมทบเท่ากัน)':'-')
+        +rr('เบี้ยขยัน',p.dilig?'มีสิทธิ์':'-')
+        +'</div><div class="ep-rows">'
+        +rr('บัญชีรับเงินเดือน',acc)
+        +rr('เลขผู้เสียภาษี',tax)
+        +rr('กะการทำงาน',shift?esc(shift.name||shift.code):esc(emp.shift))
+        +rr('รูปแบบวันทำงาน',esc(PATTERNS[emp.pattern]||emp.pattern))
+        +rr('เลขบัตรลงเวลา',esc(emp.card))
+        +(emp.active===false?rr('สถานะในระบบเงินเดือน','<span class="pl-pill warn">ปิดการใช้งาน</span>'):'')
+        +'</div></div>');
+
+    var rec=Object.keys(p.recur||{}).filter(function(k){ return +p.recur[k]; }).map(function(k){ var it=items[k]||{}; return {name:it.name||k,ded:it.kind==='DED',amt:+p.recur[k]}; });
+    var recBody = rec.length ? '<table class="pl-tbl"><thead><tr><th>รายการ</th><th>ประเภท</th><th class="r">บาท/เดือน</th></tr></thead><tbody>'
+        +rec.map(function(x){ return '<tr><td>'+esc(x.name)+'</td><td>'+(x.ded?'เงินหัก':'เงินได้')+'</td><td class="r">'+money(x.amt)+'</td></tr>'; }).join('')+'</tbody></table>'
+        +'<div class="pl-note">รวมเงินได้ประจำ '+money(rec.filter(function(x){return !x.ded;}).reduce(function(s,x){return s+x.amt;},0))+' · รวมเงินหักประจำ '+money(rec.filter(function(x){return x.ded;}).reduce(function(s,x){return s+x.amt;},0))+' บาท/เดือน</div>'
+      : '<div class="small">ไม่มีเงินได้/เงินหักประจำ</div>';
+    var recur=card('➕ เงินได้ / เงินหักประจำทุกเดือน','',recBody);
+
+    var al=[p.spouse&&'คู่สมรสไม่มีเงินได้', +p.children&&('บุตร '+p.children+' คน'), +p.parents&&('บิดามารดา '+p.parents+' คน')].filter(Boolean).join(' · ');
+    var taxCard=card('🧾 ภาษีและค่าลดหย่อน','','<div class="ep-cols"><div class="ep-rows">'
+        +rr('ค่าลดหย่อนบุคคล',esc(al||'ส่วนตัวเท่านั้น'))
+        +rr('เบี้ยประกันชีวิต/ปี',+p.life?money(p.life):'-')
+        +rr('เบี้ยประกันสุขภาพ/ปี',+p.health?money(p.health):'-')
+        +rr('ค่าลดหย่อนอื่น/ปี',+p.otherDed?money(p.otherDed):'-')
+        +'</div><div class="ep-rows">'
+        +rr('เงินได้จากนายจ้างเดิม',+p.prevIncome?money(p.prevIncome)+(p.prevYear?' (ปี '+(+p.prevYear+543)+')':''):'-')
+        +rr('ภาษีที่นายจ้างเดิมหักแล้ว',+p.prevTax?money(p.prevTax):'-')
+        +rr('ที่อยู่สำหรับ 50 ทวิ',esc(p.address))
+        +'</div></div>');
+
+    var rates=(prof.rates||[]).slice().sort(function(a,b){ return String(b.from).localeCompare(String(a.from)); });
+    var hist=card('📈 ประวัติปรับอัตราค่าจ้าง','',rates.length ? '<table class="pl-tbl"><thead><tr><th>มีผลตั้งแต่</th><th class="r">จาก</th><th class="r">เป็น</th><th class="r">เปลี่ยนแปลง</th><th>หมายเหตุ</th><th>บันทึกเมื่อ</th></tr></thead><tbody>'
+        +rates.map(function(h){ var o=+h.old||0, n=+h.salary||0, pc=o?((n-o)/o*100):0;
+          return '<tr><td>'+dth(h.from)+'</td><td class="r">'+money(o)+'</td><td class="r"><b>'+money(n)+'</b></td><td class="r"><span class="pl-money">'+(o?(pc>=0?'+':'')+pc.toFixed(2)+'%':'-')+'</span></td><td>'+esc(h.note)+'</td><td>'+dth(h.at)+'</td></tr>'; }).join('')+'</tbody></table>'
+      : '<div class="small">ยังไม่มีการปรับอัตราในระบบเงินเดือน (ปรับได้ที่ระบบเงินเดือน › ตั้งค่าเงินเดือน — ระบบคิดตกเบิกให้เองถ้าย้อนหลังไปงวดที่ปิดแล้ว)</div>');
+
+    var runs=d.runs||[];
+    var slips=card('🧾 สลิปเงินเดือนรายงวด','',runs.length ? '<table class="pl-tbl"><thead><tr><th>งวด</th><th>วันจ่าย</th><th>สถานะ</th><th class="r">รายได้</th><th class="r">เงินหัก</th><th class="r">สุทธิ</th><th></th></tr></thead><tbody>'
+        +runs.map(function(x){ var r=x.row||{}, st=RUN_ST[x.status]||[x.status||'-',''], on=open[x.pk];
+          var row='<tr class="pl-run" onclick="plOpen(\''+attr(x.pk)+'\')"><td>'+pkTh(x.pk)+'</td><td>'+dth(x.payDate)+'</td><td><span class="pl-pill '+st[1]+'">'+esc(st[0])+'</span></td><td class="r">'+money(r.gross)+'</td><td class="r">'+money(r.totalDed)+'</td><td class="r"><b>'+money(r.net)+'</b></td><td>'+(on?'▲':'▼')+'</td></tr>';
+          if(!on) return row;
+          var ln=function(a){ return (a||[]).map(function(i){ return '<div class="pl-line"><span>'+esc(i.name||i.code)+'</span>'+money(i.amount)+'</div>'; }).join('')||'<div class="small">-</div>'; };
+          return row+'<tr class="pl-detail"><td colspan="7"><div class="pl-split"><div><h4>เงินได้</h4>'+ln(r.earn)+'</div><div><h4>เงินหัก</h4>'+ln(r.deductions)+'</div></div>'
+            +'<div class="pl-note">นายจ้างสมทบประกันสังคม '+money(r.ssoEr)+' · สมทบกองทุนสำรองฯ '+money(r.pvdEr)+' · <a href="/payroll/#/payslip?pk='+encodeURIComponent(x.pk)+'">พิมพ์สลิปที่ระบบเงินเดือน ↗</a></div></td></tr>'; }).join('')+'</tbody></table>'
+      : '<div class="small">ยังไม่มีงวดเงินเดือนของพนักงานคนนี้ — สลิปจะขึ้นที่นี่หลังคำนวณเงินเดือนในระบบเงินเดือน</div>');
+
+    var closed=runs.filter(function(x){ return x.status==='APPROVED'; });
+    var years=closed.map(function(x){ return x.pk.slice(0,4); }).filter(function(y,i,a){ return a.indexOf(y)===i; });
+    var y = years.indexOf(year)>=0 ? year : (years[0]||'');
+    var t={gross:0,taxIncome:0,tax:0,sso:0,pvd:0,net:0,n:0};
+    closed.filter(function(x){ return x.pk.slice(0,4)===y; }).forEach(function(x){ var r=x.row||{}; ['gross','taxIncome','tax','sso','pvd','net'].forEach(function(k){ t[k]+=+r[k]||0; }); t.n++; });
+    var ysel = years.length>1 ? '<select onchange="plYear(this.value)">'+years.map(function(v){ return '<option value="'+v+'"'+(v===y?' selected':'')+'>ปี '+(+v+543)+'</option>'; }).join('')+'</select>' : '';
+    var ytd=card('📊 ยอดสะสมทั้งปี'+(y?' '+(+y+543):''),ysel,y ? '<div class="ep-cols"><div class="ep-rows">'
+        +rr('จำนวนงวดที่ปิดแล้ว',t.n+' งวด')+rr('เงินได้รวม',money(t.gross))+rr('เงินได้ที่ต้องเสียภาษี',money(t.taxIncome))
+        +'</div><div class="ep-rows">'+rr('ภาษีหัก ณ ที่จ่าย',money(t.tax))+rr('ประกันสังคม (ลูกจ้าง)',money(t.sso))+rr('กองทุนสำรองฯ (ลูกจ้าง)',money(t.pvd))+rr('รับสุทธิรวม','<b>'+money(t.net)+'</b>')+'</div></div>'
+        +'<div class="pl-note">นับเฉพาะงวดที่ปิดแล้ว · หนังสือรับรอง 50 ทวิ / ภ.ง.ด.1ก ออกที่ระบบเงินเดือน › รายงานเงินเดือน</div>'
+      : '<div class="small">ยังไม่มีงวดที่ปิดแล้ว</div>');
+
+    return main+recur+taxCard+hist+slips+ytd;
   }
-  /* =====================================================================
-     แท็บ "⚙️ ตั้งค่า" รายบุคคล — มีผลกับการคำนวณเงินเดือน (ตามแท็บตั้งค่าของ Humansoft)
-     ===================================================================== */
-  var CFT = { general:'ตั้งค่าทั่วไป', sso:'ประกันสังคม', tax:'ภาษี', user:'ตั้งค่าผู้ใช้', shift:'กะการทำงาน', workweek:'วันทำงาน–วันหยุด', time:'เวลาการทำงาน', face:'ใบหน้า' };
-  var CF = {
-    general:function(){ return [{k:'empType',label:'ประเภทพนักงาน (สูตรคำนวณ)',type:'select',options:opts(S().empTypes)},{k:'calc',label:'การคำนวณเงินเดือน',type:'select',options:['คำนวณเงินเดือน','ระงับการคำนวณ']},{k:'payStart',label:'เริ่มคำนวณเงินเดือนตั้งแต่',type:'date'},{k:'prorate',label:'เดือนแรก/เดือนสุดท้าย',type:'select',options:['คิดตามวันทำงานจริง','คิดเต็มเดือน']},{k:'payslipLang',label:'ภาษาสลิปเงินเดือน',type:'select',options:['ไทย','อังกฤษ']},{k:'payslipEmail',label:'อีเมลรับสลิปเงินเดือน'}]; },
-    sso:function(){ return [{k:'mode',label:'วิธีคิดประกันสังคม',type:'select',options:['คิดตามฐานเงินเดือนจริงที่ได้รับ','ค่าคงที่','ไม่หักประกันสังคม']},{k:'fixed',label:'ค่าคงที่ของประกันสังคม (บาท/เดือน)',type:'number'},{k:'start',label:'เดือนที่เริ่มคำนวณประกันสังคม',type:'month'},{k:'section',label:'ประเภทผู้ประกันตน',type:'select',options:['มาตรา 33','ไม่อยู่ในระบบประกันสังคม']}]; },
-    tax:function(){ return [{k:'method',label:'วิธีคิดภาษี',type:'select',options:['คำนวณตามจริง (ภงด.1)','คงที่ทุกเดือน (ภงด.1)','หัก ณ ที่จ่าย (ภงด.3)','ไม่หักภาษี']},{k:'fixed',label:'จำนวนภาษีคงที่ต่อเดือน (บาท)',type:'number'},{k:'start',label:'เดือนที่เริ่มคำนวณภาษี',type:'month'},{k:'whtRate',label:'อัตราหัก ณ ที่จ่าย (%) กรณี ภงด.3',type:'number'},{k:'residency',label:'สถานะผู้เสียภาษี',type:'select',options:['ผู้อยู่ในประเทศไทย','ผู้ไม่อยู่ในประเทศไทย']},{k:'prevIncome',label:'เงินได้จากนายจ้างเดิมในปีนี้ (บาท)',type:'number'},{k:'prevTax',label:'ภาษีที่ถูกหักจากนายจ้างเดิม (บาท)',type:'number'},{k:'prevSso',label:'ประกันสังคมที่จ่ายกับนายจ้างเดิม (บาท)',type:'number'}]; },
-    user:function(){ return [{k:'loginEmail',label:'อีเมลสำหรับเข้าระบบ'},{k:'role',label:'บทบาท',type:'select',options:['พนักงาน','หัวหน้างาน','HR','ผู้บริหาร']},{k:'status',label:'สถานะบัญชี',type:'select',options:['เปิดใช้งาน','ปิดใช้งาน']}]; },
-    shift:function(){ return [{k:'default',label:'กะการทำงานหลัก',type:'select',options:opts(S().shifts)},{k:'from',label:'มีผลตั้งแต่',type:'date'}]; },
-    workweek:function(){ return [{k:'pattern',label:'วันทำงานปกติ',type:'select',options:['ตามค่าตั้งต้นของบริษัท','จันทร์–ศุกร์','จันทร์–เสาร์','จันทร์–เสาร์ (เว้นเสาร์)','อาทิตย์–ศุกร์','ตามกะการทำงาน']},{k:'holidayCal',label:'ปฏิทินวันหยุด',type:'select',options:['ตามปฏิทินวันหยุดบริษัท','กำหนดเอง']},{k:'note',label:'หมายเหตุ',span:1}]; },
-    time:function(){ return [{k:'needScan',label:'การบันทึกเวลา',type:'select',options:['ต้องบันทึกเวลา','ไม่ต้องบันทึกเวลา']},{k:'grace',label:'ผ่อนผันมาสาย (นาที) — เว้นว่าง = ตามบริษัท',type:'number'},{k:'late',label:'การหักมาสาย',type:'select',options:['ตามค่าตั้งต้นของบริษัท','ไม่หัก','หักตามนาที','หักเป็นครั้ง']},{k:'absent',label:'การหักขาดงาน',type:'select',options:['ตามค่าตั้งต้นของบริษัท','ไม่หัก','หักตามอัตราค่าจ้างรายวัน']},{k:'ot',label:'สิทธิ์ OT',type:'select',options:['มีสิทธิ์ OT','ไม่มีสิทธิ์ OT']},{k:'otApprove',label:'การอนุมัติ OT',type:'select',options:['ต้องขออนุมัติ','อนุมัติอัตโนมัติ']}]; },
-    face:function(){ return [{k:'registered',label:'สถานะใบหน้า',type:'select',options:['ยังไม่ลงทะเบียน','ลงทะเบียนแล้ว']},{k:'regDate',label:'วันที่ลงทะเบียน',type:'date'},{k:'device',label:'เครื่อง/อุปกรณ์สแกน'}]; }
-  };
-  window.pyCfgEdit = function(sec){ var c=cfg(cur()); c[sec]=c[sec]||{}; hxForm(CFT[sec], CF[sec](), c[sec], function(v){ Object.assign(c[sec],v); audit(cur(),'ตั้งค่า'+CFT[sec]); savePay(); rerender(); }); };
-  var CHK = { shifts:['การมองเห็นกะการทำงาน','shifts'], ot:['การมองเห็นประเภทโอที','otTypes'], leave:['การมองเห็นประเภทการลา','leaveTypes'], period:['ป้ายกำกับช่วงเวลา','periodLabels'], duty:['ป้ายกำกับหน้าที่ปฏิบัติงาน','dutyLabels'] };
-  window.pyCfgChecks = function(key){
-    var c=cfg(cur()), def=CHK[key], items=(S()[def[1]]||[]).map(function(x){return x.name;}), sel=(c.vis&&c.vis[key])||[];
-    var old=document.getElementById('hxModal'); if(old) old.remove();
-    var d=document.createElement('div'); d.className='hx-modal'; d.id='hxModal';
-    d.innerHTML='<div class="hx-box"><h3>'+esc(def[0])+'</h3>'+(items.length?'<div class="ps-note">'+(key==='period'||key==='duty'?'เลือกป้ายที่ใช้กับพนักงานคนนี้':'ไม่เลือกเลย = มองเห็นทุกรายการตามค่าตั้งต้นของบริษัท')+'</div>'+items.map(function(n){ return '<label style="display:flex;gap:8px;align-items:center;padding:6px 0;cursor:pointer"><input type="checkbox" class="py-chk" value="'+attr(n)+'"'+(sel.indexOf(n)>=0?' checked':'')+'> '+esc(n)+'</label>'; }).join(''):'<div class="hx-empty">ยังไม่มีรายการ — เพิ่มที่ปุ่ม "จัดการรายการหลัก" ก่อน</div>')
-      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn-ghost" type="button" id="pyChkCancel">ยกเลิก</button><button class="btn-primary" type="button" id="pyChkSave">บันทึก</button></div></div>';
-    document.body.appendChild(d);
-    d.addEventListener('click',function(ev){ if(ev.target===d) d.remove(); });
-    document.getElementById('pyChkCancel').onclick=function(){ d.remove(); };
-    document.getElementById('pyChkSave').onclick=function(){ c.vis=c.vis||{}; c.vis[key]=Array.from(d.querySelectorAll('.py-chk:checked')).map(function(i){return i.value;}); audit(cur(),def[0]); savePay(); d.remove(); rerender(); };
-  };
 
-  /* ---------- ค่าลดหย่อนภาษี (ตามแบบ ล.ย.01 รายปี) ---------- */
-  var DED = [
-    ['spouse','คู่สมรสไม่มีเงินได้ (60,000)','select',['ไม่มี','มี']],
-    ['children','จำนวนบุตร (คนละ 30,000)','number'],
-    ['children2561','บุตรคนที่ 2 ขึ้นไปที่เกิดตั้งแต่ปี 2561 (คนละ 60,000)','number'],
-    ['prenatal','ค่าฝากครรภ์และคลอดบุตร (ไม่เกิน 60,000)','number'],
-    ['parents','จำนวนบิดามารดาที่อุปการะ (คนละ 30,000 สูงสุด 4 คน)','number'],
-    ['disabled','จำนวนผู้พิการ/ทุพพลภาพที่อุปการะ (คนละ 60,000)','number'],
-    ['lifeIns','เบี้ยประกันชีวิต (ไม่เกิน 100,000)','number'],
-    ['healthIns','เบี้ยประกันสุขภาพตนเอง (ไม่เกิน 25,000 รวมประกันชีวิตไม่เกิน 100,000)','number'],
-    ['parentHealth','เบี้ยประกันสุขภาพบิดามารดา (ไม่เกิน 15,000)','number'],
-    ['pension','เบี้ยประกันชีวิตแบบบำนาญ','number'],
-    ['pvd','เงินสะสมกองทุนสำรองเลี้ยงชีพ (ส่วนพนักงาน)','number'],
-    ['rmf','ค่าซื้อหน่วยลงทุน RMF','number'],
-    ['thaiesg','ค่าซื้อหน่วยลงทุน ThaiESG / ThaiESGX','number'],
-    ['homeLoan','ดอกเบี้ยเงินกู้ซื้อที่อยู่อาศัย (ไม่เกิน 100,000)','number'],
-    ['donationEdu','เงินบริจาคเพื่อการศึกษา/กีฬา/รพ.รัฐ (หักได้ 2 เท่า)','number'],
-    ['donation','เงินบริจาคทั่วไป','number'],
-    ['other','ค่าลดหย่อนอื่น (บาท)','number'],
-    ['otherNote','รายละเอียดค่าลดหย่อนอื่น','text']
-  ];
-  var dedYear = String(new Date().getFullYear());
-  window.pyDedYear = function(y){ dedYear=y; rerender(); };
-  window.pyDedEdit = function(){
-    var c=cfg(cur()); var o=c.deductions[dedYear]||{};
-    hxForm('ค่าลดหย่อนภาษี ปี '+(Number(dedYear)+543), DED.map(function(d){ return {k:d[0],label:d[1],type:d[2],options:d[3],span:d[2]==='text'?1:0}; }), o, function(v){ c.deductions[dedYear]=v; audit(cur(),'ค่าลดหย่อนภาษี ปี '+dedYear); savePay(); rerender(); });
-  };
-  window.pyDedCopy = function(){
-    var c=cfg(cur()), prev=c.deductions[String(Number(dedYear)-1)]; if(!prev){ toast('ไม่มีข้อมูลค่าลดหย่อนของปีก่อน'); return; }
-    if(c.deductions[dedYear] && !confirm('ปีนี้มีข้อมูลอยู่แล้ว ต้องการเขียนทับด้วยข้อมูลปีก่อนไหม?')) return;
-    c.deductions[dedYear]=Object.assign({},prev); audit(cur(),'คัดลอกค่าลดหย่อนจากปีก่อน'); savePay(); rerender();
-  };
-  function N(v){ var n=Number(String(v==null?'':v).replace(/,/g,'')); return isNaN(n)?0:n; }
-  function allowanceOf(d, income){
-    d=d||{};
-    var life=Math.min(N(d.lifeIns)+Math.min(N(d.healthIns),25000),100000);
-    var retire=Math.min(N(d.pension)+N(d.pvd)+N(d.rmf),500000);
-    var esg=Math.min(N(d.thaiesg),income*0.3,300000);
-    return { personal:60000+(d.spouse==='มี'?60000:0)+N(d.children)*30000+N(d.children2561)*60000+Math.min(N(d.prenatal),60000)+Math.min(N(d.parents),4)*30000+N(d.disabled)*60000,
-      insurance:life+Math.min(N(d.parentHealth),15000), saving:retire+esg, other:Math.min(N(d.homeLoan),100000)+N(d.other), donation:N(d.donationEdu)*2+N(d.donation) };
-  }
-  function progressive(net){
-    var B=[[150000,0],[300000,.05],[500000,.10],[750000,.15],[1000000,.20],[2000000,.25],[5000000,.30],[Infinity,.35]], tax=0, prev=0;
-    B.forEach(function(b){ if(net>prev){ tax+=(Math.min(net,b[0])-prev)*b[1]; } prev=b[0]; });
-    return Math.max(0,tax);
-  }
-  function estimate(code, year){
-    var p=pe(code), c=cfg(code), so=c.sso||{}, tx=c.tax||{}, ss=S().sso||{}, wage=N(p.wage);
-    var taxableFixed=0; p.fixedItems.forEach(function(x){ if(x.kind==='รายจ่าย') return; var m=(S().incomeItems||[]).find(function(i){return i.name===x.item;}); if(!m||m.taxable!=='ไม่เสียภาษี') taxableFixed+=N(x.amount); });
-    var ssoBaseFixed=0; p.fixedItems.forEach(function(x){ if(x.kind==='รายจ่าย') return; var m=(S().incomeItems||[]).find(function(i){return i.name===x.item;}); if(m&&m.ssoBase==='รวมฐาน ปกส.') ssoBaseFixed+=N(x.amount); });
-    var ssoM = so.mode==='ไม่หักประกันสังคม'||so.section==='ไม่อยู่ในระบบประกันสังคม' ? 0 : so.mode==='ค่าคงที่' ? N(so.fixed) : Math.min(Math.max(wage+ssoBaseFixed,N(ss.minBase)),N(ss.maxBase))*N(ss.rate)/100;
-    var income=(wage+taxableFixed)*12+N(tx.prevIncome);
-    var expense=Math.min(income*0.5,100000);
-    var al=allowanceOf(c.deductions[year||dedYear], income);
-    var ssoYear=ssoM*12+N(tx.prevSso); // ลดหย่อนได้ตามจำนวนที่จ่ายจริง
-    var beforeDon=Math.max(0,income-expense-al.personal-al.insurance-al.saving-al.other-ssoYear);
-    var don=Math.min(al.donation,beforeDon*0.1);
-    var net=Math.max(0,beforeDon-don);
-    var taxYear=progressive(net), monthly;
-    if(tx.method==='ไม่หักภาษี') monthly=0;
-    else if(/คงที่/.test(tx.method||'')) monthly=N(tx.fixed);
-    else if(/ภงด.3/.test(tx.method||'')) monthly=(wage+taxableFixed)*N(tx.whtRate||3)/100;
-    else monthly=Math.max(0,taxYear-N(tx.prevTax))/12;
-    return { wage:wage, income:income, expense:expense, allowance:al, sso:ssoYear, ssoMonthly:ssoM, donation:don, net:net, taxYear:taxYear, taxMonthly:monthly };
-  }
-  window.PayrollData_estimate = estimate;
+  window.plToggle=function(){ show=!show; rerender(); };
+  window.plReload=function(){ var c=cur(); if(c){ load(c,true); rerender(); } };
+  window.plOpen=function(pk){ open[pk]=!open[pk]; rerender(); };
+  window.plYear=function(v){ year=v; rerender(); };
+  try{ supabaseClient.auth.onAuthStateChange(function(ev,s){ if(!s){ cache={}; show=false; open={}; } }); }catch(e){}
 
-  function scard(id,title,btn,body,note){ return '<section class="card ep-card ep-span4" id="pyset-'+id+'" data-sec="set" data-only-tab="1">'+head(title,btn)+(note?'<div class="ps-note">'+note+'</div>':'')+body+'</section>'; }
-  function ebtn(fn,label){ return '<button class="btn-ghost btn-sm" type="button" onclick="'+fn+'">'+(label||'✏️ แก้ไข')+'</button>'; }
-  function kvRows(sec,o){ return '<div class="ep-rows">'+CF[sec]().map(function(f){ var v=o[f.k]; if(f.type==='date') v=v?dfmt(v):''; else if(f.type==='number'&&v!==''&&v!=null&&!/grace|whtRate/.test(f.k)) v=money(v); return rr(f.label,esc(v)); }).join('')+'</div>'; }
-  function chips(list,emptyTxt){ return list&&list.length ? list.map(function(n){return '<span class="hx-tag">'+esc(n)+'</span>';}).join(' ') : '<span class="small">'+esc(emptyTxt)+'</span>'; }
-  function setCards(e){
-    var lockNote = '';
-    var nav='<section class="card ep-card ep-span4" data-sec="set" data-only-tab="1"><div class="hx-sec-head"><h3>⚙️ ตั้งค่ารายบุคคล</h3><button class="btn-ghost btn-sm" type="button" onclick="pyMasters()">🗂️ จัดการรายการหลัก</button></div><div class="ps-note">ค่าที่ตั้งในแท็บนี้ใช้กับการคำนวณเงินเดือนของพนักงานคนนี้ รายการให้เลือก (กะ ประเภท OT ประเภทการลา ป้ายกำกับ ศูนย์ต้นทุน กองทุน ฯลฯ) จัดการได้ที่ปุ่ม "จัดการรายการหลัก"</div><div style="display:flex;flex-wrap:wrap;gap:6px">'
-      +[['general','ทั่วไป'],['sso','ประกันสังคม'],['tax','ภาษี'],['ded','ค่าลดหย่อน'],['est','ประมาณการ'],['approver','ผู้อนุมัติ'],['user','ผู้ใช้'],['shift','กะ'],['workweek','วันทำงาน'],['vis','การมองเห็น OT/ลา'],['quota','โควตาลา'],['time','เวลาทำงาน'],['face','ใบหน้า'],['labels','ป้ายกำกับ'],['cost','Cost Allocation']].map(function(x){ return '<button class="btn-ghost btn-sm" type="button" onclick="document.getElementById(\'pyset-'+x[0]+'\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">'+x[1]+'</button>'; }).join('')+'</div></section>';
-    var a=(e.approvers&&e.approvers.length)?e.approvers:(e.parentId?[e.parentId]:[]);
-    var approver=scard('approver','2. กำหนดผู้อนุมัติรายบุคคล',ebtn('hxEditApprovers()','✏️ กำหนด'),'<div class="ep-rows">'+[0,1,2].map(function(i){ var m=emp(a[i]); return rr('ขั้นที่ '+(i+1),esc(m?m.fullName+' ('+m.empCode+')':'-')); }).join('')+'</div>', (e.approvers&&e.approvers.length)?'':'ยังไม่กำหนด — ใช้หัวหน้าสายงานตามผังองค์กรเป็นขั้นที่ 1');
-    if(PAY.state!=='ok') return nav.replace('<button class="btn-ghost btn-sm" type="button" onclick="pyMasters()">🗂️ จัดการรายการหลัก</button>','')+approver+lockCard().replace('data-sec="pay"','data-sec="set"');
-    var c=cfg(e.empCode), vis=c.vis||{};
-    var est=estimate(e.empCode,dedYear), al=est.allowance, d=c.deductions[dedYear]||{};
-    var yearSel='<select onchange="pyDedYear(this.value)">'+YEARS().slice(1).map(function(y){return '<option value="'+y+'"'+(y===dedYear?' selected':'')+'>ปีภาษี '+(Number(y)+543)+'</option>';}).join('')+'</select>';
-    var dedRows=DED.filter(function(x){ var v=d[x[0]]; return v!==undefined&&v!==''&&v!=='0'&&v!=='ไม่มี'; }).map(function(x){ return rr(x[1], esc(x[2]==='number'&&!/จำนวน/.test(x[1])?money(d[x[0]]):d[x[0]])); }).join('');
-    var allocTot=p2(indexed('e:costAlloc').reduce(function(s,x){return s+N(x.percent);},0));
-    function p2(n){ return Math.round(n*100)/100; }
-    return nav
-      + scard('general','1. ตั้งค่าทั่วไป',ebtn('pyCfgEdit(\'general\')'),kvRows('general',c.general||{}))
-      + scard('sso','ประกันสังคม',ebtn('pyCfgEdit(\'sso\')'),kvRows('sso',c.sso||{}),'ค่ากลางของบริษัท: อัตรา '+esc((S().sso||{}).rate)+'% ฐาน '+money((S().sso||{}).minBase)+' – '+money((S().sso||{}).maxBase)+' บาท (แก้ได้ที่ "จัดการรายการหลัก")')
-      + scard('tax','ภาษี',ebtn('pyCfgEdit(\'tax\')'),kvRows('tax',c.tax||{}),'กรณีเริ่มงานระหว่างปี ให้กรอกเงินได้และภาษีจากนายจ้างเดิม (ตามหนังสือรับรอง 50 ทวิ) เพื่อให้คำนวณภาษีทั้งปีถูกต้อง')
-      + scard('ded','ค่าลดหย่อนภาษี (ล.ย.01)',yearSel+' '+ebtn('pyDedCopy()','📋 คัดลอกจากปีก่อน')+' '+ebtn('pyDedEdit()'),(dedRows?'<div class="ep-rows">'+rr('ผู้มีเงินได้ (ตนเอง)',money(60000))+dedRows+'</div>':'<div class="hx-empty">ยังไม่ได้กรอกค่าลดหย่อนปีนี้ — ระบบใช้ค่าลดหย่อนส่วนตัว 60,000 บาท</div>')
-          +'<div class="py-sum">รวมค่าลดหย่อนที่ใช้ได้ (หลังตรวจเพดาน): '+money(al.personal+al.insurance+al.saving+al.other)+' บาท + ประกันสังคม '+money(est.sso)+' บาท + เงินบริจาค '+money(est.donation)+' บาท</div>','เพดานในวงเล็บเป็นค่าทั่วไป ควรตรวจสอบประกาศกรมสรรพากรของปีภาษีนั้นทุกปี')
-      + scard('est','📊 ประมาณการภาษีและประกันสังคม','', '<div class="ep-rows">'+rr('เงินได้ทั้งปี (ประมาณ)',money(est.income))+rr('หักค่าใช้จ่าย 50% (ไม่เกิน 100,000)',money(est.expense))+rr('หักค่าลดหย่อนรวม',money(al.personal+al.insurance+al.saving+al.other+est.sso+est.donation))+rr('เงินได้สุทธิ',money(est.net))+rr('ภาษีทั้งปี (อัตราก้าวหน้า)',money(est.taxYear))+rr('ภาษีหักต่อเดือน','<b>'+money(est.taxMonthly)+'</b>')+rr('ประกันสังคมต่อเดือน','<b>'+money(est.ssoMonthly)+'</b>')+'</div>','คำนวณจากค่าจ้าง รายรับคงที่ที่เสียภาษี และค่าที่ตั้งในแท็บนี้ เป็นตัวเลขประมาณการเพื่อตรวจสอบ ไม่ใช่ผลคำนวณเงินเดือนจริง')
-      + approver
-      + scard('user','3. ตั้งค่าผู้ใช้',ebtn('pyCfgEdit(\'user\')'),kvRows('user',c.user||{}),'เก็บไว้สำหรับระบบพนักงานเข้าดูข้อมูลตัวเอง (Self-service) ในอนาคต')
-      + scard('shift','4–5. กะการทำงาน / การมองเห็นกะ',ebtn('pyCfgEdit(\'shift\')','✏️ กะหลัก')+' '+ebtn('pyCfgChecks(\'shifts\')','👁️ กะที่เลือกได้'),'<div class="ep-rows">'+rr('กะการทำงานหลัก',esc((c.shift||{}).default))+rr('มีผลตั้งแต่',esc(dfmt((c.shift||{}).from)))+rr('กะที่มองเห็น/เลือกได้',chips(vis.shifts,'ทุกกะตามค่าตั้งต้น'))+'</div>')
-      + scard('workweek','6. วันทำงาน–วันหยุด',ebtn('pyCfgEdit(\'workweek\')'),kvRows('workweek',c.workweek||{}))
-      + scard('vis','7–8. การมองเห็นประเภทโอที / ประเภทการลา',ebtn('pyCfgChecks(\'ot\')','👁️ ประเภทโอที')+' '+ebtn('pyCfgChecks(\'leave\')','👁️ ประเภทการลา'),'<div class="ep-rows">'+rr('ประเภทโอทีที่ใช้ได้',chips(vis.ot,'ทุกประเภทตามค่าตั้งต้น'))+rr('ประเภทการลาที่ใช้ได้',chips(vis.leave,'ทุกประเภทตามค่าตั้งต้น'))+'</div>')
-      + scard('quota','9. โควตาการลา',ebtn('epTab(\'leave\')','เปิดแท็บการลา'),'<div class="ps-note" style="margin:0">ดูและปรับโควตาการลารายบุคคลได้ที่แท็บ "การลา &amp; สายงาน"</div>')
-      + scard('time','10. เวลาการทำงาน',ebtn('pyCfgEdit(\'time\')'),kvRows('time',c.time||{}))
-      + scard('face','11. ใบหน้า',ebtn('pyCfgEdit(\'face\')'),kvRows('face',c.face||{}),'บันทึกสถานะไว้อ้างอิงกับเครื่องสแกนเวลา ระบบนี้ยังไม่มีการสแกนใบหน้าในตัว')
-      + scard('labels','12 / 14. ป้ายกำกับช่วงเวลา / หน้าที่ปฏิบัติงาน',ebtn('pyCfgChecks(\'period\')','🏷️ ช่วงเวลา')+' '+ebtn('pyCfgChecks(\'duty\')','🏷️ หน้าที่'),'<div class="ep-rows">'+rr('ป้ายกำกับช่วงเวลา',chips(vis.period,'ไม่ได้กำหนด'))+rr('ป้ายกำกับหน้าที่',chips(vis.duty,'ไม่ได้กำหนด'))+'</div>')
-      + scard('cost','13. Cost Allocation',addBtn('e:costAlloc','+ เพิ่ม'),tableHtml('e:costAlloc',indexed('e:costAlloc'),{empty:'ยังไม่ปันส่วน — ใช้ศูนย์ต้นทุนตามแผนก 100%'})+(indexed('e:costAlloc').length?'<div class="py-sum" style="color:'+(Math.abs(allocTot-100)>0.001?'#d70015':'inherit')+'">รวม '+allocTot+'%'+(Math.abs(allocTot-100)>0.001?' — ต้องรวมเป็น 100%':'')+'</div>':''));
-  }
-  LS['e:costAlloc'] = { title:'Cost Allocation', fields:function(){ return [{k:'center',label:'ศูนย์ต้นทุน',type:'select',options:opts(S().costCenters),req:1},{k:'percent',label:'สัดส่วน (%)',type:'number',req:1}]; },
-    cols:[['ศูนย์ต้นทุน',function(x){return esc(x.center);}],['สัดส่วน',function(x){return esc(x.percent)+'%';}]] };
-
-  var prevCards = window.hrdEmpExt && window.hrdEmpExt.cards;
-  if(prevCards){ window.hrdEmpExt.cards = function(e){ return prevCards(e) + payCards(e) + setCards(e); }; }
-
-  /* =====================================================================
-     หน้า "ตั้งค่า" (เงินเดือน / เวลาทำงาน) — 14 เมนูตามโครงสร้าง Humansoft + รายการหลัก
-     ===================================================================== */
-  function ownCard(title,btn,body){ return '<section class="card">'+head(title,btn)+body+'</section>'; }
-  function kvEdit(title,key,fields){
-    var o=S()[key]; var rows=fields.map(function(f){ return rr(f.label, esc(o[f.k])); }).join('');
-    return ownCard(title,'<button class="btn-ghost btn-sm" type="button" onclick="psEditObj(\''+key+'\')">✏️ แก้ไข</button>','<div class="ep-rows">'+rows+'</div>');
-  }
-  var OBJ = {
-    general:[{k:'cycle',label:'รอบการจ่ายเงินเดือน',type:'select',options:['รายเดือน','ราย 2 สัปดาห์','รายสัปดาห์']},{k:'cutoffDay',label:'วันตัดรอบ (วันที่ของเดือน)',type:'number'},{k:'payDay',label:'วันจ่ายเงินเดือน',type:'text'},{k:'daysPerMonth',label:'จำนวนวันต่อเดือน (หารค่าจ้างรายวัน)',type:'number'},{k:'hoursPerDay',label:'ชั่วโมงทำงานต่อวัน',type:'number'},{k:'rounding',label:'การปัดเศษ',type:'select',options:['ทศนิยม 2 ตำแหน่ง','ปัดเป็นบาท','ปัดขึ้นเป็นบาท']}],
-    sso:[{k:'rate',label:'อัตราประกันสังคม (%)',type:'number'},{k:'minBase',label:'ฐานเงินเดือนต่ำสุด (บาท)',type:'number'},{k:'maxBase',label:'ฐานเงินเดือนสูงสุด (บาท)',type:'number'},{k:'note',label:'หมายเหตุ',span:1}],
-    timeRules:[{k:'graceMin',label:'ผ่อนผันการมาสาย (นาที)',type:'number'},{k:'lateMethod',label:'วิธีหักมาสาย',type:'select',options:['ไม่หัก','หักตามนาที','หักเป็นครั้ง']},{k:'absentMethod',label:'วิธีหักขาดงาน',type:'select',options:['ไม่หัก','หักตามอัตราค่าจ้างรายวัน']},{k:'otRoundMin',label:'ปัดเศษเวลา OT (นาที)',type:'number'},{k:'otMinMin',label:'OT ขั้นต่ำที่นับ (นาที)',type:'number'}],
-    face:[{k:'enabled',label:'การสแกนใบหน้า',type:'select',options:['ปิด','เปิด']},{k:'threshold',label:'ค่าความเหมือนขั้นต่ำ (%)',type:'number'},{k:'requirePhoto',label:'รูปถ่ายพนักงาน',type:'select',options:['ต้องมีรูปถ่าย','ไม่บังคับ']}]
-  };
-  window.psEditObj = function(key){ var o=S()[key]; hxForm('แก้ไขการตั้งค่า',OBJ[key],o,function(v){ Object.assign(o,v); savePay(); refreshSettings(); }); };
-  var COS=['ALL','CMN','CIL']; var COL={ALL:'ทั้งสองบริษัท',CMN:'CMN',CIL:'CIL',NONE:'ซ่อน'};
-  function def(key,title,fields,cols,extra){ LS[key]=Object.assign({title:title,fields:fields,cols:cols},extra||{}); }
-  def('s:empTypes','ประเภทพนักงาน',function(){return [{k:'code',label:'รหัส (เช่น ET0001)',req:1},{k:'name',label:'ชื่อประเภท',req:1},{k:'basis',label:'ฐานการจ่าย',type:'select',options:['รายเดือน','รายวัน','เหมาจ่าย']},{k:'sso',label:'ประกันสังคม',type:'select',options:['คิด','ไม่คิด']},{k:'tax',label:'ภาษี',type:'select',options:['คิด','หัก ณ ที่จ่าย','ไม่คิด']}];},
-    [['รหัส',function(x){return esc(x.code);}],['ชื่อ',function(x){return '<b>'+esc(x.name)+'</b>';}],['ฐานจ่าย',function(x){return esc(x.basis);}],['ปกส.',function(x){return esc(x.sso);}],['ภาษี',function(x){return esc(x.tax);}]]);
-  def('s:companyAccounts','บัญชีบริษัทนำจ่าย',function(){return [{k:'code',label:'รหัส',req:1},{k:'company',label:'บริษัท',type:'select',options:['CMN','CIL']},{k:'bank',label:'ธนาคาร',req:1},{k:'accountNo',label:'เลขที่บัญชี',req:1}];},
-    [['รหัส',function(x){return esc(x.code);}],['บริษัท',function(x){return esc(x.company);}],['ธนาคาร',function(x){return esc(x.bank);}],['เลขที่บัญชี',function(x){return esc(x.accountNo);}]]);
-  def('s:incomeItems','รายการรายรับ/รายจ่ายคงที่ (รายการหลัก)',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อรายการ',req:1},{k:'kind',label:'ประเภท',type:'select',options:['รายรับ','รายจ่าย']},{k:'taxable',label:'ภาษี',type:'select',options:['เสียภาษี','ไม่เสียภาษี']},{k:'ssoBase',label:'ฐานประกันสังคม',type:'select',options:['รวมฐาน ปกส.','ไม่รวม']}];},
-    [['รหัส',function(x){return esc(x.code);}],['รายการ',function(x){return '<b>'+esc(x.name)+'</b>';}],['ประเภท',function(x){return esc(x.kind);}],['ภาษี',function(x){return esc(x.taxable||'');}],['ฐาน ปกส.',function(x){return esc(x.ssoBase||'');}]]);
-  def('s:autoItems','รายการรายรับ/รายจ่ายอัตโนมัติ (รายการหลัก)',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อรายการ',req:1},{k:'kind',label:'ประเภท',type:'select',options:['รายรับ','รายจ่าย']}];},
-    [['รหัส',function(x){return esc(x.code);}],['รายการ',function(x){return '<b>'+esc(x.name)+'</b>';}],['ประเภท',function(x){return esc(x.kind);}]]);
-  def('s:fundTypes','กองทุน (รายการหลัก)',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อกองทุน',req:1},{k:'method',label:'วิธีหักเงิน',type:'select',options:['เปอร์เซ็นต์ของเงินเดือน','จำนวนเงินคงที่']},{k:'empRate',label:'เรทพนักงาน (%/บาท)'},{k:'coRate',label:'เรทบริษัทสมทบ (%/บาท)'}];},
-    [['รหัส',function(x){return esc(x.code);}],['กองทุน',function(x){return '<b>'+esc(x.name)+'</b>';}],['วิธีหัก',function(x){return esc(x.method||'');}],['พนักงาน / บริษัท',function(x){return esc((x.empRate||'-')+' / '+(x.coRate||'-'));}]]);
-  def('s:welfareTypes','สวัสดิการ (รายการหลัก)',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อสวัสดิการ',req:1},{k:'limit',label:'วงเงินต่อปี (บาท)',type:'number'},{k:'perClaim',label:'วงเงินต่อฉบับ (บาท)',type:'number'}];},
-    [['รหัส',function(x){return esc(x.code);}],['สวัสดิการ',function(x){return '<b>'+esc(x.name)+'</b>';}],['วงเงิน/ปี',function(x){return money(x.limit);}],['ต่อฉบับ',function(x){return money(x.perClaim);}]]);
-  def('s:shifts','กะการทำงาน',function(){return [{k:'code',label:'รหัสกะ',req:1},{k:'name',label:'ชื่อกะ',req:1},{k:'start',label:'เวลาเข้า',type:'time'},{k:'end',label:'เวลาออก',type:'time'},{k:'breakMin',label:'พัก (นาที)',type:'number'},{k:'otAfter',label:'OT เริ่มหลังเวลา',type:'time'},{k:'night',label:'กะข้ามคืน',type:'select',options:['ไม่ใช่','ใช่']},{k:'visible',label:'มองเห็นสำหรับ',type:'select',options:[['ALL','ทั้งสองบริษัท'],['CMN','CMN'],['CIL','CIL'],['NONE','ซ่อน']]}];},
-    [['รหัส',function(x){return esc(x.code);}],['กะ',function(x){return '<b>'+esc(x.name)+'</b>';}],['เวลา',function(x){return esc((x.start||'-')+' – '+(x.end||'-'));}],['พัก',function(x){return esc(x.breakMin||'-');}],['ข้ามคืน',function(x){return esc(x.night||'');}]],{seed:function(){return {visible:'ALL',night:'ไม่ใช่'};}});
-  def('s:holidays','วันหยุด',function(){return [{k:'date',label:'วันที่',type:'date',req:1},{k:'name',label:'ชื่อวันหยุด',req:1},{k:'company',label:'บริษัท',type:'select',options:[['ALL','ทั้งสองบริษัท'],['CMN','CMN'],['CIL','CIL']]},{k:'kind',label:'ประเภท',type:'select',options:['วันหยุดนักขัตฤกษ์','วันหยุดตามบริษัทกำหนด','วันหยุดชดเชย']}];},
-    [['วันที่',function(x){return esc(dfmt(x.date));}],['วันหยุด',function(x){return '<b>'+esc(x.name)+'</b>';}],['บริษัท',function(x){return esc(COL[x.company]||x.company);}],['ประเภท',function(x){return esc(x.kind||'');}]],{seed:function(){return {company:'ALL',kind:'วันหยุดนักขัตฤกษ์'};}});
-  def('s:otTypes','ประเภทโอที',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อประเภท OT',req:1},{k:'mult',label:'อัตราคูณ (เท่า)',type:'number'},{k:'max',label:'ชั่วโมงสูงสุด/วัน',type:'number'},{k:'visible',label:'มองเห็นสำหรับ',type:'select',options:[['ALL','ทั้งสองบริษัท'],['CMN','CMN'],['CIL','CIL'],['NONE','ซ่อน']]}];},
-    [['รหัส',function(x){return esc(x.code);}],['ประเภท',function(x){return '<b>'+esc(x.name)+'</b>';}],['อัตรา',function(x){return esc(x.mult||'')+' เท่า';}],['สูงสุด/วัน',function(x){return esc(x.max||'-');}],['มองเห็น',function(x){return esc(COL[x.visible||'ALL']);}]],{seed:function(){return {visible:'ALL'};}});
-  def('s:leaveTypes','ประเภทการลา',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อประเภทการลา',req:1},{k:'paid',label:'การจ่ายเงิน',type:'select',options:['จ่ายเงินเดือน','ไม่จ่ายเงินเดือน','จ่ายบางส่วน']},{k:'visible',label:'มองเห็นสำหรับ',type:'select',options:[['ALL','ทั้งสองบริษัท'],['CMN','CMN'],['CIL','CIL'],['NONE','ซ่อน']]}];},
-    [['รหัส',function(x){return esc(x.code);}],['ประเภทการลา',function(x){return '<b>'+esc(x.name)+'</b>';}],['การจ่ายเงิน',function(x){return esc(x.paid||'');}],['มองเห็น',function(x){return esc(COL[x.visible||'ALL']);}]],{seed:function(){return {visible:'ALL',paid:'จ่ายเงินเดือน'};}});
-  def('s:periodLabels','ป้ายกำกับช่วงเวลา',function(){return [{k:'name',label:'ชื่อป้าย (เช่น เช้า / บ่าย / ล่วงเวลา)',req:1},{k:'from',label:'ตั้งแต่เวลา',type:'time'},{k:'to',label:'ถึงเวลา',type:'time'}];},
-    [['ป้ายกำกับ',function(x){return '<b>'+esc(x.name)+'</b>';}],['ช่วงเวลา',function(x){return esc((x.from||'-')+' – '+(x.to||'-'));}]]);
-  def('s:costCenters','ศูนย์ต้นทุน',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อศูนย์ต้นทุน',req:1}];},
-    [['รหัส',function(x){return esc(x.code);}],['ศูนย์ต้นทุน',function(x){return '<b>'+esc(x.name)+'</b>';}]]);
-  def('s:costAlloc','การปันส่วนต้นทุน (Cost Allocation)',function(){
-      var deps=['']. concat(Array.from(new Set((DB.employees||[]).map(function(e){return e.department;}).filter(Boolean))).sort());
-      return [{k:'department',label:'แผนก',type:'select',options:deps,req:1},{k:'center',label:'ศูนย์ต้นทุน',type:'select',options:opts(S().costCenters),req:1},{k:'percent',label:'สัดส่วน (%)',type:'number',req:1}];},
-    [['แผนก',function(x){return esc(x.department);}],['ศูนย์ต้นทุน',function(x){return esc(x.center);}],['สัดส่วน',function(x){return esc(x.percent)+'%';}]]);
-  def('s:dutyLabels','ป้ายกำกับหน้าที่ปฏิบัติงาน',function(){return [{k:'code',label:'รหัส',req:1},{k:'name',label:'ชื่อหน้าที่ (เช่น หัวหน้ากะ, QC)',req:1}];},
-    [['รหัส',function(x){return esc(x.code);}],['หน้าที่',function(x){return '<b>'+esc(x.name)+'</b>';}]]);
-
-  function tbl(key,extraBtn,note){ var rows=indexed(key); return ownCard(LS[key].title,addBtn(key,'+ เพิ่ม')+(extraBtn||''),(note?'<div class="ps-note">'+note+'</div>':'')+tableHtml(key,rows)); }
-  function visTable(key,title){
-    var rows=indexed(key);
-    var body=rows.length?'<div class="table-wrap"><table><thead><tr><th>รายการ</th><th>มองเห็นสำหรับ</th></tr></thead><tbody>'+rows.map(function(x){
-      return '<tr><td><b>'+esc(x.name)+'</b></td><td><select onchange="psVis(\''+key+'\','+x._i+',this.value)">'+['ALL','CMN','CIL','NONE'].map(function(v){return '<option value="'+v+'"'+((x.visible||'ALL')===v?' selected':'')+'>'+COL[v]+'</option>';}).join('')+'</select></td></tr>'; }).join('')+'</tbody></table></div>':'<div class="hx-empty">ยังไม่มีรายการ — เพิ่มได้ที่เมนูประเภทที่เกี่ยวข้อง</div>';
-    return ownCard(title,'',body);
-  }
-  window.psVis = function(key,i,v){ arr(key)[i].visible=v; savePay(); };
-
-  var WEEK=['จันทร์–ศุกร์','จันทร์–เสาร์','อาทิตย์–ศุกร์','กำหนดเองตามกะ'];
-  window.psEditWeek = function(){ var w=S().workweek; hxForm('วันทำงานปกติ',[{k:'CMN',label:'CMN',type:'select',options:WEEK},{k:'CIL',label:'CIL',type:'select',options:WEEK}],w,function(v){ Object.assign(w,v); savePay(); refreshSettings(); }); };
-
-  window.psApprover = function(code){
-    var e=emp(code); if(!e) return; var a=e.approvers||[], before=a.slice();
-    hxForm('ผู้อนุมัติ — '+e.fullName,[{k:'a1',label:'ขั้นที่ 1',type:'emp'},{k:'a2',label:'ขั้นที่ 2',type:'emp'},{k:'a3',label:'ขั้นที่ 3',type:'emp'}],{a1:a[0]||'',a2:a[1]||'',a3:a[2]||''},function(v){
-      var nu=[v.a1,v.a2,v.a3].filter(Boolean), bad=nu.filter(function(c){return !emp(c);}); if(bad.length){ toast('ไม่พบรหัสพนักงาน: '+bad.join(', ')); return; }
-      e.approvers=nu; e.updatedAt=v4Now(); if(window.hrdAudit) hrdAudit(e.empCode,[{field:'approvers',label:'ผู้อนุมัติ',from:before.join(' → '),to:nu.join(' → ')}],'กำหนดผู้อนุมัติ (หน้าตั้งค่า)'); saveDB(); refreshSettings();
-    });
-  };
-  window.psAdminAdd = function(){ hxForm('เพิ่มผู้มีสิทธิ์ข้อมูลเงินเดือน',[{k:'email',label:'อีเมลที่ใช้ล็อกอิน',req:1}],{},function(v){
-    supabaseClient.from('payroll_admins').insert({email:v.email.toLowerCase()}).then(function(r){ if(r.error) toast('เพิ่มไม่สำเร็จ: '+r.error.message); else { PAY.admins.push(v.email.toLowerCase()); refreshSettings(); toast('เพิ่มแล้ว'); } }); }); };
-  window.psAdminDel = function(email){ if(PAY.admins.length<=1){ toast('ต้องมีผู้มีสิทธิ์อย่างน้อย 1 คน'); return; } if(!confirm('ถอนสิทธิ์ '+email+' ใช่ไหม?')) return;
-    supabaseClient.from('payroll_admins').delete().eq('email',email).then(function(r){ if(r.error) toast('ลบไม่สำเร็จ: '+r.error.message); else { PAY.admins=PAY.admins.filter(function(x){return x!==email;}); refreshSettings(); } }); };
-
-  window.psExport = function(){
-    var H=['รหัสพนักงาน','ชื่อ-นามสกุล','บริษัท','ประเภทพนักงาน','การคำนวณ','ค่าจ้าง','วงเงินเบิกล่วงหน้า','วิธีคิดประกันสังคม','ประกันสังคมคงที่','เดือนเริ่มประกันสังคม','วิธีคิดภาษี','ภาษีคงที่/เดือน','อัตราหัก ณ ที่จ่าย','เดือนเริ่มภาษี','เงินได้นายจ้างเดิม','ภาษีนายจ้างเดิม','ค่าลดหย่อนรวม(ปีนี้)','ภาษี/เดือน(ประมาณ)','ปกส./เดือน(ประมาณ)','กะหลัก','สิทธิ์OT','ช่องทางจ่าย','ธนาคาร','สาขา','เลขบัญชี','รายรับคงที่รวม','รายจ่ายคงที่รวม','รายการอัตโนมัติ','กองทุน','เงินประกันสะสม','Cost Allocation','ผู้อนุมัติ'];
-    var yr=String(new Date().getFullYear());
-    var rows=(DB.employees||[]).map(function(e){ var p=pe(e.empCode), c=cfg(e.empCode), so=c.sso||{}, tx=c.tax||{}, g=c.general||{}, inc=0, out=0, est=estimate(e.empCode,yr), al=est.allowance;
-      p.fixedItems.forEach(function(x){ if(x.kind==='รายจ่าย') out+=Number(x.amount||0); else inc+=Number(x.amount||0); });
-      return [e.empCode,e.fullName,e.company,g.empType||e.payType||'',g.calc||'คำนวณเงินเดือน',p.wage||'',p.advanceOn==='กำหนด'?p.advanceLimit:'',so.mode||'',so.fixed||'',so.start||'',tx.method||'',tx.fixed||'',tx.whtRate||'',tx.start||'',tx.prevIncome||'',tx.prevTax||'',Math.round(al.personal+al.insurance+al.saving+al.other),est.taxMonthly.toFixed(2),est.ssoMonthly.toFixed(2),(c.shift||{}).default||'',(c.time||{}).ot||'',p.payChannel||'',p.bank||'',p.branch||'',p.accountNo||'',inc,out,p.autoItems.map(function(x){return x.item;}).join('; '),p.funds.map(function(x){return x.name;}).join('; '),p.deposits.reduce(function(s,x){return s+Number(x.amount||0);},0),p.costAlloc.map(function(x){return x.center+' '+x.percent+'%';}).join('; '),(e.approvers||[]).join('>')]; });
-    var csv=[H].concat(rows).map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
-    downloadFile('payroll_employee_data.csv','﻿'+csv,'text/csv;charset=utf-8'); toast('ส่งออกแล้ว — ไฟล์นี้มีข้อมูลเงินเดือน/บัญชีธนาคาร เก็บรักษาให้ปลอดภัย');
-  };
-
-  var SET = [
-    ['grp','ค่ากลางของบริษัท'],
-    ['general','รอบจ่ายเงินเดือน / ประกันสังคม / ส่งออก',function(){ return kvEdit('รอบการจ่ายเงินเดือน','general',OBJ.general)+kvEdit('ประกันสังคม (ค่ากลางของบริษัท)','sso',OBJ.sso)
-      +ownCard('ส่งออกข้อมูลสำหรับคำนวณเงินเดือน','<button class="btn-primary btn-sm" type="button" onclick="psExport()">⬇️ ส่งออก CSV</button>','<div class="ps-note">รวมค่าจ้าง การตั้งค่าภาษี/ประกันสังคม ค่าลดหย่อน ภาษีประมาณการ บัญชีธนาคาร และรายการคงที่ของพนักงานทุกคนไว้ในไฟล์เดียว หรือเรียกใช้ในโค้ดผ่าน <code>PayrollData</code> — ไฟล์นี้มีข้อมูลอ่อนไหว</div>'); }],
-    ['timerules','ค่าตั้งต้นเวลาทำงาน / วันหยุด',function(){ var w=S().workweek; return kvEdit('กติกามาสาย / ขาดงาน / OT (ค่าตั้งต้น)','timeRules',OBJ.timeRules)+ownCard('วันทำงานปกติ (ค่าตั้งต้น)','<button class="btn-ghost btn-sm" onclick="psEditWeek()">✏️ แก้ไข</button>','<div class="ep-rows">'+rr('CMN',esc(w.CMN))+rr('CIL',esc(w.CIL))+'</div>')+tbl('s:holidays',null,'ระบบไม่เติมวันหยุดนักขัตฤกษ์ให้อัตโนมัติ เพราะบางวันเปลี่ยนทุกปี กรุณาเพิ่มตามประกาศประจำปีของบริษัท'); }],
-    ['users','ผู้มีสิทธิ์ข้อมูลเงินเดือน',function(){ var rows=PAY.admins.map(function(m){ return '<tr><td>'+esc(m)+'</td><td><button class="btn-danger btn-sm" onclick="psAdminDel(\''+attr(m)+'\')">ถอนสิทธิ์</button></td></tr>'; }).join('');
-      return ownCard('ผู้มีสิทธิ์ดู/แก้ข้อมูลเงินเดือน','<button class="btn-ghost btn-sm" onclick="psAdminAdd()">+ เพิ่มผู้มีสิทธิ์</button>','<div class="ps-note">สิทธิ์นี้บังคับที่ฐานข้อมูลจริง ผู้ใช้อื่นที่ล็อกอินได้จะอ่านข้อมูลเงินเดือน บัญชีธนาคาร และการตั้งค่าเหล่านี้ไม่ได้</div><div class="table-wrap"><table><thead><tr><th>อีเมล</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'); }],
-    ['grp','รายการให้เลือกในแท็บตั้งค่า'],
-    ['shifts','กะการทำงาน',function(){ return tbl('s:shifts'); }],
-    ['otvis','ประเภทโอที',function(){ return tbl('s:otTypes',null,'อัตราตั้งต้นเป็นค่าทั่วไปตามกฎหมายคุ้มครองแรงงาน ตรวจสอบให้ตรงกับนโยบายบริษัท'); }],
-    ['leavevis','ประเภทการลา',function(){ return tbl('s:leaveTypes'); }],
-    ['labels','ป้ายกำกับช่วงเวลา / หน้าที่',function(){ return tbl('s:periodLabels')+tbl('s:dutyLabels'); }],
-    ['cost','ศูนย์ต้นทุน (Cost Center)',function(){ return tbl('s:costCenters'); }],
-    ['grp','รายการหลักเงินเดือน'],
-    ['emptypes','ประเภทพนักงาน',function(){ return tbl('s:empTypes'); }],
-    ['income','รายรับ/รายจ่าย (คงที่ / อัตโนมัติ)',function(){ return tbl('s:incomeItems')+tbl('s:autoItems'); }],
-    ['funds','กองทุน / สวัสดิการ',function(){ return tbl('s:fundTypes')+tbl('s:welfareTypes'); }],
-    ['accounts','บัญชีบริษัทนำจ่าย',function(){ return tbl('s:companyAccounts'); }]
-  ];
-  var setCur = 'general';
-  function settingsHtml(){
-    if(PAY.state!=='ok') return '<div class="py-lock">'+(lockCard().replace(/^.*?<div class="py-lock">/,'').replace(/<\/div><\/section>$/,''))+'</div>';
-    var menu=SET.map(function(s){ return s[0]==='grp' ? '<div class="grp">'+esc(s[1])+'</div>' : '<button class="'+(s[0]===setCur?'on':'')+'" onclick="psGo(\''+s[0]+'\')">'+esc(s[1])+'</button>'; }).join('');
-    var it=SET.find(function(s){return s[0]===setCur;}) || SET[1];
-    return '<div class="ps-wrap"><div class="ps-menu">'+menu+'</div><div class="ps-body">'+it[2]()+'</div></div>';
-  }
-  function refreshSettings(){ var b=document.getElementById('psModalBody'); if(b) b.innerHTML=settingsHtml(); }
-  window.psGo = function(id){ setCur=id; refreshSettings(); var m=document.querySelector('#psModal .ct-modal'); if(m) m.scrollTop=0; };
-  window.pyMasters = function(){
-    var old=document.getElementById('psModal'); if(old) old.remove();
-    var bg=document.createElement('div'); bg.className='ct-modal-bg'; bg.id='psModal';
-    bg.innerHTML='<div class="ct-modal" style="max-width:1150px"><div class="hx-sec-head"><h3 style="margin:0">🗂️ จัดการรายการหลัก (ค่ากลางของบริษัท)</h3><button class="btn-ghost btn-sm" type="button" onclick="pyMastersClose()">✕ ปิด</button></div><div class="ps-note">รายการเหล่านี้เป็นตัวเลือกในแท็บ "⚙️ ตั้งค่า" และ "💰 เงินเดือน" ของพนักงานแต่ละคน</div><div id="psModalBody"></div></div>';
-    bg.addEventListener('mousedown',function(ev){ if(ev.target===bg) pyMastersClose(); });
-    document.body.appendChild(bg); refreshSettings();
-  };
-  window.pyMastersClose = function(){ var m=document.getElementById('psModal'); if(m) m.remove(); rerender(); };
+  var prevTab=window.epTab;
+  if(typeof prevTab==='function') window.epTab=function(t){ prevTab(t); var c=cur(); if(t==='pay' && c){ var x=cache[c]; if(!x || (x.state!=='loading' && Date.now()-x.at>=TTL)){ load(c); rerender(); } } };
+  var prev=window.hrdEmpExt.cards;
+  window.hrdEmpExt.cards=function(e){ return prev(e)+payCards(e); };
 })();
 </script>
 <style id="annual-appraisal-style">
