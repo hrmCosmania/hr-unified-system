@@ -132,6 +132,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
   const raw = round(c.score + k.score), max = info.behaviorMax || behaviorMax(level);
   const ready = c.complete && k.complete;
   const pct = max ? Math.min(100, (raw / max) * 100) : 0, ring = 2 * Math.PI * 54;
+  const attPct = att && att.score.max ? Math.min(100, (att.score.total / att.score.max) * 100) : 0;
   const manual = manualKpi(form);
 
   const setComp = (i: number, patchRow: Partial<CompRow>) => setForm((f) => ({ ...f, comps: f.comps.map((x, n) => (n === i ? { ...x, ...patchRow } : x)) }));
@@ -307,17 +308,23 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
           {!asHr && (
             <Card className="p-5 mt-4">
               <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-1"><CalendarCheck size={18} className="text-brand-600" />สถิติการมาทำงาน</h3>
-              <p className="text-xs text-ink-3 mb-2">{att?.from && att.to ? `รอบ ${fmtDate(att.from)} – ${fmtDate(att.to)}` : "ตามรอบประเมิน"}</p>
-              <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 text-[11px] text-ink-3 pb-1"><span /><span className="text-right">ครั้ง/วัน</span><span className="text-right w-14">คะแนน</span></div>
-              {ATT_ROWS.map(([k, label, unit, max]) => (
-                <div key={k} className="grid grid-cols-[1fr_auto_auto] gap-x-3 items-baseline text-sm py-1.5 border-t border-line">
-                  <span className="text-ink-2">{label}</span>
-                  <span className="text-right tabular-nums">{att ? fmtN(att[k]) : "–"} <small className="text-ink-3">{unit}</small></span>
-                  <b className="text-right w-14 tabular-nums">{att ? fmtN(att.score[k]) : "–"}<span className="text-ink-3 font-normal">/{max}</span></b>
+              <p className="text-xs text-ink-3">{att?.from && att.to ? `รอบ ${fmtDate(att.from)} – ${fmtDate(att.to)}` : "ตามรอบประเมิน"}</p>
+              <div className="flex justify-center my-2">
+                <div className="relative w-[132px] h-[132px]">
+                  <svg width="132" height="132" viewBox="0 0 132 132" className="-rotate-90" aria-hidden>
+                    <circle cx="66" cy="66" r="54" fill="none" stroke="#e8eef6" strokeWidth="12" />
+                    <circle cx="66" cy="66" r="54" fill="none" stroke="var(--color-leaf-500)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${((ring * attPct) / 100).toFixed(1)} ${ring.toFixed(1)}`} />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[26px] text-navy-800 leading-none">{att ? fmtN(att.score.total) : "–"}</b><small className="text-xs text-ink-3 mt-1">จาก {att ? fmtN(att.score.max) : 50} คะแนน</small></div>
+                </div>
+              </div>
+              {ATT_ROWS.map(([k, label, unit, mx], i) => (
+                <div key={k} className={cx("flex justify-between items-baseline text-sm py-1.5 border-t border-line", i === 0 && "mt-2")}>
+                  <span className="text-ink-2">{label}{att && <small className="text-ink-3 ml-1.5">{fmtN(att[k])} {unit}</small>}</span>
+                  <b className="tabular-nums">{att ? fmtN(att.score[k]) : "–"} / {mx}</b>
                 </div>
               ))}
-              <div className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2 font-medium">รวมสถิติการมาทำงาน</span><b className="tabular-nums">{att ? fmtN(att.score.total) : "–"} / {att ? fmtN(att.score.max) : 50}</b></div>
-              <p className="text-xs text-ink-3 mt-2">{att ? `${att.at ? `ข้อมูล ณ ${fmtDate(att.at)} · ` : ""}HR เป็นผู้บันทึก ใช้ประกอบการพิจารณาเท่านั้น` : "ยังไม่มีข้อมูลสถิติ — รอ HR ส่งรายชื่อใหม่จากหน้าประเมินประจำปี"}</p>
+              <p className="text-xs text-ink-3 mt-3">{att ? `${att.at ? `ข้อมูล ณ ${fmtDate(att.at)} · ` : ""}HR เป็นผู้บันทึก ใช้ประกอบการพิจารณาเท่านั้น` : "ยังไม่มีข้อมูลสถิติ — รอ HR ส่งรายชื่อใหม่จากหน้าประเมินประจำปี"}</p>
             </Card>
           )}
         </aside>
