@@ -1,11 +1,43 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, CircleCheck, ClipboardCheck, Lock, Users } from "lucide-react";
+import { CalendarDays, CircleCheck, ClipboardCheck, Lock, Search, SlidersHorizontal, Users } from "lucide-react";
 import { Card, Empty, Progress, cx } from "../../components/ui";
 import { useAppraisal } from "./AppraisalApp";
+import type { FormStatus } from "../../lib/annual";
 import { AVATAR_COLORS, PersonName, StatusBadge, fmtDate, initialOf } from "./helpers";
+
+type StFilter = "all" | FormStatus;
+type SortKey = "name" | "code" | "status";
+type Filters = { q: string; st: StFilter; dept: string; levels: string[]; sort: SortKey };
+const EMPTY: Filters = { q: "", st: "all", dept: "", levels: [], sort: "name" };
+let saved: Filters = EMPTY;   // จำตัวกรองไว้ตลอดที่เปิดหน้า (กลับจากแบบประเมินแล้วยังอยู่)
+const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/\s+/g, "");
+const th = (a: string, b: string) => String(a ?? "").localeCompare(String(b ?? ""), "th");
+const ST_ORDER: Record<FormStatus, number> = { none: 0, draft: 1, submitted: 2 };
+const ST_LABEL: [StFilter, string][] = [["all", "ทั้งหมด"], ["none", "ยังไม่เริ่ม"], ["draft", "กำลังประเมิน"], ["submitted", "ส่งแล้ว"]];
 
 export default function AppraisalList() {
   const { me, items } = useAppraisal();
+  const [f, setF] = useState<Filters>(saved);
+  const [more, setMore] = useState(false);
+  useEffect(() => { saved = f; }, [f]);
+  const set = (p: Partial<Filters>) => setF((c) => ({ ...c, ...p }));
+  const depts = useMemo(() => [...new Set(items.map((x) => (x.info.dept || "").trim()).filter(Boolean))].sort(th), [items]);
+  const levels = useMemo(() => [...new Set(items.map((x) => (x.info.level || "").trim()).filter(Boolean))].sort(th), [items]);
+  const count = (st: StFilter) => (st === "all" ? items.length : items.filter((x) => (x.status ?? "none") === st).length);
+  const active = !!(f.q || f.st !== "all" || f.dept || f.levels.length);
+  const rows = useMemo(() => {
+    const q = norm(f.q);
+    const list = items.map((x, n) => ({ x, n })).filter(({ x }) =>
+      (!q || [x.info.name, x.info.nick, x.emp_code].some((v) => norm(v).includes(q)))
+      && (f.st === "all" || (x.status ?? "none") === f.st)
+      && (!f.dept || (x.info.dept || "").trim() === f.dept)
+      && (!f.levels.length || f.levels.includes((x.info.level || "").trim())));
+    list.sort(f.sort === "code" ? (a, b) => th(a.x.emp_code, b.x.emp_code)
+      : f.sort === "status" ? (a, b) => ST_ORDER[a.x.status ?? "none"] - ST_ORDER[b.x.status ?? "none"] || th(a.x.info.name, b.x.info.name)
+      : (a, b) => th(a.x.info.name, b.x.info.name));
+    return list;
+  }, [items, f]);
   const round = me.round;
   const done = items.filter((x) => x.status === "submitted").length;
   const pct = items.length ? Math.round((done / items.length) * 100) : 0;
@@ -50,9 +82,56 @@ export default function AppraisalList() {
         <p className="text-[13px] text-ink-3 mt-1 mb-3">บันทึกร่างไว้ก่อนได้ เมื่อส่งแล้วจะแก้ไขไม่ได้ (ถ้าต้องแก้ ติดต่อ HR)</p>
         {items.length === 0 ? (
           <Empty icon={<Users size={22} />} title="ยังไม่มีพนักงานที่ต้องประเมิน" text="HR ยังไม่ได้มอบหมายให้คุณประเมินพนักงานในรอบนี้" />
-        ) : (
+        ) : (<>
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <label className="relative flex-1 min-w-[180px]">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="ค้นหาชื่อ ชื่อเล่น หรือรหัสพนักงาน" autoComplete="off"
+                className="w-full h-9 rounded-[10px] border border-[#d5dfeb] bg-white pl-9 pr-3 text-sm text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" />
+            </label>
+            <button type="button" onClick={() => setMore((v) => !v)} className="sm:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border border-brand-200 bg-white text-[13px] font-medium text-brand-700">
+              <SlidersHorizontal size={14} />ตัวกรอง
+            </button>
+            <div className={cx("w-full sm:w-auto flex-wrap gap-2", more ? "flex" : "hidden sm:flex")}>
+              {depts.length > 1 && (
+                <select value={f.dept} onChange={(e) => set({ dept: e.target.value })} aria-label="แผนก" className="h-9 rounded-[10px] border border-[#d5dfeb] bg-white px-3 text-sm text-ink outline-none focus:border-brand-500">
+                  <option value="">ทุกแผนก</option>{depts.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              )}
+              <select value={f.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} aria-label="เรียงลำดับ" className="h-9 rounded-[10px] border border-[#d5dfeb] bg-white px-3 text-sm text-ink outline-none focus:border-brand-500">
+                <option value="name">เรียง: ชื่อ ก–ฮ</option><option value="code">เรียง: รหัสพนักงาน</option><option value="status">เรียง: ยังไม่เริ่มก่อน</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 mb-2">
+            {ST_LABEL.map(([v, label]) => (
+              <button key={v} type="button" onClick={() => set({ st: v })} aria-pressed={f.st === v}
+                className={cx("rounded-full border px-3 py-1 text-[13px]", f.st === v ? "bg-brand-600 border-brand-600 text-white" : "bg-white border-[#d5dfeb] text-ink-2 hover:border-brand-500")}>
+                {label}<span className="opacity-75 ml-1 text-xs">({count(v)})</span>
+              </button>
+            ))}
+          </div>
+          {levels.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 mb-2">
+              <span className="text-xs text-ink-3 mr-1">ระดับ</span>
+              {levels.map((l) => {
+                const on = f.levels.includes(l);
+                return (
+                  <button key={l} type="button" aria-pressed={on} onClick={() => set({ levels: on ? f.levels.filter((v) => v !== l) : [...f.levels, l] })}
+                    className={cx("rounded-full border px-3 py-1 text-[13px]", on ? "bg-brand-600 border-brand-600 text-white" : "bg-white border-[#d5dfeb] text-ink-2 hover:border-brand-500")}>{l}</button>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex items-center justify-between text-[13px] text-ink-3 mb-1">
+            <span>{active ? `แสดง ${rows.length} จาก ${items.length} คน` : `ทั้งหมด ${items.length} คน`}</span>
+            {active && <button type="button" onClick={() => setF(EMPTY)} className="text-brand-600 hover:underline">ล้างตัวกรอง</button>}
+          </div>
+          {rows.length === 0 ? (
+            <div className="text-center py-8 text-ink-3 text-sm">ไม่พบพนักงานตามเงื่อนไข<br /><button type="button" onClick={() => setF(EMPTY)} className="text-brand-600 hover:underline mt-1">ล้างตัวกรอง</button></div>
+          ) : (
           <ul className="divide-y divide-line">
-            {items.map((x, n) => {
+            {rows.map(({ x, n }) => {
               const st = x.status ?? "none";
               const label = st === "submitted" || !open ? "ดูแบบประเมิน" : st === "draft" ? "ประเมินต่อ" : "เริ่มประเมิน";
               return (
@@ -70,7 +149,8 @@ export default function AppraisalList() {
               );
             })}
           </ul>
-        )}
+          )}
+        </>)}
       </Card>
     </div>
   );
