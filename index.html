@@ -7140,7 +7140,7 @@ body{background:transparent!important}
     try{ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }catch(e){}
   }
   function softRefresh(){
-    var busy = document.querySelector('input:focus,textarea:focus,select:focus,.ct-modal-bg,.modal.show,.modal-overlay.show');
+    var busy = document.querySelector('input:focus,textarea:focus,select:focus,.ct-modal-bg,.modal.show,.modal-overlay.show,#plEditModal');
     if(busy){ refreshLater = true; return; }
     refreshLater = false; try{ refreshAllViews(); }catch(e){}
   }
@@ -7198,7 +7198,7 @@ body{background:transparent!important}
   }
   function reloadSafely(force){
     if(saveDebounceTimer || pushing){ if(saveDebounceTimer){ clearTimeout(saveDebounceTimer); saveDebounceTimer = null; window.saveDB(); } return setTimeout(function(){ reloadSafely(force); }, 1500); }
-    var busy = document.querySelector('input:focus,textarea:focus,select:focus,.ct-modal-bg,.modal.show,.modal-overlay.show,.sc-modal-bg');
+    var busy = document.querySelector('input:focus,textarea:focus,select:focus,.ct-modal-bg,.modal.show,.modal-overlay.show,#plEditModal,.sc-modal-bg');
     if(busy && !force){ versionBar(); return; }
     location.reload();
   }
@@ -11296,6 +11296,12 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
 .pl-src{display:inline-block;background:rgba(19,184,196,.14);color:#0b7f88;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
 .pl-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pl-money{font-variant-numeric:tabular-nums;white-space:nowrap}
+.modal.pl-modal{width:760px}.pl-modal h4{margin:16px 0 8px;font-size:14px}
+.pl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-bottom:4px;align-items:start}
+.pl-f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;min-width:0}.pl-f.wide{grid-column:1/-1}.pl-f input{width:100%;box-sizing:border-box}
+.pl-f em{font-size:11.5px;opacity:.65;font-style:normal}.pl-c{display:flex;gap:8px;align-items:center;font-size:13px;align-self:center}.pl-c input{width:auto}
+.pl-err{color:#dc2626;font-size:13px;margin-top:12px;min-height:1em}.pl-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+@media(max-width:640px){.pl-grid{grid-template-columns:1fr}}
 .pl-hide .pl-money{filter:blur(6px);user-select:none}
 .pl-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .pl-tbl th{text-align:left;font-weight:600;padding:7px 8px;border-bottom:1px solid rgba(128,138,160,.3);white-space:nowrap}
@@ -11312,9 +11318,10 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
 @media(max-width:700px){.pl-split{grid-template-columns:1fr}}
 </style>
 <script id="payroll-link-script">
-/* แท็บ "💰 เงินเดือน & การจ่าย" ในโปรไฟล์พนักงาน = หน้าต่างอ่านอย่างเดียวของระบบเงินเดือน (Payroll Full Loop, /payroll/)
+/* แท็บ "💰 เงินเดือน & การจ่าย" ในโปรไฟล์พนักงาน = หน้าต่างดู/แก้ข้อมูลของระบบเงินเดือน (Payroll Full Loop, /payroll/)
    ข้อมูลมาจาก RPC plfl_emp_pay(code) — คืนเฉพาะพนักงานคนนั้น สิทธิ์ admin/hr/บัญชี และบันทึกการเปิดดูในประวัติของระบบเงินเดือน
-   ไม่เก็บเงินเดือนใน DB ของระบบ HR (เก็บในหน่วยความจำ 2 นาที) · แก้ไขทำที่ระบบเงินเดือน (ปุ่ม "แก้ในระบบเงินเดือน") */
+   ไม่เก็บเงินเดือนใน DB ของระบบ HR (เก็บในหน่วยความจำ 2 นาที)
+   ปุ่ม "แก้ไข" บันทึกผ่าน RPC plfl_emp_pay_save (ลงระบบเงินเดือนโดยตรง) · ประเภทการจ้างและกะแก้ที่ระบบเงินเดือนเท่านั้น */
 (function(){
   if(!window.hrdEmpExt || !window.hrdEmpExt.cards) return;
   function esc(s){ return escapeHtml(String(s==null?'':s)); }
@@ -11344,7 +11351,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     }).catch(function(e){ cache[code]={state:'error',msg:String(e&&e.message||e),at:Date.now()}; })
       .then(function(){ if(cur()===code) rerender(); });
   }
-  function link(code,label,cls){ return '<a class="'+(cls||'btn-ghost btn-sm')+'" href="/payroll/#/paysetup?tab=emps&emp='+encodeURIComponent(code)+'">'+(label||'✏️ แก้ในระบบเงินเดือน ↗')+'</a>'; }
+  function link(code,label,cls){ return '<a class="'+(cls||'btn-ghost btn-sm')+'" href="/payroll/#/paysetup?tab=emps&emp='+encodeURIComponent(code)+'">'+(label||'เปิดในระบบเงินเดือน ↗')+'</a>'; }
   function head(title,btn){ return '<div class="hx-sec-head"><h3>'+title+'</h3>'+(btn||'')+'</div>'; }
   function card(title,btn,body){ return '<section class="card ep-card ep-span4'+(show?'':' pl-hide')+'" data-sec="pay" data-only-tab="1">'+head(title,btn)+body+'</section>'; }
   function rr(k,v){ return '<div class="ep-row"><span class="ep-k">'+esc(k)+'</span><span class="ep-v">'+(v==null||v===''?'-':v)+'</span></div>'; }
@@ -11366,7 +11373,8 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var daily=emp.payType==='D';
     var tools='<div class="pl-tools"><span class="pl-src">จากระบบเงินเดือน</span>'
       +'<button class="btn-ghost btn-sm" type="button" onclick="plToggle()">'+(show?'🙈 ซ่อนตัวเลข':'👁 แสดงตัวเลข')+'</button>'
-      +'<button class="btn-ghost btn-sm" type="button" onclick="plReload()" title="โหลดข้อมูลล่าสุดจากระบบเงินเดือน">⟳</button>'+link(code)+'</div>';
+      +'<button class="btn-ghost btn-sm" type="button" onclick="plReload()" title="โหลดข้อมูลล่าสุดจากระบบเงินเดือน">⟳</button>'
+      +'<button class="btn-primary btn-sm" type="button" onclick="plEdit()">✏️ แก้ไข</button>'+link(code)+'</div>';
     var shift=(d.shifts||[]).find(function(s){ return s.code===emp.shift; });
     var acc=p.acct ? esc(p.bank||'')+' <span class="pl-money">'+esc(show?p.acct:maskAcct(p.acct))+'</span>' : '<span class="pl-pill warn">ยังไม่มีเลขบัญชี</span>';
     var tax=p.taxId ? '<span class="pl-money">'+esc(show?p.taxId:maskTax(p.taxId))+'</span>' : '<span class="pl-pill warn">ยังไม่มี</span>';
@@ -11408,7 +11416,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var hist=card('📈 ประวัติปรับอัตราค่าจ้าง','',rates.length ? '<table class="pl-tbl"><thead><tr><th>มีผลตั้งแต่</th><th class="r">จาก</th><th class="r">เป็น</th><th class="r">เปลี่ยนแปลง</th><th>หมายเหตุ</th><th>บันทึกเมื่อ</th></tr></thead><tbody>'
         +rates.map(function(h){ var o=+h.old||0, n=+h.salary||0, pc=o?((n-o)/o*100):0;
           return '<tr><td>'+dth(h.from)+'</td><td class="r">'+money(o)+'</td><td class="r"><b>'+money(n)+'</b></td><td class="r"><span class="pl-money">'+(o?(pc>=0?'+':'')+pc.toFixed(2)+'%':'-')+'</span></td><td>'+esc(h.note)+'</td><td>'+dth(h.at)+'</td></tr>'; }).join('')+'</tbody></table>'
-      : '<div class="small">ยังไม่มีการปรับอัตราในระบบเงินเดือน (ปรับได้ที่ระบบเงินเดือน › ตั้งค่าเงินเดือน — ระบบคิดตกเบิกให้เองถ้าย้อนหลังไปงวดที่ปิดแล้ว)</div>');
+      : '<div class="small">ยังไม่มีการปรับอัตราในระบบเงินเดือน (กดปุ่ม ✏️ แก้ไข เพื่อปรับ — ระบบเงินเดือนคิดตกเบิกให้เองถ้าย้อนหลังไปงวดที่ปิดแล้ว)</div>');
 
     var runs=d.runs||[];
     var slips=card('🧾 สลิปเงินเดือนรายงวด','',runs.length ? '<table class="pl-tbl"><thead><tr><th>งวด</th><th>วันจ่าย</th><th>สถานะ</th><th class="r">รายได้</th><th class="r">เงินหัก</th><th class="r">สุทธิ</th><th></th></tr></thead><tbody>'
@@ -11435,11 +11443,88 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     return main+recur+taxCard+hist+slips+ytd;
   }
 
+  /* ---------- แก้ไข (เฟส 2) ---------- */
+  var NUMS=['pvd','children','parents','life','health','otherDed','prevIncome','prevTax','prevSso','prevPvd'], BOOLS=['sso','dilig','spouse'], TEXTS=['taxId','bank','acct','address','prevYear'];
+  var BANKS=['กสิกรไทย','ไทยพาณิชย์','กรุงเทพ','กรุงไทย','กรุงศรีอยุธยา','ทหารไทยธนชาต','ออมสิน','ยูโอบี','ซีไอเอ็มบี ไทย','เกียรตินาคินภัทร'];
+  function formVals(d){
+    var prof=d.prof||{}, p=Object.assign({recur:{},sso:true,pvd:0,dilig:false},prof.pay||{}), v={salary:+prof.salary||0, recur:{}};
+    NUMS.forEach(function(k){ v[k]=+p[k]||0; });
+    BOOLS.forEach(function(k){ v[k]=k==='sso'?p.sso!==false:!!p[k]; });
+    TEXTS.forEach(function(k){ v[k]=String(p[k]||''); });
+    (d.items||[]).forEach(function(it){ if(it.mode==='RECUR') v.recur[it.code]=+(p.recur||{})[it.code]||0; });
+    return v;
+  }
+  /* ส่งเฉพาะที่เปลี่ยน */
+  function patchOf(a,b,rateFrom,note){
+    var patch={}, pay={};
+    NUMS.concat(BOOLS,TEXTS).forEach(function(k){ if(a[k]!==b[k]) pay[k]=b[k]; });
+    if(Object.keys(b.recur).some(function(k){ return a.recur[k]!==b.recur[k]; })){
+      pay.recur={}; Object.keys(b.recur).forEach(function(k){ if(b.recur[k]>0) pay.recur[k]=b.recur[k]; });
+    }
+    if(Object.keys(pay).length) patch.pay=pay;
+    if(a.salary!==b.salary){ patch.salary=b.salary; patch.rateFrom=rateFrom||''; patch.note=note||''; }
+    return patch;
+  }
+  window.plPayPatch=patchOf;
+  function fnum(name,label,val){ return '<label class="pl-f"><span>'+label+'</span><input type="number" min="0" step="any" name="'+name+'" value="'+attr(val)+'"></label>'; }
+  function ftxt(name,label,val,extra){ return '<label class="pl-f"><span>'+label+'</span><input name="'+name+'" value="'+attr(val)+'" autocomplete="off" '+(extra||'')+'></label>'; }
+  function fchk(name,label,on){ return '<label class="pl-c"><input type="checkbox" name="'+name+'"'+(on?' checked':'')+'> '+label+'</label>'; }
+  function closeEdit(){ var m=document.getElementById('plEditModal'); if(m) m.remove(); }
+  window.plEditClose=closeEdit;
+  window.plEdit=function(){
+    var code=cur(), c=cache[code]; if(!c || c.state!=='ok') return;
+    var d=c.d, emp=d.emp||{}, base=d.prof||{}, v=formVals(d), daily=emp.payType==='D', who=getEmployeeByCode(code)||{};
+    closeEdit();
+    var m=document.createElement('div'); m.id='plEditModal'; m.className='modal-bg show';
+    var recurHtml=(d.items||[]).filter(function(it){ return it.mode==='RECUR'; }).map(function(it){ return fnum('r_'+it.code, esc(it.name)+(it.kind==='DED'?' <em>(หัก)</em>':''), v.recur[it.code]); }).join('');
+    m.innerHTML='<form class="modal pl-modal" novalidate><h3>✏️ ข้อมูลเงินเดือน · '+esc(who.fullName||code)+'</h3>'
+      +'<div class="pl-note">'+esc(code)+' · บันทึกลงระบบเงินเดือนโดยตรง · ประเภทการจ้าง ('+(daily?'รายวัน':'รายเดือน')+') และกะ แก้ที่ระบบเงินเดือน</div>'
+      +'<h4>อัตราค่าจ้าง</h4><div class="pl-grid">'+fnum('salary',daily?'ค่าแรง (บาท/วัน)':'เงินเดือน (บาท/เดือน)',v.salary)
+        +'<label class="pl-f"><span>อัตราใหม่มีผลตั้งแต่</span><input type="date" name="rateFrom"><em>กรอกเมื่อเปลี่ยนอัตรา · ย้อนไปงวดที่ปิดแล้ว = ตกเบิก</em></label>'
+        +ftxt('note','หมายเหตุการปรับ','','maxlength="200"')+'</div>'
+      +'<div class="pl-grid">'+fnum('pvd','กองทุนสำรองเลี้ยงชีพ (%)',v.pvd)+fchk('sso','หักประกันสังคม',v.sso)+fchk('dilig','มีสิทธิ์เบี้ยขยัน',v.dilig)+'</div>'
+      +(recurHtml?'<h4>เงินได้ / เงินหักประจำทุกเดือน</h4><div class="pl-grid">'+recurHtml+'</div>':'')
+      +'<h4>ภาษีและค่าลดหย่อน</h4><div class="pl-grid">'+ftxt('taxId','เลขผู้เสียภาษี (13 หลัก)',v.taxId,'maxlength="17"')+fnum('children','บุตร (คน)',v.children)+fnum('parents','บิดามารดาที่อุปการะ (คน)',v.parents)
+        +fnum('life','เบี้ยประกันชีวิต/ปี',v.life)+fnum('health','เบี้ยประกันสุขภาพ/ปี',v.health)+fnum('otherDed','ค่าลดหย่อนอื่น/ปี',v.otherDed)+fchk('spouse','คู่สมรสไม่มีเงินได้',v.spouse)
+        +'<label class="pl-f wide"><span>ที่อยู่ (สำหรับ 50 ทวิ)</span><input name="address" value="'+attr(v.address)+'"></label></div>'
+      +'<h4>เงินได้จากนายจ้างเดิมในปีนี้</h4><div class="pl-grid">'+ftxt('prevYear','ปีภาษี (ค.ศ.)',v.prevYear,'inputmode="numeric" maxlength="4"')+fnum('prevIncome','เงินได้ 40(1)',v.prevIncome)+fnum('prevTax','ภาษีที่ถูกหักแล้ว',v.prevTax)+fnum('prevSso','ประกันสังคมที่จ่ายแล้ว',v.prevSso)+fnum('prevPvd','กองทุนฯ ที่จ่ายแล้ว',v.prevPvd)+'</div>'
+      +'<h4>บัญชีรับเงินเดือน</h4><div class="pl-grid">'+ftxt('bank','ธนาคาร',v.bank,'list="plBanks"')+ftxt('acct','เลขที่บัญชี',v.acct)+'<datalist id="plBanks">'+BANKS.map(function(b){ return '<option value="'+b+'">'; }).join('')+'</datalist></div>'
+      +'<div class="pl-err" role="alert"></div><div class="pl-actions"><button type="button" class="btn-ghost" onclick="plEditClose()">ยกเลิก</button><button type="submit" class="btn-primary">บันทึก</button></div></form>';
+    document.body.appendChild(m);
+    var form=m.querySelector('form'), err=m.querySelector('.pl-err'), ok=form.querySelector('[type=submit]');
+    form.addEventListener('submit',function(ev){
+      ev.preventDefault(); err.textContent='';
+      var el=form.elements, n={salary:+el.salary.value||0, recur:{}};
+      NUMS.forEach(function(k){ n[k]=+el[k].value||0; });
+      BOOLS.forEach(function(k){ n[k]=el[k].checked; });
+      TEXTS.forEach(function(k){ n[k]=el[k].value.trim(); });
+      Object.keys(v.recur).forEach(function(k){ n.recur[k]=+el['r_'+k].value||0; });
+      var patch=patchOf(v,n,el.rateFrom.value,el.note.value.trim());
+      if(!Object.keys(patch).length){ closeEdit(); return; }
+      if('salary' in patch){
+        if(!(patch.salary>0)){ err.textContent='อัตราค่าจ้างต้องมากกว่า 0'; return; }
+        if(!patch.rateFrom){ err.textContent='กรุณาระบุวันที่อัตราใหม่มีผล'; return; }
+        if(!confirm('ปรับอัตราค่าจ้างของ '+(who.fullName||code)+'\n'+num(v.salary)+' → '+num(patch.salary)+' บาท\nมีผลตั้งแต่ '+dth(patch.rateFrom))) return;
+      }
+      ok.disabled=true; ok.textContent='กำลังบันทึก…';
+      function fail(msg){ err.textContent=msg; ok.disabled=false; ok.textContent='บันทึก'; }
+      supabaseClient.rpc('plfl_emp_pay_save',{p_code:code,p_base:base,p_patch:patch}).then(function(r){
+        if(r.error) return fail('บันทึกไม่สำเร็จ: '+r.error.message);
+        var x=r.data||{};
+        if(x.denied) return fail('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลเงินเดือน');
+        if(x.missing) return fail('ไม่พบพนักงานคนนี้ในระบบเงินเดือน');
+        if(x.conflict){ closeEdit(); window.plReload(); alert('ยังไม่ได้บันทึก — มีคนแก้ข้อมูลเงินเดือนของคนนี้ไปก่อน\nระบบโหลดข้อมูลล่าสุดให้แล้ว กรุณากด แก้ไข อีกครั้ง'); return; }
+        closeEdit(); window.plReload();
+        alert('บันทึกลงระบบเงินเดือนแล้ว — งวดที่ยังไม่ปิดต้องคำนวณเงินเดือนใหม่');
+      }).catch(function(e){ fail('บันทึกไม่สำเร็จ: '+(e&&e.message||e)); });
+    });
+  };
+
   window.plToggle=function(){ show=!show; rerender(); };
   window.plReload=function(){ var c=cur(); if(c){ load(c,true); rerender(); } };
   window.plOpen=function(pk){ open[pk]=!open[pk]; rerender(); };
   window.plYear=function(v){ year=v; rerender(); };
-  try{ supabaseClient.auth.onAuthStateChange(function(ev,s){ if(!s){ cache={}; show=false; open={}; } }); }catch(e){}
+  try{ supabaseClient.auth.onAuthStateChange(function(ev,s){ if(!s){ cache={}; show=false; open={}; closeEdit(); } }); }catch(e){}
 
   var prevTab=window.epTab;
   if(typeof prevTab==='function') window.epTab=function(t){ prevTab(t); var c=cur(); if(t==='pay' && c){ var x=cache[c]; if(!x || (x.state!=='loading' && Date.now()-x.at>=TTL)){ load(c); rerender(); } } };
