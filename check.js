@@ -88,6 +88,7 @@ if (fs.existsSync('shared')) {
   if (okAll) ok(`shared/: ไวยากรณ์ถูกต้องทั้ง ${files.length} ไฟล์`);
   ['payroll/index.html', 'apps/training/index.html', 'apps/performance/index.html', 'apps/relations/index.html'].forEach((f) => {
     if (fs.existsSync(f) && !fs.readFileSync(f, 'utf8').includes('/shared/company.js')) bad(`${f} ไม่ได้โหลด /shared/company.js (บริษัทที่ทำงาน)`);
+    if (fs.existsSync(f) && !fs.readFileSync(f, 'utf8').includes('/shared/apps.js')) bad(`${f} ไม่ได้โหลด /shared/apps.js (ตัวสลับแอป)`);
   });
 }
 

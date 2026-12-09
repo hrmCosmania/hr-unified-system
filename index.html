@@ -13723,10 +13723,16 @@ html body.app-home{background:#e6f4fd!important;color:#0b2b5c!important}
       window.authGateLogout = function(){ store.set(''); return prevLogout.apply(this, arguments); };
       try { (0, eval)('authGateLogout = window.authGateLogout'); } catch(e){}
     }
-    var saved = store.get();
-    if(location.hash !== '#home' && byKey(saved) && byKey(saved).tabs) window.hrSelectApp(saved);
+    /* ลิงก์ข้ามแอป: /#app=rec|emp|analytics|docs|org เปิดหมวดนั้นตรงๆ (ตัวสลับแอป /shared/apps.js ในแอปย่อยใช้) */
+    var wantApp = function(){ var m = /^#app=([a-z]+)$/.exec(location.hash || ''), a = m && byKey(m[1]); return a && a.tabs ? a.key : ''; };
+    var saved = store.get(), want = wantApp();
+    if(want){ history.replaceState(null, '', location.pathname + location.search); window.hrSelectApp(want); }
+    else if(location.hash !== '#home' && byKey(saved) && byKey(saved).tabs) window.hrSelectApp(saved);
     else window.hrOpenLauncher();
-    window.addEventListener('hashchange', function(){ if(location.hash === '#home') window.hrOpenLauncher(); });
+    window.addEventListener('hashchange', function(){
+      if(location.hash === '#home') window.hrOpenLauncher();
+      else { var w = wantApp(); if(w){ history.replaceState(null, '', location.pathname + location.search); window.hrSelectApp(w); } }
+    });
     // ข้อมูลพนักงานโหลดจากคลาวด์ทีหลัง → อัปเดตตัวเลขบนหน้าเลือกหมวด
     setTimeout(function(){ if(document.body.classList.contains('app-home')) renderLauncher(); }, 2500);
   }
