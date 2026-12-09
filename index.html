@@ -11767,6 +11767,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
 .ap details{margin-top:8px;font-size:13.5px}.ap details summary{cursor:pointer;color:var(--ap-blue);font-weight:500}
 .ap-lv{margin:8px 0 0;padding:0;list-style:none}.ap-lv li{padding:5px 8px;border-radius:8px}.ap-lv li.exp{background:rgba(31,176,166,.16)}
 .ap-kpimeta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;opacity:.75;margin-bottom:8px}
+.ap-wtl{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--ap-muted,#64748b)}.ap-wtl input{width:64px;padding:3px 6px}.ap-pick{border:1px solid var(--ap-line,#e2e8f0);border-radius:10px;padding:10px;margin-top:10px;background:#f8fafc}.ap-pickhead{display:flex;gap:8px;margin-bottom:8px}.ap-pickhead input{flex:1}#ap-picklist{max-height:300px;overflow:auto}.ap-pickrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid #e8edf3}.ap-pickrow small{display:block;color:#64748b}
 .ap-kpirow{display:grid;grid-template-columns:1fr 90px 130px 34px;gap:8px;margin-bottom:8px;align-items:center}.ap-kpirow input,.ap-kpirow select{width:100%}
 .ap-sumrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--ap-line);font-size:14px}.ap-sumrow b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ap-total{text-align:center;padding:14px 0 6px}.ap-total .pct{font-size:38px;font-weight:700;line-height:1.1}
@@ -12189,7 +12190,7 @@ function compInfo(code) {
   return d ? { th: d.name, en: d.nameEn || '', def: d.definition || '', lv: [d.level1, d.level2, d.level3, d.level4, d.level5] } : { th: code, en: '', def: '', lv: [] };
 }
 function kpiInfo(jobId, code) {
-  const k = (DB.kpiDefinitions || []).find((x) => x.jobCode === jobId && x.code === code);
+  const k = (DB.kpiDefinitions || []).find((x) => x.jobCode === jobId && x.code === code) || (DB.kpiDefinitions || []).find((x) => x.code === code);   // ไม่เจอในตำแหน่งนี้ = KPI ที่เลือกมาจากตำแหน่งอื่น
   return k ? { def: k.definition || '', formula: k.formula || '', target: k.target || '', unit: k.unit || '', freq: k.frequency || '', source: k.dataSource || '', r: [k.rating5, k.rating4, k.rating3, k.rating2, k.rating1] /* ฟอร์มอ่าน r[5 - คะแนน] = ดีที่สุดมาก่อน */ } : { def: '', formula: '', target: '', unit: '', freq: '', source: '', r: [] };
 }
 function planFor(p) {
@@ -12205,7 +12206,7 @@ function planFor(p) {
 }
 
 /* ---------- สถานะหน้าจอ ---------- */
-const ui = { page: 'home', arg: '', critGroup: 'office', list: { q: '', status: '', dept: '', grade: '', company: '', page: 1 }, calc: { level: 'O2', line: false, behavior: 35, late: 2, sick: 3, personal: 1, absent: 0, disc: 'none' } };
+const ui = { pick: null, page: 'home', arg: '', critGroup: 'office', list: { q: '', status: '', dept: '', grade: '', company: '', page: 1 }, calc: { level: 'O2', line: false, behavior: 35, late: 2, sick: 3, personal: 1, absent: 0, disc: 'none' } };
 let root = null, form = null, formEmp = '', formSlot = 1, formDirty = false;   // formSlot: 1 = ผู้ประเมินหลัก, 2 = ผู้ประเมินคนที่ 2
 const editable = () => settings().phase <= 3;
 
@@ -12359,10 +12360,43 @@ function compRowsHTML(dis) {
       + idx.map((i) => compRowHTML(form.comps[i], i, dis)).join('') + '</div>';
   }).join('');
 }
+/* ปรับชุด KPI / Competency รายคน: แก้น้ำหนัก · นำออก · เพิ่มจากคลัง */
+function wtField(k, i, w, dis) {
+  return dis ? '<span class="ap-pill gray">น้ำหนัก ' + fmtN(w) + '%</span>'
+    : '<label class="ap-wtl">น้ำหนัก <input class="num" type="number" min="0" max="100" step="any" data-in="wt" data-k="' + k + '" data-i="' + i + '" value="' + A(w) + '"> %</label>';
+}
+function delBtn(k, i, dis) {
+  return dis ? '' : '<button type="button" class="ap-btn sm ghost danger" data-act="row-del" data-k="' + k + '" data-i="' + i + '" title="นำออกจากแบบประเมินของคนนี้">' + ico('trash', 'sm') + 'นำออก</button>';
+}
+function redrawRows() {
+  const p = person(formEmp); if (!p || !root) return;
+  const c = root.querySelector('#ap-comprows'), k = root.querySelector('#ap-kpirows');
+  if (c) c.innerHTML = compRowsHTML(false); if (k) k.innerHTML = kpiRowsHTML(false, p);
+  renderPickers(); refreshSummary();
+}
+function pickLib(kind) {
+  const have = new Set((kind === 'kpi' ? form.kpi.map((x) => x.code) : form.comps.map((x) => x.id)).filter(Boolean)), seen = new Set();
+  if (kind === 'kpi') return (DB.kpiDefinitions || []).filter((x) => x.code && !have.has(x.code) && !seen.has(x.code) && seen.add(x.code));
+  return (DB.competencyDictionary || []).filter((x) => x.code && !have.has(x.code) && !seen.has(x.code) && seen.add(x.code));
+}
+function pickList(kind) {
+  const q = String((ui.pick && ui.pick.q) || '').trim().toLowerCase();
+  const rows = pickLib(kind).filter((x) => !q || [x.name, x.nameEn, x.code, x.position, x.jobCode, x.type].join(' ').toLowerCase().includes(q)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+  if (!rows.length) return '<div class="ap-empty" style="padding:14px">ไม่พบรายการ</div>';
+  return rows.slice(0, 40).map((x) => '<div class="ap-pickrow"><div><b>' + E(x.name) + '</b><small>' + (kind === 'kpi' ? E([x.code, x.jobCode, x.position, x.target ? 'เป้า ' + x.target : ''].filter(Boolean).join(' · ')) : E([x.code, x.type, x.nameEn].filter(Boolean).join(' · '))) + '</small></div>'
+    + '<button type="button" class="ap-btn sm" data-act="pick-add" data-k="' + kind + '" data-code="' + A(x.code) + '">' + ico('plus', 'sm') + 'เพิ่ม</button></div>').join('') + (rows.length > 40 ? '<div class="ap-muted sm" style="padding:6px 2px">แสดง 40 จาก ' + rows.length + ' รายการ — พิมพ์ค้นหาเพื่อกรอง</div>' : '');
+}
+function renderPickers() {
+  ['kpi', 'comp'].forEach((kind) => {
+    const box = root && root.querySelector('#ap-pick-' + kind); if (!box) return;
+    box.innerHTML = ui.pick && ui.pick.kind === kind
+      ? '<div class="ap-pick"><div class="ap-pickhead"><input type="search" data-in="pick-q" placeholder="' + (kind === 'kpi' ? 'ค้นหา KPI จากทุกตำแหน่ง (ชื่อ / รหัส / ตำแหน่ง)' : 'ค้นหา Competency (ชื่อ / รหัส / ประเภท)') + '" value="' + A(ui.pick.q) + '"><button type="button" class="ap-btn sm" data-act="pick-close">ปิด</button></div><div id="ap-picklist">' + pickList(kind) + '</div></div>' : '';
+  });
+}
 function compRowHTML(c, i, dis) {
     const info = compInfo(c.id);
     return '<div class="ap-comp"><div class="ap-comphead"><div><span class="t">' + E(c.name || info.th) + '</span> <small class="ap-muted">' + E(info.en) + '</small></div>'
-      + '<div class="ap-chips"><span class="ap-pill gray">น้ำหนัก ' + fmtN(c.weight) + '%</span><span class="ap-pill blue" title="ระดับความสามารถที่ตำแหน่งนี้คาดหวัง">คาดหวังระดับ ' + (c.expected || '-') + '</span></div></div>'
+      + '<div class="ap-chips">' + wtField('comps', i, c.weight, dis) + '<span class="ap-pill blue" title="ระดับความสามารถที่ตำแหน่งนี้คาดหวัง">คาดหวังระดับ ' + (c.expected || '-') + '</span>' + delBtn('comps', i, dis) + '</div></div>'
       + '<div class="h">' + E(info.def) + '</div>'
       + '<div class="ap-rating" role="radiogroup" aria-label="' + A(c.name) + '">' + [1, 2, 3, 4, 5].map((v) => '<label><input type="radio" name="rc-' + i + '" data-in="rating" data-k="comps" data-i="' + i + '" value="' + v + '"' + (+c.rating === v ? ' checked' : '') + (dis ? ' disabled' : '') + '><span class="' + (c.expected === v ? 'exp' : '') + '"><b>' + v + '</b>' + RATING_LABELS[v] + '</span></label>').join('') + '</div>'
       + (info.lv.some(Boolean) ? '<details><summary>ดูพฤติกรรมที่คาดหวังแต่ละระดับ</summary><ol class="ap-lv">' + info.lv.map((t, j) => t ? '<li class="' + (c.expected === j + 1 ? 'exp' : '') + '"><b>ระดับ ' + (j + 1) + ':</b> ' + E(t) + '</li>' : '').join('') + '</ol></details>' : '') + '</div>';
@@ -12376,7 +12410,7 @@ function kpiRowsHTML(dis, p) {
         + '<button type="button" class="ap-btn sm ghost danger" data-act="del-kpi" data-i="' + i + '" aria-label="ลบแถว"' + (dis || form.kpi.length <= 1 ? ' disabled' : '') + '>' + ico('trash', 'sm') + '</button></div>';
     }
     const info = kpiInfo(p.jobId, k.code);
-    return '<div class="ap-comp"><div class="ap-comphead"><div><span class="t">' + E(k.name) + '</span></div><div class="ap-chips"><span class="ap-pill gray">น้ำหนัก ' + fmtN(k.weight) + '%</span>' + (info.freq ? '<span class="ap-pill gray">' + E(info.freq) + '</span>' : '') + '</div></div>'
+    return '<div class="ap-comp"><div class="ap-comphead"><div><span class="t">' + E(k.name) + '</span></div><div class="ap-chips">' + wtField('kpi', i, k.weight, dis) + (info.freq ? '<span class="ap-pill gray">' + E(info.freq) + '</span>' : '') + delBtn('kpi', i, dis) + '</div></div>'
       + '<div class="h">' + E(info.def) + '</div>'
       + '<div class="ap-kpimeta"><span><b>เป้าหมายแนะนำ:</b> ' + E(info.target) + '</span><span><b>สูตร:</b> ' + E(info.formula) + '</span>' + (info.source ? '<span><b>แหล่งข้อมูล:</b> ' + E(info.source) + '</span>' : '') + '</div>'
       + '<div class="ap-rating kpi" role="radiogroup" aria-label="' + A(k.name) + '">' + [1, 2, 3, 4, 5].map((v) => '<label><input type="radio" name="rk-' + i + '" data-in="rating" data-k="kpi" data-i="' + i + '" value="' + v + '"' + (+k.rating === v ? ' checked' : '') + (dis ? ' disabled' : '') + '><span><b>' + v + '</b>' + RATING_LABELS[v] + (info.r[5 - v] ? '<small>' + E(info.r[5 - v]) + '</small>' : '') + '</span></label>').join('') + '</div></div>';
@@ -12388,7 +12422,7 @@ function viewForm(id) {
   if (formEmp !== id) formSlot = 1;
   if (formSlot === 2 && !p.evaluator2Id) { formSlot = 1; form = null; }
   if (formEmp !== id || !form) startForm(p);
-  const ed = editable(), dis = !ed, manual = form.kpi.some((k) => !k.code);
+  const ed = editable(), dis = !ed, manual = !planFor(p).matchedKpi;
   const evalOptions = allPeople().filter((x) => (canEvaluateLevel(x.level) || x.id === p.evaluatorId) && x.id !== p.id).sort((a, b) => a.name.localeCompare(b.name, 'th'));
   const tenure = tenureYears(p.hireDate, cycleEnd());
   const two = !!p.evaluator2Id, nm2 = (n) => nameT(person(n === 1 ? p.evaluatorId : p.evaluator2Id)) || '—';
@@ -12409,11 +12443,12 @@ function viewForm(id) {
     + '<label class="chk"><input type="checkbox" data-in="flag" data-k="exempt"' + (p.exempt ? ' checked' : '') + (dis ? ' disabled' : '') + '> ไม่ต้องประเมินรอบนี้ (เช่น ผู้บริหารสูงสุด) — จะย้ายไปอยู่ในรายการ "ไม่อยู่ในเกณฑ์"</label></div>'
     + (ed ? '' : '<div class="ap-note warn" style="margin-top:12px">' + ico('lock') + '<div>รอบการประเมินอยู่ในขั้นตอนประกาศผลแล้ว จึงแก้ไขแบบประเมินไม่ได้ (HR ย้อนขั้นตอนได้ที่หน้า ภาพรวม)</div></div>') + '</section>'
     + slotBar
-    + '<section class="card ap-card ap-sect"><h3>1) สมรรถนะและพฤติกรรม (Competency) <small>เต็ม ' + fmtN(competencyMax(p.level)) + ' คะแนน · 30% ของด้านผลงาน</small></h3><div id="ap-comprows">' + compRowsHTML(dis) + '</div></section>'
+    + '<section class="card ap-card ap-sect"><h3>1) สมรรถนะและพฤติกรรม (Competency) <small>เต็ม ' + fmtN(competencyMax(p.level)) + ' คะแนน · 30% ของด้านผลงาน</small></h3><div id="ap-comprows">' + compRowsHTML(dis) + '</div>'
+    + (ed ? '<div class="ap-actions between"><button type="button" class="ap-btn sm" data-act="pick-open" data-k="comp">' + ico('plus', 'sm') + 'เพิ่ม Competency จากคลัง</button><button type="button" class="ap-btn sm ghost" data-act="reset-plan" title="ล้างที่ปรับไว้ แล้วใช้ชุดตามตำแหน่ง">ใช้ชุดตามตำแหน่งใหม่</button></div><div id="ap-pick-comp"></div>' : '') + '</section>'
     + '<section class="card ap-card ap-sect"><h3>2) ผลการปฏิบัติงานรายตำแหน่ง (KPI) <small>เต็ม ' + fmtN(kpiMax(p.level)) + ' คะแนน · 70% ของด้านผลงาน</small></h3>'
     + (manual ? '<div class="ap-note warn" style="margin-bottom:10px">' + ico('info') + '<div>ตำแหน่งนี้ไม่มีรหัสตำแหน่งหรือยังไม่มี KPI ในระบบ ผู้ประเมินกรอกตัวชี้วัดและน้ำหนักเอง (รวมต้อง 100%) — หรือกำหนดรหัสตำแหน่งที่ ฐานข้อมูลพนักงาน เพื่อดึง KPI อัตโนมัติ</div></div>' : '')
     + '<div id="ap-kpirows">' + kpiRowsHTML(dis, p) + '</div>'
-    + '<div class="ap-actions between">' + (manual ? '<button type="button" class="ap-btn sm" data-act="add-kpi"' + (dis ? ' disabled' : '') + '>' + ico('plus', 'sm') + 'เพิ่มตัวชี้วัด</button>' : '<span></span>') + '<span class="ap-muted" id="ap-kpisum"></span></div></section>'
+    + '<div class="ap-actions between"><span style="display:flex;gap:8px;flex-wrap:wrap">' + (ed ? '<button type="button" class="ap-btn sm" data-act="pick-open" data-k="kpi">' + ico('plus', 'sm') + 'เพิ่ม KPI จากคลัง</button><button type="button" class="ap-btn sm" data-act="add-kpi">' + ico('plus', 'sm') + 'พิมพ์ KPI เอง</button>' : '') + '</span><span class="ap-muted" id="ap-kpisum"></span></div><div id="ap-pick-kpi"></div></section>'
     + '<section class="card ap-card ap-sect"><h3>3) ความเห็นของผู้ประเมิน</h3>'
     + '<div class="field"><label>จุดเด่น</label><textarea data-in="text" data-f="strengths"' + (dis ? ' disabled' : '') + '>' + E(form.strengths) + '</textarea></div>'
     + '<div class="field"><label>ข้อควรพัฒนา</label><textarea data-in="text" data-f="develop"' + (dis ? ' disabled' : '') + '>' + E(form.develop) + '</textarea></div>'
@@ -12764,12 +12799,13 @@ function render() {
   const keep = root.querySelector('.ap-yearbox') ? window.scrollY : null;
   const views = { home: viewHome, evaluate: viewEvaluate, form: () => viewForm(ui.arg), result: () => viewResult(ui.arg), results: viewResults, hr: viewHR, settings: viewSettings, criteria: viewCriteria, portal: viewPortal };
   root.innerHTML = (views[ui.page] || viewHome)();
-  if (ui.page === 'form') refreshSummary();
+  if (ui.page === 'form') { refreshSummary(); renderPickers(); }
   if (keep != null) window.scrollTo(0, keep);
 }
 function go(page, arg) {
   ui.page = page; ui.arg = arg || '';
   if (page !== 'form') { form = null; formEmp = ''; formSlot = 1; formDirty = false; }
+  ui.pick = null;
   render();
   if (root) { const top = root.getBoundingClientRect().top + window.scrollY - 70; window.scrollTo(0, Math.max(0, top)); }
 }
@@ -12796,6 +12832,23 @@ function onClick(e) {
   }
   if (act === 'add-kpi') { formDirty = true; form.kpi.push({ code: '', name: '', weight: '', rating: '' }); const b = root.querySelector('#ap-kpirows'); b.innerHTML = kpiRowsHTML(false, person(formEmp)); refreshSummary(); return; }
   if (act === 'del-kpi') { formDirty = true; form.kpi.splice(Number(t.dataset.i), 1); root.querySelector('#ap-kpirows').innerHTML = kpiRowsHTML(false, person(formEmp)); refreshSummary(); return; }
+  if (act === 'row-del') {
+    const kk = t.dataset.k === 'comps' ? 'comps' : 'kpi';
+    if (form[kk].length <= 1) { flash(kk === 'kpi' ? 'ต้องมี KPI อย่างน้อย 1 ตัว' : 'ต้องมี Competency อย่างน้อย 1 ข้อ'); return; }
+    formDirty = true; form[kk].splice(Number(t.dataset.i), 1); redrawRows(); return;
+  }
+  if (act === 'pick-open') { ui.pick = { kind: t.dataset.k, q: '' }; renderPickers(); const q = root.querySelector('[data-in="pick-q"]'); if (q) q.focus(); return; }
+  if (act === 'pick-close') { ui.pick = null; renderPickers(); return; }
+  if (act === 'pick-add') {
+    const kind = t.dataset.k, code = t.dataset.code;
+    if (kind === 'kpi') { const d = (DB.kpiDefinitions || []).find((x) => x.code === code); if (!d) return; form.kpi.push({ code: d.code, name: d.name, weight: '', rating: '' }); flash('เพิ่ม KPI แล้ว — ใส่น้ำหนักให้รวมได้ 100%'); }
+    else { const d = (DB.competencyDictionary || []).find((x) => x.code === code); if (!d) return; form.comps.push({ id: d.code, type: d.type || 'Functional', name: d.name, weight: 10, expected: 3, rating: '' }); flash('เพิ่ม Competency แล้ว (คาดหวังระดับ 3 น้ำหนัก 10)'); }
+    formDirty = true; ui.pick = null; redrawRows(); return;
+  }
+  if (act === 'reset-plan') {
+    if (!confirm('ล้างที่ปรับไว้ทั้งหมด (รวมคะแนนที่ให้ไปแล้วในแบบนี้) แล้วใช้ KPI และ Competency ตามตำแหน่ง?')) return;
+    const pl = planFor(person(formEmp)); form.comps = pl.comps; form.kpi = pl.kpis; formDirty = true; ui.pick = null; redrawRows(); return;
+  }
   if (act === 'save-draft') { persistForm('draft'); flash('บันทึกฉบับร่างแล้ว'); refreshSummary(); return; }
   if (act === 'submit') {
     const r = formResult(person(formEmp));
@@ -12817,6 +12870,8 @@ function onInput(e) {
   if (k === 'list-q') { ui.list.q = t.value; ui.list.page = 1; refreshTable(); return; }
   if (k === 'hr-q') { ui.list.q = t.value; const rows = evaluatees().filter((p) => !t.value || (p.name + (p.nick || '') + p.id + p.dept).toLowerCase().includes(t.value.toLowerCase())); root.querySelector('#ap-hrbody').innerHTML = rows.map(hrRow).join('') || '<tr><td colspan="9" class="ap-empty">ไม่พบพนักงาน</td></tr>'; return; }
   if (k === 'text') { form[t.dataset.f] = t.value; formDirty = true; return; }
+  if (k === 'wt') { const r = form[t.dataset.k === 'comps' ? 'comps' : 'kpi'][Number(t.dataset.i)]; if (r) { r.weight = t.value === '' ? '' : Number(t.value); formDirty = true; refreshSummary(); } return; }
+  if (k === 'pick-q') { if (ui.pick) { ui.pick.q = t.value; const l = root.querySelector('#ap-picklist'); if (l) l.innerHTML = pickList(ui.pick.kind); } return; }
   if (k === 'kpi-manual') { form.kpi[Number(t.dataset.i)][t.dataset.f] = t.value; formDirty = true; refreshSummary(); return; }
   if (k === 'att') {
     const id = t.dataset.id, v = t.value === '' ? '' : Math.max(0, Number(t.value));
