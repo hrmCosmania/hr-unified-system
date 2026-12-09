@@ -181,7 +181,16 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   eq('คนในระบบที่ลาออกได้วันสิ้นสุดงาน', by('T003').endDate, '2026-04-01');
   eq('พนักงานใหม่ได้วันทดลองงาน 120', by('T004').probationDays, 120);
   eq('จำนวนเพิ่มใหม่/อัปเดต', [sum.added, sum.updated], [2, 2]);
-  if (!fails) ok('ตัวนำเข้าทะเบียนพนักงาน: ผ่านการทดสอบ 18 ข้อ');
+  /* นำเข้า JD/KPI/Competency แบบ "แทนที่ของเดิม" (ข้อมูลสมมติ) */
+  const fw = { jd: [{ jobCode: 'J1', position: 'ใหม่', level: 'O2', responsibility: 'งานใหม่' }], kpiDefinitions: [{ code: 'K1', jobCode: 'J1' }], competencies: [{ code: 'C1', jobCode: 'J1' }], competencyDictionary: [], employeeAssignments: [{ empCode: 'E1', jobCode: 'J1' }] };
+  const fdb = { employees: [{ empCode: 'E1', jobCode: 'OLD', level: 'O1' }], jd: [{ jobCode: 'J1', education: 'ป.ตรี', responsibility: 'เก่า' }, { jobCode: 'GONE' }], kpiDefinitions: [{ code: 'KX', jobCode: 'GONE' }], competencies: [{ code: 'CX' }], competencyDictionary: [{ code: 'D', name: 'D' }] };
+  L.mergeFrameworkData(fdb, fw, { replace: true });
+  eq('แทนที่: JD ที่ไม่มีในไฟล์ถูกเอาออก', fdb.jd.map((x) => x.jobCode), ['J1']);
+  eq('แทนที่: JD เดิมยังเก็บวุฒิการศึกษา', [fdb.jd[0].education, fdb.jd[0].responsibility], ['ป.ตรี', 'งานใหม่']);
+  eq('แทนที่: KPI/Competency เป็นชุดในไฟล์', [fdb.kpiDefinitions.map((x) => x.code), fdb.competencies.map((x) => x.code)], [['K1'], ['C1']]);
+  eq('แทนที่: ชุดที่ไฟล์ไม่มีไม่ถูกแตะ', fdb.competencyDictionary.length, 1);
+  eq('แทนที่: พนักงานได้ Job Code และระดับใหม่', [fdb.employees[0].jobCode, fdb.employees[0].level], ['J1', 'O2']);
+  if (!fails) ok('ตัวนำเข้าทะเบียนพนักงาน + แทนที่ Framework: ผ่านการทดสอบ');
 })();
 
 /* ---------- 3b) annual appraisal scoring (same cases as the original appraisal app's tests) ---------- */

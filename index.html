@@ -887,8 +887,20 @@ const HR_SEED_DATA = {"meta":{"source":"CMN/CIL employee reports and JD_Competen
     return {added,updated};
   }
 
-  function mergeFrameworkData(db,payload){
+  function mergeFrameworkData(db,payload,opts){
     ['employees','jd','kpiDefinitions','competencies','competencyDictionary'].forEach(k=>{if(!Array.isArray(db[k]))db[k]=[];});
+    if(opts&&opts.replace){
+      /* แทนที่ของเดิม: ชุดในไฟล์เป็นชุดใหม่ทั้งหมด · JD ที่รหัสตรงกันยังเก็บฟิลด์รายละเอียดเดิมไว้ (วุฒิ ประสบการณ์ ฯลฯ ที่ไฟล์นี้ไม่มี) · ชุดที่ไฟล์ไม่มีเลยจะไม่ถูกแตะ */
+      const oldJd=new Map(db.jd.map(x=>[clean(x.jobCode),x]));
+      const before={jd:db.jd.length,kpiDefinitions:db.kpiDefinitions.length,competencies:db.competencies.length,competencyDictionary:db.competencyDictionary.length};
+      if((payload.jd||[]).length) db.jd=payload.jd.map(x=>({...(oldJd.get(clean(x.jobCode))||{}),...x,updatedAt:new Date().toISOString()}));
+      if((payload.kpiDefinitions||[]).length) db.kpiDefinitions=payload.kpiDefinitions.map(x=>({...x}));
+      if((payload.competencies||[]).length) db.competencies=payload.competencies.map(x=>({...x}));
+      if((payload.competencyDictionary||[]).length) db.competencyDictionary=payload.competencyDictionary.map(x=>({...x}));
+      const levelByJob=new Map(db.jd.map(x=>[clean(x.jobCode),clean(x.level)])); const empMap=new Map(db.employees.map(x=>[clean(x.empCode).toUpperCase(),x])); let assignmentsUpdated=0,assignmentsMissing=0;
+      (payload.employeeAssignments||[]).forEach(a=>{const e=empMap.get(clean(a.empCode).toUpperCase());if(!e){assignmentsMissing++;return;}e.jobCode=clean(a.jobCode);if(levelByJob.get(e.jobCode))e.level=levelByJob.get(e.jobCode);assignmentsUpdated++;});
+      return {replace:true,before,jd:{added:db.jd.length,updated:0},kpiDefinitions:{added:db.kpiDefinitions.length,updated:0},competencies:{added:db.competencies.length,updated:0},competencyDictionary:{added:db.competencyDictionary.length,updated:0},assignmentsUpdated,assignmentsMissing};
+    }
     const jdSummary=upsertByKey(db.jd,payload.jd||[],x=>clean(x.jobCode));
     const kpiSummary=upsertByKey(db.kpiDefinitions,payload.kpiDefinitions||[],x=>clean(x.code)||`${clean(x.jobCode)}|${clean(x.name)}`);
     const compSummary=upsertByKey(db.competencies,payload.competencies||[],x=>`${clean(x.jobCode)}|${clean(x.code)||clean(x.name)}`);
@@ -1651,7 +1663,9 @@ function importFrameworkExcel(event){
       const sheets = workbookToAoaMap(wb);
       const payload = parseFrameworkAoaMap(sheets);
       if(!payload.jd.length && !payload.kpiDefinitions.length && !payload.competencies.length) throw new Error('ไม่พบชีต Framework ที่รองรับ');
-      const summary = mergeFrameworkData(DB,payload);
+      const replace = confirm('นำเข้าแบบ "แทนที่ของเดิมทั้งหมด" ใช่ไหม?\n\nตกลง = JD / KPI / Competency / Dictionary ในระบบถูกแทนด้วยชุดในไฟล์ (สำรองของเดิมไว้ให้อัตโนมัติ)\nยกเลิก = เพิ่ม/อัปเดตทับของเดิมเหมือนเคย');
+      if(replace) snapshotDB('before-framework-replace');
+      const summary = mergeFrameworkData(DB,payload,{replace});
       const quality = buildDataQualityReport(DB);
       DB.meta.lastFrameworkImport = {file:file.name, importedAt:new Date().toISOString(), qualityIssues:quality.length};
       saveDB(); refreshAllViews(); event.target.value='';
