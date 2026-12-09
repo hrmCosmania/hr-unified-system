@@ -12190,7 +12190,7 @@ function compInfo(code) {
 }
 function kpiInfo(jobId, code) {
   const k = (DB.kpiDefinitions || []).find((x) => x.jobCode === jobId && x.code === code);
-  return k ? { def: k.definition || '', formula: k.formula || '', target: k.target || '', unit: k.unit || '', freq: k.frequency || '', source: k.dataSource || '', r: [k.rating1, k.rating2, k.rating3, k.rating4, k.rating5] } : { def: '', formula: '', target: '', unit: '', freq: '', source: '', r: [] };
+  return k ? { def: k.definition || '', formula: k.formula || '', target: k.target || '', unit: k.unit || '', freq: k.frequency || '', source: k.dataSource || '', r: [k.rating5, k.rating4, k.rating3, k.rating2, k.rating1] /* ฟอร์มอ่าน r[5 - คะแนน] = ดีที่สุดมาก่อน */ } : { def: '', formula: '', target: '', unit: '', freq: '', source: '', r: [] };
 }
 function planFor(p) {
   const comps = (DB.competencies || []).filter((c) => p.jobId && c.jobCode === p.jobId);
