@@ -1,0 +1,145 @@
+/* แอพพนักงาน — เชื่อมฐานข้อมูล (ฟังก์ชัน ess_* ใน supabase/migrations/20261209000100_ess.sql)
+   ล็อกอินด้วยรหัสพนักงาน + รหัสผ่าน (บัญชีเดียวกับหน้าผู้ประเมิน: อีเมล <code>@appraisal.local)
+   เก็บ session แยก (storageKey ของตัวเอง) ไม่ทับ session ของ HR ที่ล็อกอินในเบราว์เซอร์เดียวกัน
+   ?demo=1 = ข้อมูลสมมติ ไม่เชื่อมฐานข้อมูล (ทดลอง/ฝึกใช้) */
+import { createClient } from "@supabase/supabase-js";
+import { addDays, dow, type Me, type Punch, type Req, type ReqKind } from "./logic";
+
+const URL_ = "https://zkqewnwulnugbhndtnkr.supabase.co";
+const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0";
+const EMAIL_DOMAIN = "@appraisal.local";
+export const DEMO = typeof location !== "undefined" && /[?&]demo=1\b/.test(location.search);
+
+export interface PunchResult { ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number }
+export interface Team { members: { code: string; name: string; nick?: string; position?: string }[]; requests: Req[] }
+export interface Api {
+  session(): Promise<boolean>;
+  login(code: string, password: string): Promise<void>;
+  logout(): Promise<void>;
+  account(): Promise<{ code: string; name: string; must_change: boolean }>;
+  changePassword(password: string): Promise<void>;
+  me(): Promise<Me>;
+  punch(lat: number, lng: number, acc: number): Promise<PunchResult>;
+  request(kind: ReqKind, data: Record<string, unknown>): Promise<Req>;
+  cancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
+  team(): Promise<Team>;
+  decide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
+}
+
+/** ข้อความผิดพลาดจากฐานข้อมูลที่ผู้ใช้อ่านเข้าใจ */
+export const friendly = (e: unknown) => {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return "เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง";
+  if (/JWT|token/i.test(m)) return "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่";
+  return m;
+};
+export const isAuthError = (e: unknown) => /ไม่ใช่บัญชี|ตั้งใหม่ กรุณาเข้าสู่ระบบ|JWT|token|เปลี่ยนรหัสผ่านก่อน/i.test(e instanceof Error ? e.message : String(e));
+
+function realApi(): Api {
+  const sb = createClient(URL_, KEY, { auth: { storageKey: "hr-employee-auth", persistSession: true } });
+  const rpc = async <T,>(fn: string, args: Record<string, unknown> = {}): Promise<T> => {
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return data as T;
+  };
+  return {
+    async session() { const { data } = await sb.auth.getSession(); return !!data.session; },
+    async login(code, password) {
+      const { error } = await sb.auth.signInWithPassword({ email: code.trim().toLowerCase() + EMAIL_DOMAIN, password });
+      if (error) throw new Error(/invalid/i.test(error.message) ? "รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง" : friendly(error));
+    },
+    async logout() { await sb.auth.signOut(); },
+    account: () => rpc("appr_me"),
+    async changePassword(password) {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) throw new Error(/should be different/i.test(error.message) ? "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม" : friendly(error));
+      if (!(await rpc<boolean>("appr_password_changed"))) throw new Error("ระบบยังไม่พบการเปลี่ยนรหัสผ่าน กรุณาลองอีกครั้ง");
+    },
+    me: async () => ({ ...(await rpc<Me>("ess_me")), clientAt: Date.now() }),
+    punch: (lat, lng, acc) => rpc<PunchResult>("ess_punch", { p_lat: lat, p_lng: lng, p_acc: acc }),
+    request: async (kind, data) => (await rpc<{ request: Req }>("ess_request", { p_kind: kind, p_data: data })).request,
+    cancel: (id) => rpc("ess_cancel", { p_id: id }),
+    team: () => rpc<Team>("ess_team"),
+    decide: (id, approve, note) => rpc("ess_decide", { p_id: id, p_approve: approve, p_note: note }),
+  };
+}
+
+/* ---------- โหมดตัวอย่าง ---------- */
+function demoApi(): Api {
+  const now = new Date(Date.now() + 7 * 3600000);
+  const today = now.toISOString().slice(0, 10);
+  const nowT = now.toISOString().slice(11, 16);
+  const punches: Punch[] = [];
+  for (let i = 30; i >= 1; i--) {
+    const d = addDays(today, -i);
+    if (dow(d) === 0 || dow(d) === 6) continue;
+    if (i === 11 || i === 6) continue; // วันที่ลืมสแกน / วันลาป่วย
+    const late = i === 3 || i === 17 ? 22 : (i * 7) % 9;
+    punches.push({ c: "D001", t: `${d} 08:${String(20 + late).padStart(2, "0")}`, src: "app", dv: "แอพพนักงาน · สำนักงานใหญ่" });
+    punches.push({ c: "D001", t: `${d} 17:${String(32 + i).padStart(2, "0")}`, src: "app", dv: "แอพพนักงาน · สำนักงานใหญ่" });
+  }
+  let n = 3;
+  const mk = (r: Partial<Req>): Req => ({ id: "LV-000" + n++, kind: "LEAVE", e: "E1", date: today, status: "PENDING", createdAt: new Date().toISOString(), src: "app", ...r } as Req);
+  const me: Me = {
+    code: "D001", name: "สมใจ ใจดี", nick: "ใจ", position: "เจ้าหน้าที่บุคคล", dept: "ทรัพยากรบุคคล", division: "สำนักงาน", company: "CMN", startDate: "2022-01-01",
+    today, now: today + "T" + nowT + ":00", inPayroll: true,
+    emp: { id: "E1", shift: "O", pattern: "OFFICE5", team: "A", payType: "M" },
+    shifts: [{ code: "O", name: "กะสำนักงาน", type: "WORK", start: "08:30", end: "17:30", brS: "12:00", brE: "13:00", grace: 10 }, { code: "OFF", name: "วันหยุด", type: "OFF" }, { code: "HOL", name: "วันหยุดนักขัตฤกษ์", type: "HOLIDAY" }],
+    holidays: [{ date: today.slice(0, 4) + "-12-31", name: "วันสิ้นปี" }],
+    leaveTypes: [{ code: "VACATION", name: "ลาพักร้อน", quota: 6 }, { code: "PERSONAL", name: "ลากิจ", quota: 6 }, { code: "SICK", name: "ลาป่วย", quota: 30 }, { code: "UNPAID", name: "ลาไม่รับค่าจ้าง", quota: 0 }],
+    cutoff: 0, sites: [{ name: "สำนักงานใหญ่", lat: 13.7563, lng: 100.5018, radius: 200 }], roster: {}, punches,
+    requests: [
+      mk({ id: "LV-0002", leaveType: "VACATION", date: addDays(today, 12), dateTo: addDays(today, 13), reason: "พักผ่อนกับครอบครัว" }),
+      mk({ id: "LV-0001", leaveType: "SICK", date: addDays(today, -6), status: "APPROVED", decidedBy: "หัวหน้า ตัวอย่าง", decidedAt: new Date(Date.now() - 4 * 86400000).toISOString(), reason: "ไข้หวัด" }),
+      mk({ id: "OT-0001", kind: "OT", date: addDays(today, -2), otStart: addDays(today, -2) + " 18:00", otEnd: addDays(today, -2) + " 20:00", status: "REJECTED", decidedBy: "หัวหน้า ตัวอย่าง", decideNote: "งานเสร็จแล้ว", decidedAt: new Date(Date.now() - 86400000).toISOString() }),
+    ],
+    quotaOverride: {}, locked: [], manager: { code: "M001", name: "หัวหน้า ตัวอย่าง" }, teamSize: 3, pendingApprovals: 2,
+  };
+  const team: Team = {
+    members: [{ code: "D002", name: "วิชัย ขยัน", nick: "ชัย", position: "พนักงานบัญชี" }, { code: "D003", name: "มาลี สุขใจ", nick: "ลี", position: "ธุรการ" }, { code: "D004", name: "ก้อง ตั้งใจ", position: "IT Support" }],
+    requests: [
+      { id: "LV-0101", kind: "LEAVE", e: "E2", code: "D002", name: "วิชัย ขยัน", nick: "ชัย", position: "พนักงานบัญชี", leaveType: "PERSONAL", date: addDays(today, 3), dateTo: addDays(today, 3), part: "PM", status: "PENDING", reason: "ติดต่อราชการ", createdAt: new Date().toISOString() },
+      { id: "OT-0102", kind: "OT", e: "E3", code: "D003", name: "มาลี สุขใจ", nick: "ลี", position: "ธุรการ", date: today, otStart: today + " 17:30", otEnd: today + " 19:30", status: "PENDING", reason: "ปิดงานเอกสารสิ้นเดือน", createdAt: new Date().toISOString() },
+      { id: "AJ-0103", kind: "ADJ", e: "E4", code: "D004", name: "ก้อง ตั้งใจ", position: "IT Support", date: addDays(today, -1), adjIn: addDays(today, -1) + " 08:30", adjOut: "", status: "APPROVED", reason: "ลืมสแกนเข้า", decidedBy: "สมใจ ใจดี", decidedAt: new Date().toISOString() },
+    ],
+  };
+  const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 250));
+  let logged = sessionStorage.getItem("ess-demo") === "1";
+  return {
+    async session() { return logged; },
+    async login(code) { if (!code.trim()) throw new Error("กรอกรหัสอะไรก็ได้"); logged = true; sessionStorage.setItem("ess-demo", "1"); },
+    async logout() { logged = false; sessionStorage.removeItem("ess-demo"); },
+    account: () => wait({ code: me.code, name: me.name, must_change: false }),
+    async changePassword() { await wait(0); },
+    me: () => { me.pendingApprovals = team.requests.filter((r) => r.status === "PENDING").length; me.now = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19); return wait(me).then((m) => ({ ...m, clientAt: Date.now() })); },
+    async punch(lat, lng) {
+      await wait(0);
+      const near = Math.abs(lat - 13.7563) < 0.002 && Math.abs(lng - 100.5018) < 0.002;
+      if (!near && !/[?&]demo=1&inside\b/.test(location.search) && !/[?&]inside\b/.test(location.search)) return { outside: true, site: "สำนักงานใหญ่", distance: 1350, radius: 200 };
+      const t = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16).replace("T", " ");
+      me.punches.push({ c: me.code, t, src: "app", dv: "แอพพนักงาน · สำนักงานใหญ่" });
+      return { ok: true, t, site: "สำนักงานใหญ่", distance: 42 };
+    },
+    async request(kind, data) {
+      await wait(0);
+      const p = kind === "LEAVE" ? "LV" : kind === "OT" ? "OT" : "AJ";
+      const d = data as Record<string, string>;
+      const r: Req = { id: `${p}-${String(n++).padStart(4, "0")}`, kind, e: "E1", date: d.date, status: "PENDING", reason: d.reason, createdAt: new Date().toISOString(), src: "app" };
+      if (kind === "LEAVE") Object.assign(r, { dateTo: d.dateTo || d.date, leaveType: d.leaveType, part: d.date === (d.dateTo || d.date) ? d.part || "FULL" : "FULL" });
+      if (kind === "OT") Object.assign(r, { otStart: `${d.date} ${d.start}`, otEnd: `${d.end < d.start ? addDays(d.date, 1) : d.date} ${d.end}` });
+      if (kind === "ADJ") Object.assign(r, { adjIn: d.inT ? `${d.date} ${d.inT}` : "", adjOut: d.outT ? `${d.date} ${d.outT}` : "" });
+      me.requests.unshift(r);
+      return r;
+    },
+    async cancel(id) { const r = me.requests.find((x) => x.id === id); if (r && r.status === "PENDING") { r.status = "CANCELLED"; return wait({ ok: true }); } return wait({ conflict: true }); },
+    team: () => wait(team),
+    async decide(id, approve, note) {
+      const r = team.requests.find((x) => x.id === id);
+      if (!r || r.status !== "PENDING") return wait({ conflict: true });
+      Object.assign(r, { status: approve ? "APPROVED" : "REJECTED", decidedBy: me.name, decidedAt: new Date().toISOString(), decideNote: note });
+      return wait({ ok: true });
+    },
+  };
+}
+
+export const api: Api = DEMO ? demoApi() : realApi();

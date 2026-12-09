@@ -43,6 +43,7 @@
     PENDING: { label: 'รออนุมัติ', cls: 'warn' },
     APPROVED: { label: 'อนุมัติ', cls: 'ok' },
     REJECTED: { label: 'ไม่อนุมัติ', cls: 'bad' },
+    CANCELLED: { label: 'ยกเลิก', cls: 'off' }, // พนักงานยกเลิกเองจากแอพพนักงาน
   };
   const KIND = { LEAVE: 'คำขอลา', OT: 'คำขอล่วงเวลา (OT)', ADJ: 'คำขอแก้ไขเวลา' };
   const KIND_PREFIX = { LEAVE: 'LV', OT: 'OT', ADJ: 'AJ' };
@@ -348,7 +349,7 @@
   E.reqIndex = (s) => {
     const I = { LEAVE: {}, OT: {}, ADJ: {}, pending: {} };
     for (const r of s.requests) {
-      if (r.status === 'REJECTED') continue;
+      if (r.status === 'REJECTED' || r.status === 'CANCELLED') continue;
       for (const d of E.reqDates(r)) {
         const k = r.e + '|' + d;
         const bucket = r.status === 'APPROVED' ? I[r.kind] : I.pending;
@@ -379,7 +380,7 @@
     const ix = E.idx(s);
     let n = 0;
     for (const r of s.requests) {
-      if (r.kind !== 'LEAVE' || r.e !== empId || r.leaveType !== type || r.status === 'REJECTED' || r.id === excludeId) continue;
+      if (r.kind !== 'LEAVE' || r.e !== empId || r.leaveType !== type || r.status === 'REJECTED' || r.status === 'CANCELLED' || r.id === excludeId) continue;
       if (r.date.slice(0, 4) !== String(year)) continue;
       n += E.leaveDays(s, r, ix);
     }

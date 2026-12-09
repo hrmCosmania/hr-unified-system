@@ -1,0 +1,181 @@
+import { useMemo, useState } from "react";
+import { CalendarDays, ClipboardEdit, Inbox, Plus, Timer } from "lucide-react";
+import type { Ctx } from "../App";
+import { api, friendly } from "../lib/api";
+import { addDays, balances, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
+import { Empty, Header, Label, Pill, Sheet, useToast } from "../ui";
+
+const KINDS: { k: ReqKind; label: string; icon: typeof Plus }[] = [
+  { k: "LEAVE", label: "ลา", icon: CalendarDays },
+  { k: "OT", label: "OT", icon: Timer },
+  { k: "ADJ", label: "แก้เวลา", icon: ClipboardEdit },
+];
+const COLORS = ["from-sky-500 to-brand-600", "from-leaf-500 to-emerald-700", "from-rose-400 to-rose-600", "from-violet-500 to-violet-700", "from-amber-400 to-amber-600", "from-slate-400 to-slate-600"];
+
+function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose: () => void }) {
+  const { me } = ctx;
+  const toast = useToast();
+  const [kind, setKind] = useState<ReqKind>(k0);
+  const firstType = me.leaveTypes[0]?.code || "";
+  const [f, setF] = useState({ leaveType: firstType, date: k0 === "LEAVE" ? addDays(me.today, 1) : me.today, dateTo: "", part: "FULL", start: "", end: "", inT: "", outT: "", reason: "" });
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const to = f.dateTo && f.dateTo >= f.date ? f.dateTo : f.date;
+  const days = kind === "LEAVE" && f.date ? leaveDays(me, { date: f.date, dateTo: to, part: f.part as Req["part"] }) : 0;
+  const bal = balances(me).find((b) => b.type.code === f.leaveType);
+  const min = addDays(me.today, -90);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    if (lockedOn(me, f.date)) return setErr("รอบเงินเดือนของวันที่นี้ปิดแล้ว ยื่นผ่านแอพไม่ได้ — ติดต่อฝ่ายบุคคล");
+    if (kind === "LEAVE" && !days) return setErr("ช่วงวันที่เลือกไม่มีวันทำงาน");
+    if (kind === "ADJ" && !f.inT && !f.outT) return setErr("ใส่เวลาเข้าหรือเวลาออกอย่างน้อย 1 ช่อง");
+    if (kind !== "LEAVE" && !f.reason.trim()) return setErr("กรุณาระบุเหตุผล");
+    setBusy(true);
+    try {
+      const data = kind === "LEAVE" ? { date: f.date, dateTo: to, leaveType: f.leaveType, part: f.date === to ? f.part : "FULL", reason: f.reason }
+        : kind === "OT" ? { date: f.date, start: f.start, end: f.end, reason: f.reason }
+        : { date: f.date, inT: f.inT, outT: f.outT, reason: f.reason };
+      const r = await api.request(kind, data);
+      toast(`ส่งคำขอ ${r.id} แล้ว — รอ${me.manager ? " " + me.manager.name + " " : "หัวหน้า"}อนุมัติ`);
+      await ctx.reload();
+      onClose();
+    } catch (x) { setErr(friendly(x)); }
+    setBusy(false);
+  };
+
+  return (
+    <Sheet title="ยื่นคำขอ" onClose={onClose}>
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-canvas p-1">
+        {KINDS.map(({ k, label, icon: I }) => (
+          <button key={k} type="button" onClick={() => { setKind(k); setErr(""); }} className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold ${kind === k ? "bg-white text-brand-600 shadow-sm" : "text-ink-3"}`}><I size={16} />{label}</button>
+        ))}
+      </div>
+      <form onSubmit={submit} className="space-y-4 pb-4">
+        {kind === "LEAVE" && (
+          <>
+            <label className="block"><Label>ประเภทการลา</Label>
+              <select className="field" value={f.leaveType} onChange={set("leaveType")}>
+                {me.leaveTypes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+              </select>
+              {bal && <span className="mt-1 block text-xs text-ink-3">คงเหลือ {bal.left} วัน (สิทธิ์ {bal.quota} · ใช้ {bal.used}{bal.pending ? ` · รออนุมัติ ${bal.pending}` : ""})</span>}
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block"><Label>ตั้งแต่</Label><input type="date" className="field" min={min} value={f.date} onChange={set("date")} required /></label>
+              <label className="block"><Label>ถึง</Label><input type="date" className="field" min={f.date} value={to} onChange={set("dateTo")} /></label>
+            </div>
+            {f.date === to && (
+              <div className="grid grid-cols-3 gap-1 rounded-2xl bg-canvas p-1 text-sm">
+                {[["FULL", "เต็มวัน"], ["AM", "ครึ่งเช้า"], ["PM", "ครึ่งบ่าย"]].map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => setF({ ...f, part: v })} className={`rounded-xl py-1.5 font-medium ${f.part === v ? "bg-white text-brand-600 shadow-sm" : "text-ink-3"}`}>{l}</button>
+                ))}
+              </div>
+            )}
+            <div className={`rounded-2xl px-4 py-3 text-sm ${bal && days > bal.left && bal.quota ? "bg-amber-50 text-amber-800" : "bg-brand-50 text-brand-600"}`}>
+              รวม <b>{days % 1 ? days.toFixed(1) : days}</b> วันทำงาน{bal && bal.quota > 0 && days > bal.left ? " — เกินสิทธิ์คงเหลือ หัวหน้า/ฝ่ายบุคคลจะพิจารณา" : ""}
+            </div>
+          </>
+        )}
+        {kind === "OT" && (
+          <>
+            <label className="block"><Label>วันที่</Label><input type="date" className="field" min={min} value={f.date} onChange={set("date")} required /></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block"><Label>เริ่ม</Label><input type="time" className="field" value={f.start} onChange={set("start")} required /></label>
+              <label className="block"><Label hint={f.start && f.end && f.end <= f.start ? "(วันถัดไป)" : ""}>ถึง</Label><input type="time" className="field" value={f.end} onChange={set("end")} required /></label>
+            </div>
+          </>
+        )}
+        {kind === "ADJ" && (
+          <>
+            <label className="block"><Label>วันที่ต้องการแก้</Label><input type="date" className="field" min={min} max={me.today} value={f.date} onChange={set("date")} required /></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block"><Label>เวลาเข้า</Label><input type="time" className="field" value={f.inT} onChange={set("inT")} /></label>
+              <label className="block"><Label>เวลาออก</Label><input type="time" className="field" value={f.outT} onChange={set("outT")} /></label>
+            </div>
+          </>
+        )}
+        <label className="block"><Label hint={kind === "LEAVE" ? "(ไม่บังคับ)" : ""}>เหตุผล</Label>
+          <textarea className="field min-h-20" maxLength={500} value={f.reason} onChange={set("reason")} placeholder={kind === "ADJ" ? "เช่น ลืมสแกน / GPS ไม่ขึ้น" : ""} /></label>
+        {err && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
+        <button className="btn btn-primary w-full" disabled={busy}>{busy ? "กำลังส่ง…" : `ส่งคำขอ${me.manager ? " ให้ " + me.manager.name : ""}`}</button>
+        {!me.manager && <p className="text-center text-xs text-amber-700">ยังไม่ได้กำหนดหัวหน้าในฐานข้อมูลพนักงาน — คำขอจะไปที่ฝ่ายบุคคล</p>}
+      </form>
+    </Sheet>
+  );
+}
+
+export function RequestRow({ r, ctx, onOpen }: { r: Req; ctx: Ctx; onOpen?: () => void }) {
+  const I = r.kind === "LEAVE" ? CalendarDays : r.kind === "OT" ? Timer : ClipboardEdit;
+  return (
+    <button onClick={onOpen} className="flex w-full items-center gap-3 py-3 text-left">
+      <span className={`rounded-xl p-2 ${r.kind === "LEAVE" ? "bg-sky-50 text-sky-600" : r.kind === "OT" ? "bg-violet-50 text-violet-600" : "bg-amber-50 text-amber-600"}`}><I size={18} /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{reqTitle(r, ctx.me.leaveTypes)}</span><span className="block truncate text-xs text-ink-3">{reqWhen(r, ctx.me)}</span></span>
+      <Pill status={r.status} />
+    </button>
+  );
+}
+
+export function Leave(ctx: Ctx & { compose: ReqKind | null; setCompose: (k: ReqKind | null) => void }) {
+  const { me, compose, setCompose } = ctx;
+  const toast = useToast();
+  const [filter, setFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "OTHER">("ALL");
+  const [open, setOpen] = useState<Req | null>(null);
+  const [busy, setBusy] = useState(false);
+  const bal = useMemo(() => balances(me).filter((b) => b.quota > 0 || b.used > 0 || b.pending > 0), [me]);
+  const list = me.requests.filter((r) => filter === "ALL" || (filter === "OTHER" ? r.status === "REJECTED" || r.status === "CANCELLED" : r.status === filter));
+  const cancel = async (r: Req) => {
+    if (!confirm(`ยกเลิกคำขอ ${r.id}?`)) return;
+    setBusy(true);
+    try {
+      const x = await api.cancel(r.id);
+      if (x.conflict) toast("คำขอนี้ถูกพิจารณาแล้ว ยกเลิกไม่ได้", "bad"); else toast("ยกเลิกคำขอแล้ว");
+      await ctx.reload(); setOpen(null);
+    } catch (e) { toast(friendly(e), "bad"); }
+    setBusy(false);
+  };
+
+  return (
+    <>
+      <Header title="การลาและคำขอ" sub={`ปี ${+me.today.slice(0, 4) + 543}`} />
+      <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
+        <section className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+          {bal.map((b, i) => (
+            <div key={b.type.code} className={`w-36 shrink-0 snap-start rounded-3xl bg-gradient-to-br p-4 text-white shadow-lg ${COLORS[i % COLORS.length]}`}>
+              <div className="truncate text-sm text-white/85">{b.type.name}</div>
+              <div className="mt-2 font-display text-3xl font-semibold">{b.left % 1 ? b.left.toFixed(1) : b.left}<span className="ml-1 text-sm font-normal text-white/80">/ {b.quota} วัน</span></div>
+              <div className="mt-1 text-[11px] text-white/80">ใช้ {b.used}{b.pending ? ` · รอ ${b.pending}` : ""}</div>
+            </div>
+          ))}
+          {!bal.length && <div className="card w-full p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
+        </section>
+
+        <button className="btn btn-primary w-full py-3.5 text-base shadow-lg shadow-brand-600/20" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา</button>
+
+        <section className="card p-5">
+          <div className="mb-2 flex items-center justify-between"><h2 className="font-display font-semibold">คำขอของฉัน</h2><span className="text-xs text-ink-3">{me.requests.length} รายการ</span></div>
+          <div className="mb-1 flex gap-1.5 overflow-x-auto text-xs">
+            {([["ALL", "ทั้งหมด"], ["PENDING", "รออนุมัติ"], ["APPROVED", "อนุมัติ"], ["OTHER", "ไม่อนุมัติ/ยกเลิก"]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setFilter(k)} className={`shrink-0 rounded-full px-3 py-1.5 font-medium ${filter === k ? "bg-navy-800 text-white" : "bg-canvas text-ink-2"}`}>{l}{k === "PENDING" ? ` (${me.requests.filter((r) => r.status === "PENDING").length})` : ""}</button>
+            ))}
+          </div>
+          {list.length ? <ul className="divide-y divide-line">{list.map((r) => <li key={r.id}><RequestRow r={r} ctx={ctx} onOpen={() => setOpen(r)} /></li>)}</ul> : <Empty icon={<Inbox size={22} />} text="ไม่มีคำขอ" />}
+        </section>
+      </main>
+
+      {compose && <Compose ctx={ctx} kind={compose} onClose={() => setCompose(null)} />}
+      {open && (
+        <Sheet title={`${reqTitle(open, me.leaveTypes)} · ${open.id}`} onClose={() => setOpen(null)}>
+          <dl className="mb-5 grid grid-cols-[6rem_1fr] gap-y-2.5 text-sm">
+            <dt className="text-ink-3">สถานะ</dt><dd><Pill status={open.status} /></dd>
+            <dt className="text-ink-3">วันที่/เวลา</dt><dd>{reqWhen(open, me)}</dd>
+            {open.reason && <><dt className="text-ink-3">เหตุผล</dt><dd>{open.reason}</dd></>}
+            {open.createdAt && <><dt className="text-ink-3">ยื่นเมื่อ</dt><dd>{thDate(open.createdAt.slice(0, 10))} {new Date(open.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" })}</dd></>}
+            {open.decidedBy && <><dt className="text-ink-3">ผู้พิจารณา</dt><dd>{open.decidedBy}{open.decideNote ? ` — “${open.decideNote}”` : ""}</dd></>}
+          </dl>
+          {open.status === "PENDING" && <button className="btn mb-4 w-full bg-rose-50 text-rose-700" disabled={busy} onClick={() => cancel(open)}>ยกเลิกคำขอนี้</button>}
+        </Sheet>
+      )}
+    </>
+  );
+}

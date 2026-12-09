@@ -1,0 +1,69 @@
+/* ตรวจว่ากติกาในแอพพนักงานได้ผลเท่ากับแอพเงินเดือนตัวจริง (payroll/js/engine.js)
+   รัน: node --experimental-strip-types tests/logic.test.ts  (หรือ npm test) */
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import * as L from "../src/lib/logic.ts";
+
+const root = path.join(path.dirname(new URL(import.meta.url).pathname), "../../..");
+const box: any = { console }; box.window = box; vm.createContext(box);
+["payroll/js/util.js", "payroll/js/engine.js"].forEach((f) => vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), box));
+const E = box.PL.Engine, U = box.PL.U;
+
+let pass = 0, fail = 0;
+const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log("  ✗", m); } };
+
+const shifts = [
+  { code: "D", type: "WORK", start: "08:00", end: "17:00" }, { code: "N", type: "WORK", start: "20:00", end: "05:00" },
+  { code: "O", type: "WORK", start: "08:30", end: "17:30", brS: "12:00", brE: "13:00", grace: 10 },
+  { code: "OFF", type: "OFF" }, { code: "HOL", type: "HOLIDAY" },
+];
+const holidays = [{ date: "2026-12-31", name: "สิ้นปี" }];
+const s = { shifts, holidays, leaveTypes: [], employees: [] as any[], roster: {} as Record<string, string>, requests: [] as any[] };
+
+// กะรายวันตามรูปแบบ = E.patternCode
+for (const pattern of ["SIX", "OFFICE5", "ROTATE"]) for (const team of ["A", "B"]) {
+  const emp = { id: "E1", shift: "O", pattern, team };
+  s.employees = [emp];
+  const ix = E.idx(s);
+  let same = true;
+  for (const d of L.daysBetween("2026-11-20", "2027-01-15")) {
+    const mine = L.dayCode({ roster: {}, shifts, holidays, emp }, d);
+    if (mine !== E.patternCode(ix, emp, d)) { same = false; console.log(pattern, team, d, mine, E.patternCode(ix, emp, d)); break; }
+  }
+  ok(same, `pattern ${pattern}/${team} matches payroll`);
+}
+ok(L.dayCode({ roster: { "2026-12-10": "N" }, shifts, holidays, emp: { id: "E1", shift: "O", pattern: "SIX" } }, "2026-12-10") === "N", "roster wins");
+
+// วันลา = E.leaveDays
+const roster = { "2026-12-12": "OFF", "2026-12-14": "N" };
+for (const r of [{ date: "2026-12-07", dateTo: "2026-12-13" }, { date: "2026-12-12", dateTo: "2026-12-12" }, { date: "2026-12-09", dateTo: "2026-12-09", part: "AM" }, { date: "2026-12-13", dateTo: "2026-12-20" }]) {
+  const sx = { ...s, roster: Object.fromEntries(Object.entries(roster).map(([d, c]) => ["E1|" + d, c])) };
+  const mine = L.leaveDays({ roster, shifts }, r as any), theirs = E.leaveDays(sx, { ...r, e: "E1", kind: "LEAVE" });
+  ok(mine === theirs, `leave days ${JSON.stringify(r)}: ${mine} vs ${theirs}`);
+}
+
+// วันที่ / รอบ
+for (const d of ["2026-12-25", "2026-12-26", "2026-12-31", "2027-01-01"]) for (const c of [0, 25])
+  ok(L.periodOf(d, c) === U.periodOf(d, c), `periodOf ${d} ${c}`);
+ok(L.daysBetween("2026-12-30", "2027-01-02").join() === U.daysBetween("2026-12-30", "2027-01-02").join(), "daysBetween");
+ok(L.dow("2026-12-09") === 3 && L.thDateLong("2026-12-09") === "พุธที่ 9 ธ.ค. 2569", "thai date: " + L.thDateLong("2026-12-09"));
+
+// สิทธิ์คงเหลือ
+const me: any = { today: "2026-12-09", roster: {}, shifts, leaveTypes: [{ code: "VACATION", name: "ลาพักร้อน", quota: 6 }, { code: "SICK", name: "ลาป่วย", quota: 30 }],
+  quotaOverride: { "ลาพักร้อน": 10 }, requests: [
+    { kind: "LEAVE", leaveType: "VACATION", date: "2026-03-02", dateTo: "2026-03-03", status: "APPROVED" },
+    { kind: "LEAVE", leaveType: "VACATION", date: "2026-12-21", dateTo: "2026-12-21", part: "AM", status: "PENDING" },
+    { kind: "LEAVE", leaveType: "VACATION", date: "2026-05-04", dateTo: "2026-05-08", status: "CANCELLED" },
+    { kind: "LEAVE", leaveType: "SICK", date: "2025-12-01", status: "APPROVED" }] };
+const b = L.balances(me);
+ok(b[0].quota === 10 && b[0].used === 2 && b[0].pending === 0.5 && b[0].left === 7.5, "vacation balance " + JSON.stringify(b[0]));
+ok(b[1].used === 0 && b[1].left === 30, "last year not counted");
+
+// เวลาทำงาน
+ok(L.inOut([{ c: "x", t: "2026-12-09 08:28" }, { c: "x", t: "2026-12-09 08:40" }]).out === null, "second tap within 30 min is not check-out");
+ok(L.workedMinutes(shifts[2], "08:30", "17:30", "") === 480, "worked minus lunch");
+ok(Math.round(L.distance({ lat: 13.7563, lng: 100.5018 }, { lat: 13.76, lng: 100.5018 })) === 411, "distance");
+
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

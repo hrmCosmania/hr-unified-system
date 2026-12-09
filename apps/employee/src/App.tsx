@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, CheckCheck, Clock, Home as HomeIcon, UserRound } from "lucide-react";
+import { api, DEMO, friendly, isAuthError } from "./lib/api";
+import type { Me } from "./lib/logic";
+import { Spinner, ToastHost } from "./ui";
+import { ChangePassword, Login } from "./screens/Login";
+import { Home } from "./screens/Home";
+import { Attendance } from "./screens/Attendance";
+import { Leave } from "./screens/Leave";
+import { Approvals } from "./screens/Approvals";
+import { Profile } from "./screens/Profile";
+
+export type Tab = "home" | "time" | "leave" | "approve" | "me";
+export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: "LEAVE" | "OT" | "ADJ" }) => void; logout: () => void }
+
+type Stage = { s: "boot" } | { s: "login" } | { s: "change"; name: string } | { s: "app"; me: Me } | { s: "error"; msg: string };
+
+export default function App() {
+  const [stage, setStage] = useState<Stage>({ s: "boot" });
+  const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || "home");
+  const [compose, setCompose] = useState<"LEAVE" | "OT" | "ADJ" | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      if (!(await api.session())) return setStage({ s: "login" });
+      const acc = await api.account();
+      if (acc.must_change) return setStage({ s: "change", name: acc.name });
+      setStage({ s: "app", me: await api.me() });
+    } catch (e) {
+      if (isAuthError(e)) { await api.logout(); setStage({ s: "login" }); }
+      else setStage({ s: "error", msg: friendly(e) });
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { history.replaceState(null, "", location.pathname + location.search + "#" + tab); scrollTo(0, 0); }, [tab]);
+  useEffect(() => { const f = () => setTab((location.hash.slice(1) as Tab) || "home"); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  // กลับมาที่แอพ (สลับแอพ/ปลดล็อกจอ) → โหลดข้อมูลใหม่
+  useEffect(() => {
+    const f = () => document.visibilityState === "visible" && stage.s === "app" && api.me().then((me) => setStage({ s: "app", me })).catch(() => {});
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  }, [stage.s]);
+
+  const logout = async () => { await api.logout(); setStage({ s: "login" }); setTab("home"); };
+
+  if (stage.s === "boot") return <div className="hero min-h-dvh pt-40"><Spinner /></div>;
+  if (stage.s === "login") return <Login onDone={load} />;
+  if (stage.s === "change") return <ChangePassword name={stage.name} onDone={load} onLogout={logout} />;
+  if (stage.s === "error")
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-8 text-center">
+        <p className="text-ink-2">{stage.msg}</p>
+        <button className="btn btn-primary" onClick={() => { setStage({ s: "boot" }); load(); }}>ลองใหม่</button>
+        <button className="text-sm text-ink-3" onClick={logout}>ออกจากระบบ</button>
+      </div>
+    );
+
+  const me = stage.me;
+  const ctx: Ctx = {
+    me,
+    reload: async () => { try { setStage({ s: "app", me: await api.me() }); } catch (e) { if (isAuthError(e)) logout(); } },
+    go: (t, o) => { setTab(t); if (o?.new) setCompose(o.new); },
+    logout,
+  };
+  const nav: { key: Tab; label: string; icon: typeof HomeIcon; badge?: number }[] = [
+    { key: "home", label: "หน้าหลัก", icon: HomeIcon },
+    { key: "time", label: "ลงเวลา", icon: Clock },
+    { key: "leave", label: "การลา", icon: CalendarDays },
+    ...(me.teamSize ? [{ key: "approve" as Tab, label: "อนุมัติ", icon: CheckCheck, badge: me.pendingApprovals }] : []),
+    { key: "me", label: "โปรไฟล์", icon: UserRound },
+  ];
+
+  return (
+    <ToastHost>
+      <div className="min-h-dvh pb-24">
+        {DEMO && <div className="sticky top-0 z-40 bg-amber-400 py-1 text-center text-xs font-semibold text-navy-900">โหมดตัวอย่าง — ข้อมูลสมมติ ไม่บันทึกจริง</div>}
+        {tab === "home" && <Home {...ctx} />}
+        {tab === "time" && <Attendance {...ctx} />}
+        {tab === "leave" && <Leave {...ctx} compose={compose} setCompose={setCompose} />}
+        {tab === "approve" && <Approvals {...ctx} />}
+        {tab === "me" && <Profile {...ctx} />}
+      </div>
+      <nav className="safe-b fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur" aria-label="เมนูหลัก">
+        <div className="mx-auto flex max-w-md">
+          {nav.map((n) => {
+            const on = tab === n.key, I = n.icon;
+            return (
+              <button key={n.key} onClick={() => setTab(n.key)} aria-current={on ? "page" : undefined}
+                className={`relative flex flex-1 flex-col items-center gap-0.5 pt-2.5 pb-1 text-[11px] font-medium ${on ? "text-brand-600" : "text-ink-3"}`}>
+                <I size={22} strokeWidth={on ? 2.3 : 1.8} />
+                {n.label}
+                {!!n.badge && <span className="absolute top-1.5 left-1/2 ml-2 min-w-[18px] rounded-full bg-rose-500 px-1 text-[10px] leading-[18px] text-white">{n.badge}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </ToastHost>
+  );
+}

@@ -1,0 +1,178 @@
+/* กติกาที่ต้องตรงกับแอพเงินเดือน (payroll/js/engine.js) — ทดสอบใน tests/logic.test.ts
+   ไม่มี import จาก React เพื่อให้รันทดสอบด้วย node ได้ */
+
+export interface Shift { code: string; name?: string; type?: string; start?: string; end?: string; brS?: string; brE?: string; grace?: number; color?: string }
+export interface LeaveType { code: string; name: string; quota?: number; paid?: boolean }
+export interface Punch { c: string; t: string; dv?: string; src?: string; geo?: { lat: number; lng: number; acc: number; d: number } }
+export type ReqKind = "LEAVE" | "OT" | "ADJ";
+export type ReqStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+export interface Req {
+  id: string; kind: ReqKind; e: string; date: string; dateTo?: string; leaveType?: string; part?: "FULL" | "AM" | "PM";
+  otStart?: string; otEnd?: string; adjIn?: string; adjOut?: string; reason?: string; status: ReqStatus;
+  createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string;
+  /* ฝั่งหัวหน้า */ code?: string; name?: string; nick?: string; position?: string; dept?: string;
+}
+export interface Site { name: string; lat: number; lng: number; radius: number }
+export interface Me {
+  code: string; name: string; nick?: string; position?: string; dept?: string; division?: string; company?: string; startDate?: string; email?: string;
+  today: string; now: string; inPayroll: boolean;
+  /** เวลาเครื่อง (ms) ตอนได้ข้อมูลนี้ — ใช้เทียบนาฬิกากับเวลาเซิร์ฟเวอร์ */
+  clientAt?: number;
+  emp: { id: string; shift?: string; pattern?: string; team?: string; payType?: string; start?: string; end?: string } | null;
+  shifts: Shift[]; holidays: { date: string; name: string }[]; leaveTypes: LeaveType[]; cutoff: number; sites: Site[];
+  roster: Record<string, string>; punches: Punch[]; requests: Req[]; quotaOverride: Record<string, number>; locked: string[];
+  manager: { code: string; name: string } | null; teamSize: number; pendingApprovals: number;
+}
+
+/* ---------- วันที่ (เก็บเป็น 'YYYY-MM-DD' เหมือนแอพเงินเดือน) ---------- */
+const pad = (n: number) => String(n).padStart(2, "0");
+export const dnum = (d: string) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000);
+export const fromNum = (n: number) => { const x = new Date(n * 86400000); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`; };
+export const addDays = (d: string, k: number) => fromNum(dnum(d) + k);
+export const dow = (d: string) => (dnum(d) + 4) % 7; // 0 = อาทิตย์ (1970-01-01 เป็นวันพฤหัส)
+export const daysBetween = (a: string, b: string) => { const out: string[] = []; for (let n = dnum(a); n <= dnum(b); n++) out.push(fromNum(n)); return out; };
+export const tmin = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+
+export const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+export const TH_MONTH_FULL = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+export const TH_DOW = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+export const TH_DOW_S = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+export const thDate = (d: string, withYear = true) => (d ? `${+d.slice(8, 10)} ${TH_MONTH[+d.slice(5, 7) - 1]}${withYear ? " " + (+d.slice(0, 4) + 543) : ""}` : "");
+export const thDateLong = (d: string) => `${TH_DOW[dow(d)]}ที่ ${+d.slice(8, 10)} ${TH_MONTH[+d.slice(5, 7) - 1]} ${+d.slice(0, 4) + 543}`;
+export const thRange = (a: string, b?: string) => {
+  if (!b || a === b) return thDate(a);
+  if (a.slice(0, 7) === b.slice(0, 7)) return `${+a.slice(8, 10)} – ${thDate(b)}`;
+  return `${thDate(a, a.slice(0, 4) !== b.slice(0, 4))} – ${thDate(b)}`;
+};
+
+/* รอบของวันที่ (U.periodOf) */
+export const periodOf = (d: string, cutoff: number) => {
+  if (!cutoff || +d.slice(8, 10) <= cutoff) return d.slice(0, 7);
+  const y = +d.slice(0, 4), m = +d.slice(5, 7);
+  return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
+};
+
+/* ---------- กะของแต่ละวัน: ตารางกะที่ประกาศ ถ้าไม่มีใช้รูปแบบวันทำงาน (E.patternCode) ---------- */
+export function dayCode(me: Pick<Me, "roster" | "shifts" | "holidays" | "emp">, d: string): string {
+  if (me.roster[d]) return me.roster[d];
+  const shifts = new Map(me.shifts.map((s) => [s.code, s]));
+  if (me.holidays.some((h) => h.date === d) && shifts.has("HOL")) return "HOL";
+  const emp = me.emp ?? { shift: "", pattern: "SIX", team: "A" };
+  const w = dow(d), p = emp.pattern || "SIX";
+  const work = emp.shift && shifts.has(emp.shift) ? emp.shift : me.shifts.find((s) => (s.type || "WORK") === "WORK")?.code || "";
+  if (p === "OFFICE5") return w === 0 || w === 6 ? "OFF" : work;
+  if (p === "ROTATE") {
+    if (w === 0) return "OFF";
+    const wk = Math.floor((dnum(d) - 4) / 7);
+    const teamA = (emp.team || "A") === "A";
+    const day = shifts.has("D") ? "D" : work, night = shifts.has("N") ? "N" : work;
+    return (wk % 2 === 0) === teamA ? day : night;
+  }
+  return w === 0 ? "OFF" : work;
+}
+export function dayShift(me: Pick<Me, "roster" | "shifts" | "holidays" | "emp">, d: string): Shift | null {
+  const c = dayCode(me, d);
+  return me.shifts.find((s) => s.code === c) ?? null;
+}
+export const isWork = (s: Shift | null) => !!s && (s.type || "WORK") === "WORK";
+
+/* ---------- การลา ---------- */
+/** จำนวนวันลา — เหมือน E.leaveDays: วันที่มีกะทำงานในตาราง (ไม่มีตาราง = ทุกวันยกเว้นอาทิตย์) ครึ่งวัน = 0.5 */
+export function leaveDays(me: Pick<Me, "roster" | "shifts">, r: Pick<Req, "date" | "dateTo" | "part">): number {
+  const days = daysBetween(r.date, r.dateTo && r.dateTo >= r.date ? r.dateTo : r.date);
+  let n = 0;
+  for (const d of days) {
+    const code = me.roster[d];
+    const sh = code ? me.shifts.find((s) => s.code === code) : undefined;
+    const work = sh ? (sh.type || "WORK") === "WORK" : dow(d) !== 0;
+    if (work) n += days.length === 1 && r.part && r.part !== "FULL" ? 0.5 : 1;
+  }
+  return n;
+}
+export interface Balance { type: LeaveType; quota: number; used: number; pending: number; left: number }
+export function balances(me: Me, year = me.today.slice(0, 4)): Balance[] {
+  return me.leaveTypes.map((t) => {
+    const quota = t.name in me.quotaOverride ? me.quotaOverride[t.name] : +(t.quota || 0);
+    let used = 0, pending = 0;
+    for (const r of me.requests) {
+      if (r.kind !== "LEAVE" || r.leaveType !== t.code || r.date.slice(0, 4) !== year) continue;
+      if (r.status === "APPROVED") used += leaveDays(me, r);
+      else if (r.status === "PENDING") pending += leaveDays(me, r);
+    }
+    return { type: t, quota, used, pending, left: Math.max(0, quota - used - pending) };
+  });
+}
+
+/* ---------- เวลาทำงาน ---------- */
+export function punchesOn(me: Pick<Me, "punches">, d: string) { return me.punches.filter((p) => p.t.slice(0, 10) === d).sort((a, b) => a.t.localeCompare(b.t)); }
+/** เข้างาน = สแกนแรกของวัน · ออกงาน = สแกนสุดท้าย (ถ้าห่างจากสแกนแรกอย่างน้อย 30 นาที เหมือน minPairGap) */
+export function inOut(list: Punch[]) {
+  if (!list.length) return { in: null as string | null, out: null as string | null };
+  const first = list[0].t.slice(11, 16), last = list[list.length - 1].t.slice(11, 16);
+  return { in: first, out: list.length > 1 && tmin(last) - tmin(first) >= 30 ? last : null };
+}
+export type DayStatus = "ontime" | "late" | "absent" | "off" | "leave" | "pending" | "future" | "nopunch-today";
+export function dayStatus(me: Me, d: string): { status: DayStatus; lateMin: number; shift: Shift | null } {
+  const sh = dayShift(me, d);
+  const lv = me.requests.find((r) => r.kind === "LEAVE" && r.status === "APPROVED" && r.date <= d && (r.dateTo || r.date) >= d);
+  if (lv && (!lv.part || lv.part === "FULL")) return { status: "leave", lateMin: 0, shift: sh };
+  if (!isWork(sh)) return { status: "off", lateMin: 0, shift: sh };
+  if (d > me.today) return { status: "future", lateMin: 0, shift: sh };
+  const start = me.emp?.start || me.startDate;
+  if (start && d < start) return { status: "off", lateMin: 0, shift: sh };
+  const io = inOut(punchesOn(me, d));
+  // คำขอแก้เวลาที่อนุมัติแล้ว ใช้เวลาที่แก้ (เหมือนแอพเงินเดือน) · ที่รออนุมัติ แสดงเป็น "รอแก้เวลา"
+  const adj = me.requests.filter((r) => r.kind === "ADJ" && r.date === d && (r.status === "APPROVED" || r.status === "PENDING"));
+  const ok = adj.find((r) => r.status === "APPROVED");
+  if (ok?.adjIn) io.in = ok.adjIn.slice(11, 16);
+  if (!io.in) return { status: adj.some((r) => r.status === "PENDING") ? "pending" : d === me.today ? "nopunch-today" : "absent", lateMin: 0, shift: sh };
+  const late = sh?.start ? tmin(io.in) - tmin(sh.start) : 0;
+  return { status: late > (sh?.grace || 0) ? "late" : "ontime", lateMin: Math.max(0, late), shift: sh };
+}
+/** นาทีที่ทำงานวันนี้ (จากสแกนแรกถึงตอนนี้/สแกนออก หักพักถ้าคร่อมช่วงพัก) */
+export function workedMinutes(sh: Shift | null, inT: string | null, outT: string | null, nowT: string) {
+  if (!inT) return 0;
+  const a = tmin(inT), b = tmin(outT || nowT);
+  let m = Math.max(0, b - a);
+  if (sh?.brS && sh?.brE) { const bs = tmin(sh.brS), be = tmin(sh.brE); if (be > bs) m -= Math.max(0, Math.min(b, be) - Math.max(a, bs)); }
+  return Math.max(0, m);
+}
+export const hm = (m: number) => `${Math.floor(m / 60)} ชม. ${pad(m % 60)} นาที`;
+
+/* ---------- GPS ---------- */
+export function distance(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = (x: number) => (x * Math.PI) / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+export function nearestSite(sites: Site[], p: { lat: number; lng: number }) {
+  let best: { site: Site; d: number } | null = null;
+  for (const s of sites) { const d = distance(p, s); if (!best || d - s.radius < best.d - best.site.radius) best = { site: s, d }; }
+  return best;
+}
+
+/* ---------- คำขอ ---------- */
+export const STATUS: Record<ReqStatus, { label: string; cls: string }> = {
+  PENDING: { label: "รออนุมัติ", cls: "bg-amber-100 text-amber-700" },
+  APPROVED: { label: "อนุมัติ", cls: "bg-emerald-100 text-emerald-700" },
+  REJECTED: { label: "ไม่อนุมัติ", cls: "bg-rose-100 text-rose-700" },
+  CANCELLED: { label: "ยกเลิก", cls: "bg-slate-200 text-slate-600" },
+};
+export const KIND_LABEL: Record<ReqKind, string> = { LEAVE: "ลา", OT: "ทำงานล่วงเวลา (OT)", ADJ: "ขอแก้ไขเวลา" };
+export function reqTitle(r: Req, types: LeaveType[]) {
+  if (r.kind === "LEAVE") return types.find((t) => t.code === r.leaveType)?.name || "ลา";
+  return KIND_LABEL[r.kind];
+}
+export function reqWhen(r: Req, me?: Pick<Me, "roster" | "shifts">) {
+  if (r.kind === "LEAVE") {
+    const n = me ? leaveDays(me, r) : 0;
+    return `${thRange(r.date, r.dateTo)}${r.part && r.part !== "FULL" ? (r.part === "AM" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)") : ""}${n ? ` · ${n % 1 ? n.toFixed(1) : n} วัน` : ""}`;
+  }
+  if (r.kind === "OT") return `${thDate(r.date)} · ${r.otStart?.slice(11)} – ${r.otEnd?.slice(11)} น.`;
+  return `${thDate(r.date)} · เข้า ${r.adjIn ? r.adjIn.slice(11) : "–"} / ออก ${r.adjOut ? r.adjOut.slice(11) : "–"}`;
+}
+/** รอบที่ล็อกแล้ว ยื่นคำขอวันที่อยู่ในรอบนั้นไม่ได้ */
+export const lockedOn = (me: Pick<Me, "locked" | "cutoff">, d: string) => me.locked.includes(periodOf(d, me.cutoff));
+
+/** ตัวอักษรแรกสำหรับรูปโปรไฟล์ — ชื่อไทยที่ขึ้นต้นด้วยสระหน้า (เ แ โ ใ ไ) เอา 2 ตัว */
+export const initial = (s: string) => (/^[เแโใไ]/.test(s) ? s.slice(0, 2) : s.slice(0, 1));

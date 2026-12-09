@@ -178,7 +178,7 @@
       s.requests.forEach((r) => r.status === 'PENDING' && inP(r) && pendBy[r.kind]++);
       if (!st.status) st.status = pendBy.LEAVE + pendBy.OT + pendBy.ADJ ? 'PENDING' : 'ALL';
       const list = s.requests.filter((r) => r.kind === st.kind && inP(r));
-      const cnt = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
+      const cnt = { PENDING: 0, APPROVED: 0, REJECTED: 0, CANCELLED: 0 };
       list.forEach((r) => cnt[r.status]++);
       const locked = Store.isLocked();
 
@@ -197,6 +197,7 @@
               { key: 'PENDING', label: `รออนุมัติ (${cnt.PENDING})` },
               { key: 'APPROVED', label: `อนุมัติ (${cnt.APPROVED})` },
               { key: 'REJECTED', label: `ไม่อนุมัติ (${cnt.REJECTED})` },
+              ...(cnt.CANCELLED ? [{ key: 'CANCELLED', label: `ยกเลิก (${cnt.CANCELLED})` }] : []),
               { key: 'ALL', label: `ทั้งหมด (${list.length})` },
             ], st.status)}
             <select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
@@ -242,7 +243,7 @@
       };
       const tail = [
         { key: 'reason', label: 'เหตุผล', render: (r) => `<span class="muted">${esc(r.reason || '')}</span>` },
-        { key: 'status', label: 'สถานะ', render: (r) => UI.reqStatus(r.status) + (r.decidedBy && r.status !== 'PENDING' ? `<div class="emp-code">${esc(r.decidedBy)}</div>` : '') },
+        { key: 'status', label: 'สถานะ', render: (r) => UI.reqStatus(r.status) + (r.decidedBy && r.status !== 'PENDING' ? `<div class="emp-code">${esc(r.decidedBy)}${r.decideNote ? ' · ' + esc(r.decideNote) : ''}</div>` : '') + (r.src === 'app' ? '<div class="emp-code">📱 จากแอพพนักงาน</div>' : '') },
         {
           key: '_', label: '', sort: false, align: 'r',
           render: (r) => {

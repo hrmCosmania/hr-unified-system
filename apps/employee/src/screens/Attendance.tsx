@@ -1,0 +1,206 @@
+import { useEffect, useState } from "react";
+import { AlertTriangle, ClipboardEdit, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
+import type { Ctx } from "../App";
+import { api, friendly } from "../lib/api";
+import {
+  addDays, dayStatus, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, type Me,
+} from "../lib/logic";
+import { Header, Sheet, useToast } from "../ui";
+
+/* นาฬิกาเดินตามเวลาไทย (เทียบเวลาเซิร์ฟเวอร์ตอนโหลด เพื่อไม่ขึ้นกับนาฬิกามือถือ) */
+export function useClock(me: Me) {
+  const off = new Date(me.now + "+07:00").getTime() - (me.clientAt ?? Date.now());
+  const [t, setT] = useState(() => Date.now() + off);
+  useEffect(() => { const i = setInterval(() => setT(Date.now() + off), 1000); return () => clearInterval(i); }, [off]);
+  const s = new Date(t + 7 * 3600000).toISOString();
+  return { hhmm: s.slice(11, 16), hhmmss: s.slice(11, 19), date: s.slice(0, 10) };
+}
+
+export function today(me: Me, nowT: string) {
+  const list = punchesOn(me, me.today), io = inOut(list);
+  const st = dayStatus(me, me.today);
+  const worked = workedMinutes(st.shift, io.in, io.out, nowT);
+  return { list, io, st, worked, next: io.in ? "out" : "in" } as const;
+}
+
+type Outcome = { kind: "outside"; site: string; distance: number; radius: number } | { kind: "denied" } | { kind: "error"; msg: string };
+
+/* ปุ่มลงเวลา: อ่าน GPS → ส่งให้ฐานข้อมูลตรวจรัศมี (ตรวจซ้ำที่เซิร์ฟเวอร์ ไม่เชื่อฝั่งมือถือ) */
+export function usePunch(ctx: Ctx) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<"" | "gps" | "save">("");
+  const [problem, setProblem] = useState<Outcome | null>(null);
+  const run = () => {
+    if (!ctx.me.sites.length) return setProblem({ kind: "error", msg: "ฝ่ายบุคคลยังไม่ได้ตั้งจุดลงเวลา จึงลงเวลาผ่านแอพไม่ได้ — ใช้เครื่องสแกนหรือยื่นขอแก้ไขเวลา" });
+    if (!navigator.geolocation) return setProblem({ kind: "error", msg: "มือถือ/เบราว์เซอร์นี้อ่านตำแหน่งไม่ได้" });
+    setBusy("gps");
+    navigator.geolocation.getCurrentPosition(
+      async (p) => {
+        setBusy("save");
+        try {
+          const r = await api.punch(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+          if (r.outside) setProblem({ kind: "outside", site: r.site || "", distance: r.distance || 0, radius: r.radius || 0 });
+          else if (r.duplicate) toast("บันทึกเวลานี้ไว้แล้ว", "info");
+          else { toast(`ลงเวลา ${r.t?.slice(11)} น. สำเร็จ · ${r.site}`); await ctx.reload(); }
+        } catch (e) { setProblem({ kind: "error", msg: friendly(e) }); }
+        setBusy("");
+      },
+      (e) => { setBusy(""); setProblem(e.code === e.PERMISSION_DENIED ? { kind: "denied" } : { kind: "error", msg: e.code === e.TIMEOUT ? "หาตำแหน่งไม่ทัน — ออกไปที่โล่งหรือเปิด Wi-Fi แล้วลองใหม่" : "อ่านตำแหน่งไม่ได้ ลองใหม่อีกครั้ง" }); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  };
+  const sheet = problem && (
+    <Sheet title={problem.kind === "outside" ? "อยู่นอกพื้นที่ลงเวลา" : problem.kind === "denied" ? "ยังไม่อนุญาตตำแหน่ง" : "ลงเวลาไม่สำเร็จ"} onClose={() => setProblem(null)}>
+      <div className="mb-5 flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+        <AlertTriangle className="shrink-0" size={20} />
+        <div>
+          {problem.kind === "outside" && <>คุณอยู่ห่างจาก <b>{problem.site}</b> ประมาณ <b>{problem.distance.toLocaleString()} ม.</b> (ลงเวลาได้ในรัศมี {problem.radius} ม.)<br />ถ้าอยู่ที่ทำงานจริง ลองรอให้ GPS นิ่งแล้วกดใหม่ หรือยื่นขอแก้ไขเวลาให้หัวหน้าอนุมัติ</>}
+          {problem.kind === "denied" && <>แอพต้องใช้ตำแหน่งเพื่อยืนยันว่าอยู่ที่ทำงาน — เปิดที่ การตั้งค่า › เบราว์เซอร์ (Safari/Chrome) › ตำแหน่ง › อนุญาต แล้วกดลงเวลาอีกครั้ง</>}
+          {problem.kind === "error" && problem.msg}
+        </div>
+      </div>
+      <div className="mb-4 grid gap-2">
+        {problem.kind !== "denied" && <button className="btn btn-primary" onClick={() => { setProblem(null); ctx.go("leave", { new: "ADJ" }); }}><ClipboardEdit size={18} />ยื่นขอแก้ไขเวลา</button>}
+        <button className="btn btn-ghost" onClick={() => { setProblem(null); run(); }}>ลองอีกครั้ง</button>
+      </div>
+    </Sheet>
+  );
+  return { run, busy, sheet };
+}
+
+export function PunchCard(ctx: Ctx & { compact?: boolean }) {
+  const { me } = ctx;
+  const clock = useClock(me);
+  const t = today(me, clock.hhmm);
+  const p = usePunch(ctx);
+  const sh = t.st.shift;
+  const locked = lockedOn(me, me.today);
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex items-center justify-between bg-gradient-to-r from-brand-50 to-white px-5 py-3 text-sm">
+        <span className="font-medium text-ink-2">{thDateLong(me.today)}</span>
+        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-brand-600 ring-1 ring-brand-100">
+          {isWork(sh) ? `${sh!.name || "กะ " + sh!.code} ${sh!.start}–${sh!.end}` : sh?.name || "วันหยุด"}
+        </span>
+      </div>
+      <div className="flex items-center gap-5 px-5 py-5">
+        <button onClick={p.run} disabled={!!p.busy || locked} aria-label={t.next === "in" ? "ลงเวลาเข้างาน" : "ลงเวลาออกงาน"}
+          className={`pulse flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-full text-white shadow-xl transition active:scale-95 disabled:animate-none disabled:opacity-60 ${t.next === "in" ? "bg-gradient-to-br from-leaf-500 to-leaf-600" : "bg-gradient-to-br from-brand-500 to-navy-800"}`}>
+          {p.busy ? <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/40 border-t-white" /> : <Fingerprint size={34} />}
+          <span className="mt-1 font-display text-base font-semibold">{p.busy === "gps" ? "หาตำแหน่ง…" : p.busy ? "บันทึก…" : t.next === "in" ? "Check In" : "Check Out"}</span>
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-4xl font-semibold tabular-nums tracking-tight">{clock.hhmmss.slice(0, 5)}<span className="text-xl text-ink-3">:{clock.hhmmss.slice(6)}</span></div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+            <div><div className="text-xs text-ink-3">เข้างาน</div><div className="font-semibold tabular-nums">{t.io.in ?? "--:--"}</div></div>
+            <div><div className="text-xs text-ink-3">ออกงาน</div><div className="font-semibold tabular-nums">{t.io.out ?? "--:--"}</div></div>
+          </div>
+          {t.st.status === "late" && <div className="mt-2 text-xs font-medium text-amber-600">สาย {t.st.lateMin} นาที</div>}
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 border-t border-line px-5 py-2.5 text-xs text-ink-3">
+        <MapPin size={14} />
+        {locked ? "รอบนี้ปิดแล้ว ลงเวลาผ่านแอพไม่ได้" : me.sites.length ? `ลงเวลาได้ที่: ${me.sites.map((s) => s.name).join(", ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
+      </div>
+      {p.sheet}
+    </div>
+  );
+}
+
+const DOT: Record<string, string> = { ontime: "bg-leaf-500", late: "bg-amber-500", absent: "bg-rose-500", leave: "bg-violet-500", off: "bg-slate-300", future: "bg-transparent ring-1 ring-line", "nopunch-today": "bg-brand-500", pending: "bg-amber-300" };
+const LABEL: Record<string, string> = { ontime: "ตรงเวลา", late: "สาย", absent: "ไม่พบเวลาเข้า", leave: "ลา", off: "วันหยุด", future: "", "nopunch-today": "ยังไม่ลงเวลา", pending: "รอแก้เวลา" };
+
+export function Attendance(ctx: Ctx) {
+  const { me } = ctx;
+  const clock = useClock(me);
+  const t = today(me, clock.hhmm);
+  const [day, setDay] = useState<string | null>(null);
+  const monday = addDays(me.today, -((dow(me.today) + 6) % 7));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const history = Array.from({ length: 31 }, (_, i) => addDays(me.today, -i - 1)).filter((d) => d >= addDays(me.today, -60));
+  const sum = history.slice(0, 30).reduce((a, d) => { const s = dayStatus(me, d).status; a[s] = (a[s] || 0) + 1; return a; }, {} as Record<string, number>);
+
+  return (
+    <>
+      <Header title="ลงเวลาทำงาน" sub="Attendance" />
+      <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
+        <PunchCard {...ctx} />
+
+        <section className="card p-5">
+          <h2 className="mb-3 font-display font-semibold">สรุปวันนี้</h2>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[["เวลาทำงาน", t.io.in ? hm(t.worked) : "–"], ["สถานะ", LABEL[t.st.status] || "–"], ["สแกน", `${t.list.length} ครั้ง`]].map(([k, v]) => (
+              <div key={k} className="rounded-2xl bg-canvas px-2 py-3"><div className="text-xs text-ink-3">{k}</div><div className="mt-1 text-sm font-semibold">{v}</div></div>
+            ))}
+          </div>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="mb-3 font-display font-semibold">สัปดาห์นี้</h2>
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {week.map((d) => {
+              const s = dayStatus(me, d).status, on = d === me.today;
+              return (
+                <button key={d} onClick={() => d <= me.today && setDay(d)} className={`rounded-2xl py-2 ${on ? "bg-brand-600 text-white" : "hover:bg-canvas"}`}>
+                  <div className={`text-[11px] ${on ? "text-white/80" : "text-ink-3"}`}>{TH_DOW_S[dow(d)]}</div>
+                  <div className="font-semibold">{+d.slice(8)}</div>
+                  <div className={`mx-auto mt-1 h-1.5 w-1.5 rounded-full ${on ? "bg-white" : DOT[s]}`} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-3">
+            {["ontime", "late", "absent", "leave", "off"].map((k) => <span key={k} className="inline-flex items-center gap-1"><i className={`h-2 w-2 rounded-full ${DOT[k]}`} />{LABEL[k]}</span>)}
+          </div>
+        </section>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button className="card flex items-center gap-3 p-4 text-left" onClick={() => ctx.go("leave", { new: "ADJ" })}><span className="rounded-xl bg-amber-50 p-2 text-amber-600"><ClipboardEdit size={20} /></span><span className="text-sm font-semibold">ขอแก้ไขเวลา<br /><span className="text-xs font-normal text-ink-3">ลืมสแกน / นอกพื้นที่</span></span></button>
+          <button className="card flex items-center gap-3 p-4 text-left" onClick={() => ctx.go("leave", { new: "OT" })}><span className="rounded-xl bg-violet-50 p-2 text-violet-600"><Timer size={20} /></span><span className="text-sm font-semibold">ขอทำ OT<br /><span className="text-xs font-normal text-ink-3">ล่วงเวลา</span></span></button>
+        </div>
+
+        <section className="card p-5">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display font-semibold">ประวัติการลงเวลา</h2>
+            <span className="text-xs text-ink-3">30 วัน · สาย {sum.late || 0} · ขาดเวลา {sum.absent || 0}</span>
+          </div>
+          <ul className="divide-y divide-line">
+            {history.slice(0, 30).map((d) => {
+              const st = dayStatus(me, d), io = inOut(punchesOn(me, d));
+              if (st.status === "off" && !io.in) return null;
+              return (
+                <li key={d}>
+                  <button className="flex w-full items-center gap-3 py-2.5 text-left" onClick={() => setDay(d)}>
+                    <div className="w-12 shrink-0 text-center"><div className="text-[11px] text-ink-3">{TH_DOW_S[dow(d)]}</div><div className="font-semibold">{+d.slice(8)}</div></div>
+                    <div className="flex flex-1 gap-4 text-sm tabular-nums">
+                      <span className="inline-flex items-center gap-1"><LogIn size={14} className="text-leaf-600" />{io.in ?? "--:--"}</span>
+                      <span className="inline-flex items-center gap-1"><LogOut size={14} className="text-brand-600" />{io.out ?? "--:--"}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </main>
+
+      {day && (
+        <Sheet title={thDateLong(day)} onClose={() => setDay(null)}>
+          {(() => {
+            const st = dayStatus(me, day), list = punchesOn(me, day);
+            return (
+              <div className="mb-5 space-y-3 text-sm">
+                <div className="rounded-2xl bg-canvas p-3">กะ: <b>{st.shift ? `${st.shift.name || st.shift.code}${st.shift.start ? ` ${st.shift.start}–${st.shift.end}` : ""}` : "–"}</b> · {LABEL[st.status] || "–"}</div>
+                {list.length ? list.map((p, i) => (
+                  <div key={i} className="flex items-center justify-between border-b border-line pb-2"><b className="tabular-nums">{p.t.slice(11)} น.</b><span className="text-xs text-ink-3">{p.src === "app" ? p.dv || "แอพพนักงาน" : p.dv || "เครื่องสแกน"}</span></div>
+                )) : <p className="text-ink-3">ไม่มีบันทึกเวลา</p>}
+                {!lockedOn(me, day) && <button className="btn btn-ghost w-full" onClick={() => { setDay(null); ctx.go("leave", { new: "ADJ" }); }}><ClipboardEdit size={18} />ขอแก้ไขเวลาวันนี้ ({thDate(day)})</button>}
+              </div>
+            );
+          })()}
+        </Sheet>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,159 @@
+/*
+  ทดสอบ 20261209000100_ess.sql (แอพพนักงาน) บน Postgres จำลอง (PGlite) — ไม่แตะฐานข้อมูลจริง
+    cd supabase/tests && npm install --no-save --no-package-lock @electric-sql/pglite && node ess.test.mjs
+  ข้อมูลที่เขียนลงระบบเงินเดือนตรวจกับโค้ดจริงของแอพเงินเดือน (payroll/js: E.reqIndex, E.leaveDays, U.periodOf)
+*/
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+const root = path.join(path.dirname(new URL(import.meta.url).pathname), '../..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+
+const box = { console }; box.window = box; vm.createContext(box);
+['payroll/js/util.js', 'payroll/js/engine.js'].forEach((f) => vm.runInContext(read(f), box));
+const { Engine: E, U } = box.PL;
+
+const pg = new PGlite();
+await pg.exec(`
+  create role anon; create role authenticated;
+  create schema auth;
+  create table auth.users (id uuid primary key, encrypted_password text, last_sign_in_at timestamptz);
+  create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('email','t@example.test','iat', extract(epoch from now())::bigint + 10) $$;
+  create table public.hr_db (id text primary key, data jsonb not null);
+`);
+const schema = read('payroll/supabase/001_plfl_schema.sql');
+const grab = (src, re) => src.match(re)[0];
+await pg.exec([
+  grab(schema, /create table if not exists public\.plfl_profile \([\s\S]*?\n\);/),
+  grab(schema, /create or replace function public\.plfl_role\(\)[\s\S]*?\$\$;/),
+  grab(schema, /create or replace function public\.plfl_doc_class[\s\S]*?\$\$;/),
+  grab(schema, /create or replace function public\.plfl_can_read[\s\S]*?\$\$;/),
+  grab(schema, /create or replace function public\.plfl_can_write[\s\S]*?\$\$;/),
+  grab(schema, /create table if not exists public\.plfl_doc \([\s\S]*?\n\);/),
+  grab(schema, /create table if not exists public\.plfl_audit \([\s\S]*?\n\);/),
+  grab(schema, /create or replace function public\.plfl_jdiff[\s\S]*?end \$\$;/),
+  grab(schema, /create or replace function public\.plfl_doc_audit\(\)[\s\S]*?end \$\$;/),
+  grab(schema, /create trigger plfl_doc_audit[\s\S]*?;/),
+  grab(schema, /create table if not exists public\.plfl_activity \([\s\S]*?\n\);/),
+].join('\n'));
+const appr = read('appraisal_setup.sql');
+await pg.exec([
+  grab(appr, /create table if not exists public\.appr_accounts \([\s\S]*?\n\);/),
+  grab(appr, /create or replace function public\.appr_account\(\)[\s\S]*?end \$\$;/),
+].join('\n'));
+await pg.exec(read('supabase/migrations/20261208000200_plfl_emp_pay_save.sql'));
+await pg.exec(read('supabase/migrations/20261208000300_plfl_emp_setup.sql'));
+await pg.exec(read('supabase/migrations/20261209000100_ess.sql'));
+
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
+const j = async (sql, p) => Object.values((await pg.query(sql, p)).rows[0])[0];
+const fails = async (sql, p) => { try { await pg.query(sql, p); return ''; } catch (e) { return e.message; } };
+const put = (key, data) => pg.query('insert into public.plfl_doc (key,data) values ($1,$2::jsonb) on conflict (key) do update set data=excluded.data', [key, JSON.stringify(data)]);
+const doc = async (key) => (await pg.query('select data, version from public.plfl_doc where key=$1', [key])).rows[0];
+const as = (u) => pg.exec(`select set_config('request.uid','${u}',false)`);
+
+const U1 = '00000000-0000-0000-0000-000000000001', UM = '00000000-0000-0000-0000-000000000002', UX = '00000000-0000-0000-0000-000000000003', UN = '00000000-0000-0000-0000-000000000004';
+await pg.exec(`insert into auth.users (id) values ('${U1}'),('${UM}'),('${UX}'),('${UN}');
+  insert into public.appr_accounts (user_id, emp_code, display_name, must_change, reset_at) values
+    ('${U1}','T001','พนักงาน',false, now() - interval '1 day'), ('${UM}','M001','หัวหน้า',false, now() - interval '1 day'),
+    ('${UX}','X001','คนอื่น',false, now() - interval '1 day'), ('${UN}','T002','ยังไม่เปลี่ยนรหัส',true, now() - interval '1 day')`);
+await pg.query('insert into public.hr_db values ($1,$2::jsonb)', ['main', JSON.stringify({
+  employees: [
+    { empCode: 'T001', fullName: 'พนักงาน ทดสอบ', nickname: 'ที', parentId: 'M001', department: 'บัญชี', status: 'Active' },
+    { empCode: 'T002', fullName: 'คนที่สอง', parentId: 'M001', status: 'Active' },
+    { empCode: 'M001', fullName: 'หัวหน้า ทดสอบ', status: 'Active' },
+    { empCode: 'X001', fullName: 'คนอื่น', parentId: 'Z', approvers: ['M001'], status: 'Active' },
+  ],
+  leaveEntitlementOverrides: [{ employeeCode: 'T001', year: +new Date().toISOString().slice(0, 4), leaveType: 'ลาพักร้อน', days: 10 }],
+})]);
+const today = (await pg.query(`select to_char(now() at time zone 'Asia/Bangkok','YYYY-MM-DD') d`)).rows[0].d;
+const shift = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+await put('employees', { E1: { id: 'E1', code: 'T001', card: '', shift: 'O', pattern: 'OFFICE5' }, E2: { id: 'E2', code: 'M001' }, E3: { id: 'E3', code: 'X001' } });
+await put('config', { shifts: [{ code: 'O', type: 'WORK', start: '08:30', end: '17:30' }, { code: 'OFF', type: 'OFF' }], holidays: [],
+  leaveTypes: [{ code: 'SICK', name: 'ลาป่วย', quota: 30 }, { code: 'VACATION', name: 'ลาพักร้อน', quota: 6 }],
+  settings: { cutoffDay: 0, sites: [{ name: 'สำนักงาน', lat: 13.7563, lng: 100.5018, radius: 200 }] } });
+await put('meta', { seq: 10, counters: { LV: 4 } });
+await put('requests', {});
+await put('period:' + today.slice(0, 7), { stamps: {}, locked: false });
+
+/* ---------- สิทธิ์ ---------- */
+await as('');
+ok((await fails('select public.ess_me()')).includes('ไม่ใช่บัญชี'), 'anonymous refused');
+await as(UN);
+ok((await fails('select public.ess_me()')).includes('เปลี่ยนรหัสผ่าน'), 'must change password first');
+await as(U1);
+let me = await j('select public.ess_me()');
+ok(me.code === 'T001' && me.inPayroll && me.emp.shift === 'O' && me.manager.code === 'M001' && me.teamSize === 0, 'me: ' + JSON.stringify({ code: me.code, m: me.manager, t: me.teamSize }));
+ok(me.quotaOverride['ลาพักร้อน'] === 10 && me.sites.length === 1 && me.today === today, 'quota override + sites');
+
+/* ---------- ลงเวลา ---------- */
+let r = await j('select public.ess_punch(13.7600, 100.5018, 10)');            // ~410 m
+ok(r.outside && r.distance > 380 && r.distance < 440, 'outside radius refused: ' + JSON.stringify(r));
+ok(!(await doc('punches:' + today.slice(0, 7))), 'nothing written when outside');
+r = await j('select public.ess_punch(13.7570, 100.5020, 15)');               // ~80 m
+ok(r.ok && r.site === 'สำนักงาน' && r.distance < 120, 'punch inside: ' + JSON.stringify(r));
+let pd = await doc('punches:' + today.slice(0, 7));
+ok(pd.data.length === 1 && pd.data[0].c === 'T001' && pd.data[0].src === 'app' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(pd.data[0].t), 'punch record: ' + JSON.stringify(pd.data[0]));
+ok((await doc('period:' + today.slice(0, 7))).data.stamps.punches === 11 && (await doc('meta')).data.seq === 11, 'period marked: punches changed');
+ok((await j('select public.ess_punch(13.7570, 100.5020, 15)')).duplicate && (await doc('punches:' + today.slice(0, 7))).data.length === 1, 'double tap ignored');
+const ix = E.idx({ shifts: [], holidays: [], leaveTypes: [], employees: [{ id: 'E1', code: 'T001', card: '' }] });
+ok(E.resolveCode(ix, pd.data[0].c) === 'E1', 'payroll matches the punch to the employee');
+me = await j('select public.ess_me()');
+ok(me.punches.length === 1, 'my punches listed');
+
+/* ---------- คำขอ ---------- */
+const req = (k, d) => j('select public.ess_request($1,$2::jsonb)', [k, JSON.stringify(d)]);
+const d1 = shift(today, 7), d2 = shift(today, 9);
+r = await req('LEAVE', { date: d1, dateTo: d2, leaveType: 'VACATION', reason: 'เที่ยว', part: 'AM' });
+ok(r.ok && r.request.id === 'LV-0005' && r.request.part === 'FULL' && r.request.status === 'PENDING', 'leave created: ' + JSON.stringify(r.request));
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['LEAVE', JSON.stringify({ date: d2, dateTo: d2, leaveType: 'SICK' })])).includes('อยู่แล้ว'), 'overlapping leave refused');
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['LEAVE', JSON.stringify({ date: d2, leaveType: 'NOPE' })])).includes('ไม่พบประเภท'), 'unknown leave type refused');
+r = await req('OT', { date: today, start: '18:00', end: '01:00', reason: 'ปิดงบ' });
+ok(r.request.id === 'OT-0001' && r.request.otStart === today + ' 18:00' && r.request.otEnd === shift(today, 1) + ' 01:00', 'overnight OT: ' + JSON.stringify(r.request));
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['ADJ', JSON.stringify({ date: today, inT: '08:30' })])).includes('เหตุผล'), 'adjust needs reason');
+r = await req('ADJ', { date: today, inT: '08:30', outT: '17:30', reason: 'ลืมสแกน' });
+ok(r.request.id === 'AJ-0001' && r.request.adjIn === today + ' 08:30' && r.request.adjOut === today + ' 17:30', 'adjust: ' + JSON.stringify(r.request));
+const reqs = (await doc('requests')).data;
+ok(Object.keys(reqs).join() === 'AJ-0001,LV-0005,OT-0001' && (await doc('meta')).data.counters.LV === 5, 'stored like the payroll app');
+const lv = reqs['LV-0005'];
+ok(E.reqDates(lv).length === 3 && E.leaveDays({ roster: {} }, lv, { shifts: {} }) >= 2, 'payroll can read the leave');
+
+/* ---------- ยกเลิก / อนุมัติ ---------- */
+await as(UX);
+ok((await fails(`select public.ess_cancel('LV-0005')`)).includes('ไม่พบ'), 'cannot cancel someone else');
+ok((await fails(`select public.ess_decide('LV-0005', true, '')`)).includes('ไม่ใช่หัวหน้า'), 'non-manager cannot approve');
+await as(UM);
+me = await j('select public.ess_me()');
+ok(me.teamSize === 3 && me.pendingApprovals === 3, 'manager sees team (incl. approvers[]) + pending: ' + me.teamSize + '/' + me.pendingApprovals);
+let team = await j('select public.ess_team()');
+ok(team.members.length === 3 && team.requests.length === 3 && team.requests[0].name === 'พนักงาน ทดสอบ' && team.requests[0].code === 'T001', 'team list');
+r = await j(`select public.ess_decide('OT-0001', true, 'ok')`);
+ok(r.ok && r.request.status === 'APPROVED' && r.request.decidedBy === 'หัวหน้า ทดสอบ', 'approved');
+ok((await j(`select public.ess_decide('OT-0001', false, '')`)).conflict, 'second decision refused');
+await j(`select public.ess_decide('AJ-0001', false, 'ไม่ตรงกล้อง')`);
+await as(U1);
+ok((await j(`select public.ess_cancel('OT-0001')`)).conflict, 'cannot cancel decided');
+ok((await j(`select public.ess_cancel('LV-0005')`)).ok, 'cancelled own pending');
+const after = (await doc('requests')).data;
+ok(after['LV-0005'].status === 'CANCELLED' && after['AJ-0001'].status === 'REJECTED' && after['OT-0001'].status === 'APPROVED', 'statuses');
+const I = E.reqIndex({ requests: Object.values(after) });
+ok(!Object.keys(I.pending).length && Object.keys(I.OT).length === 1 && !Object.keys(I.LEAVE).length, 'payroll ignores cancelled/rejected: ' + JSON.stringify(Object.keys(I.pending)));
+ok(E.leaveUsed({ requests: Object.values(after), roster: {}, shifts: [], holidays: [], leaveTypes: [], employees: [] }, 'E1', +d1.slice(0, 4), 'VACATION') === 0, 'cancelled leave not counted as used');
+
+/* ---------- รอบที่ล็อก ---------- */
+await put('period:' + today.slice(0, 7), { stamps: {}, locked: true });
+ok((await fails('select public.ess_punch(13.7570, 100.5020, 15)')).includes('ส่งให้ฝ่ายเงินเดือนแล้ว'), 'locked period: punch refused');
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['ADJ', JSON.stringify({ date: today, inT: '08:00', reason: 'x' })])).includes('ส่งให้ฝ่ายเงินเดือนแล้ว'), 'locked period: request refused');
+ok((await j(`select public.plfl_period_of('2026-12-26', 25)`)) === U.periodOf('2026-12-26', 25) && (await j(`select public.plfl_period_of('2026-12-25', 25)`)) === U.periodOf('2026-12-25', 25), 'period math agrees with payroll');
+
+/* ---------- ไม่มีจุดลงเวลา ---------- */
+await put('period:' + today.slice(0, 7), { stamps: {}, locked: false });
+const cfg = (await doc('config')).data; cfg.settings.sites = []; await put('config', cfg);
+ok((await fails('select public.ess_punch(13.7570, 100.5020, 15)')).includes('ยังไม่ได้ตั้งจุด'), 'no sites configured');
+ok((await j(`select count(*)::int from public.plfl_activity where action like '%แอพพนักงาน%'`)) >= 4, 'activity logged');
+
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

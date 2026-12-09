@@ -32,6 +32,7 @@
             { key: 'rules', label: 'กฎการคำนวณ', icon: 'calculator' },
             { key: 'leave', label: 'ประเภทการลา', icon: 'calendar' },
             { key: 'system', label: 'ข้อมูลระบบ', icon: 'database' },
+            ...(Store.cloud ? [{ key: 'ess', label: 'แอพพนักงาน', icon: 'user' }] : []),
             ...(Store.cloud && Store.can('admin') ? [{ key: 'users', label: 'ผู้ใช้และสิทธิ์', icon: 'user' }] : []),
             ...(Store.cloud ? [{ key: 'audit', label: 'ประวัติการแก้ไข', icon: 'list' }] : []),
           ]
@@ -481,6 +482,126 @@
         ${Store.cloud ? `<button class="btn" data-lo>${UI.icon('logout', 16)} ออกจากระบบ</button>` : ''}</div>`;
       const lo = body.querySelector('[data-lo]');
       if (lo) lo.addEventListener('click', () => PL.Cloud.logout());
+    },
+
+    /* ---------- แอพพนักงาน (/me/): จุดลงเวลา GPS + บัญชีพนักงาน ---------- */
+    async ess(body) {
+      const S = Store.s.settings, C = PL.Cloud;
+      S.sites = Array.isArray(S.sites) ? S.sites : [];
+      const url = location.origin + '/me/';
+      body.innerHTML = `<div class="grid">
+        <div class="card span-12"><div class="card-head"><h3>${UI.icon('user', 18)} แอพพนักงาน</h3><span class="spacer"></span><a class="btn sm" href="/me/" target="_blank" rel="noopener">เปิดแอพ ↗</a></div>
+          <p class="muted" style="font-size:12.5px;margin:0">พนักงานเปิด <b class="mono">${esc(url)}</b> บนมือถือ ล็อกอินด้วยรหัสพนักงาน + รหัสผ่าน (บัญชีเดียวกับหน้าผู้ประเมิน) แล้วลงเวลาเข้า-ออก ยื่นลา / OT / ขอแก้เวลา · หัวหน้าตามผังองค์กร (หัวหน้างานในฐานข้อมูลพนักงาน) อนุมัติในแอพ ·
+          เวลาที่ลงจากแอพเข้า "ดึงบันทึกเวลา" ของรอบนั้นทันที (แหล่งที่มา = แอพพนักงาน) คำขอเข้า "คำขอ" พร้อมป้าย 📱 · รอบที่ล็อกแล้วพนักงานลงเวลา/ยื่นย้อนหลังไม่ได้</p></div>
+        <div class="card span-12"><div class="card-head"><h3>${UI.icon('home', 18)} จุดลงเวลา (GPS)</h3><span class="spacer"></span><button class="btn sm" data-add>${UI.icon('plus', 15)} เพิ่มจุด</button></div>
+          <div data-sites></div>
+          <p class="muted" style="font-size:12.5px;margin:10px 0 0">พนักงานกด Check In/Out ได้เมื่ออยู่ในรัศมีของจุดใดจุดหนึ่ง (ตรวจที่ฐานข้อมูล) · ยังไม่มีจุด = ลงเวลาไม่ได้ · หาพิกัดได้จาก Google Maps (คลิกขวาที่ตำแหน่ง → คัดลอกตัวเลข) หรือกด "ใช้ตำแหน่งปัจจุบัน" ขณะอยู่ที่นั่น · แนะนำรัศมี 150–300 ม. (GPS มือถือคลาดได้ 20–50 ม.)</p></div>
+        <div class="card span-12"><div class="card-head"><h3>${UI.icon('lock', 18)} บัญชีพนักงาน</h3><span class="spacer"></span><button class="btn primary sm" data-create disabled>สร้างบัญชีที่ยังไม่มี</button></div><div data-acc><div class="muted">กำลังโหลด…</div></div></div></div>`;
+
+      const sitesEl = body.querySelector('[data-sites]');
+      const drawSites = () => {
+        sitesEl.innerHTML = S.sites.length
+          ? `<table class="tbl"><thead><tr><th>ชื่อจุด</th><th>พิกัด</th><th class="r">รัศมี (ม.)</th><th></th></tr></thead><tbody>${S.sites.map((x, i) => `<tr><td>${esc(x.name)}</td>
+              <td class="mono"><a href="https://www.google.com/maps?q=${+x.lat},${+x.lng}" target="_blank" rel="noopener">${(+x.lat).toFixed(6)}, ${(+x.lng).toFixed(6)} ↗</a></td><td class="r">${U.num(x.radius)}</td>
+              <td class="r"><button class="btn xs icon" data-edit="${i}">${UI.icon('edit', 14)}</button> <button class="btn xs icon danger-ghost" data-del="${i}">${UI.icon('trash', 14)}</button></td></tr>`).join('')}</tbody></table>`
+          : UI.banner('warn', 'ยังไม่มีจุดลงเวลา — พนักงานจะกดลงเวลาไม่ได้จนกว่าจะเพิ่มอย่างน้อย 1 จุด');
+      };
+      const saveSites = (msg) => { Store.commit('แก้ไขจุดลงเวลาแอพพนักงาน', msg); drawSites(); };
+      const siteForm = (x) => {
+        const it = x || { name: '', lat: '', lng: '', radius: 200 };
+        const m = UI.modal({
+          title: x ? 'แก้ไขจุดลงเวลา' : 'เพิ่มจุดลงเวลา', size: 'md',
+          body: `<div class="form-grid">
+            <label class="field full"><span class="lbl req">ชื่อจุด</span><input class="input" name="name" value="${esc(it.name)}" placeholder="เช่น สำนักงานใหญ่ / โรงงาน"></label>
+            <label class="field full"><span class="lbl req">พิกัด (ละติจูด, ลองจิจูด)</span><input class="input mono" name="ll" value="${it.lat !== '' ? esc(it.lat + ', ' + it.lng) : ''}" placeholder="13.756331, 100.501765"><span class="hint">วางตัวเลขที่คัดลอกจาก Google Maps ได้เลย</span></label>
+            <label class="field"><span class="lbl">รัศมี (เมตร)</span><input class="input" type="number" min="30" max="5000" name="radius" value="${esc(it.radius)}"></label>
+            <div class="field"><span class="lbl">&nbsp;</span><button class="btn" type="button" data-here>ใช้ตำแหน่งปัจจุบัน</button></div></div>`,
+          footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok>บันทึก</button>`,
+        });
+        m.$('[data-here]').addEventListener('click', () => {
+          if (!navigator.geolocation) return UI.toast('เบราว์เซอร์นี้อ่านตำแหน่งไม่ได้', 'warn');
+          navigator.geolocation.getCurrentPosition((p) => { m.el.querySelector('[name=ll]').value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6); UI.toast(`ได้ตำแหน่งแล้ว (คลาดเคลื่อน ~${Math.round(p.coords.accuracy)} ม.)`); },
+            (e) => UI.toast('อ่านตำแหน่งไม่ได้: ' + esc(e.message), 'warn'), { enableHighAccuracy: true, timeout: 15000 });
+        });
+        m.$('[data-ok]').addEventListener('click', () => {
+          const f = UI.formData(m.el);
+          const ll = String(f.ll || '').split(/[,\s]+/).filter(Boolean).map(Number);
+          const radius = Math.round(+f.radius || 0);
+          if (!f.name.trim()) return UI.toast('กรุณาตั้งชื่อจุด', 'warn');
+          if (ll.length !== 2 || !(Math.abs(ll[0]) <= 90) || !(Math.abs(ll[1]) <= 180)) return UI.toast('พิกัดไม่ถูกต้อง — ใส่เป็น ละติจูด, ลองจิจูด', 'warn');
+          if (radius < 30 || radius > 5000) return UI.toast('รัศมีต้องอยู่ระหว่าง 30–5,000 เมตร', 'warn');
+          const rec = { name: f.name.trim(), lat: +ll[0].toFixed(6), lng: +ll[1].toFixed(6), radius };
+          if (x) Object.assign(x, rec); else S.sites.push(rec);
+          m.close();
+          saveSites(rec.name);
+          UI.toast('บันทึกจุดลงเวลาแล้ว');
+        });
+      };
+      drawSites();
+      body.querySelector('[data-add]').addEventListener('click', () => siteForm(null));
+      sitesEl.addEventListener('click', async (e) => {
+        const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
+        if (ed) siteForm(S.sites[+ed.dataset.edit]);
+        if (dl) {
+          const x = S.sites[+dl.dataset.del];
+          if (!(await UI.confirm(`ลบจุดลงเวลา <b>${esc(x.name)}</b>?`, { danger: true, ok: 'ลบ' }))) return;
+          S.sites.splice(+dl.dataset.del, 1);
+          saveSites('ลบ ' + x.name);
+        }
+      });
+
+      /* บัญชีพนักงาน: ใช้ Edge Function appr-accounts เดิม (รหัสผ่านเริ่มต้นอยู่ใน secret ของ Supabase) */
+      const accEl = body.querySelector('[data-acc]'), btn = body.querySelector('[data-create]');
+      let people = [];
+      const load = async () => {
+        try {
+          const [dir, acc] = await Promise.all([C.hruDirectory(), C.sb.rpc('appr_admin_accounts')]);
+          if (acc.error) throw acc.error;
+          const by = {};
+          (acc.data || []).forEach((a) => (by[String(a.emp_code).toUpperCase()] = a));
+          people = (dir.employees || []).filter((r) => r.active !== false && r.emp_code && r.name).map((r) => ({ code: String(r.emp_code).trim().toUpperCase(), name: r.name, dept: r.department || '', acc: by[String(r.emp_code).trim().toUpperCase()] }))
+            .sort((a, b) => a.code.localeCompare(b.code));
+        } catch (err) {
+          accEl.innerHTML = UI.banner('bad', 'โหลดรายชื่อไม่สำเร็จ: ' + esc(err.message || err));
+          return;
+        }
+        const none = people.filter((p) => !p.acc), first = people.filter((p) => p.acc && p.acc.must_change), used = people.filter((p) => p.acc && !p.acc.must_change);
+        btn.disabled = !none.length;
+        btn.textContent = `สร้างบัญชีที่ยังไม่มี (${none.length})`;
+        const status = (p) => (!p.acc ? UI.pill('ยังไม่มีบัญชี', 'off') : p.acc.must_change ? UI.pill('ยังไม่เคยเข้า / รอเปลี่ยนรหัส', 'warn') : UI.pill('ใช้งานแล้ว', 'ok'));
+        accEl.innerHTML = `<div class="kv" style="margin-bottom:10px"><span>พนักงานที่ทำงานอยู่</span><span>${people.length} คน</span><span>ใช้งานแล้ว</span><span>${used.length} คน</span><span>มีบัญชีแต่ยังไม่เปลี่ยนรหัส</span><span>${first.length} คน</span><span>ยังไม่มีบัญชี</span><span>${none.length} คน</span></div>
+          <p class="muted" style="font-size:12.5px;margin:0 0 8px">บัญชีใหม่และบัญชีที่รีเซ็ตใช้<b>รหัสผ่านเริ่มต้น</b>ที่ตั้งไว้ใน Supabase (secret APPRAISAL_DEFAULT_PASSWORD) — แจ้งพนักงานเอง ระบบบังคับให้เปลี่ยนรหัสตอนเข้าครั้งแรก</p>
+          <input class="input sm search-in" data-q placeholder="ค้นหารหัส / ชื่อ" style="margin-bottom:8px"><div data-tbl></div>`;
+        const t = new UI.DataTable({
+          pageSize: 50, compact: true,
+          columns: [
+            { key: 'code', label: 'พนักงาน', render: (p) => `<div class="emp-name">${esc(p.name)}</div><div class="emp-code">${esc(p.code)} · ${esc(p.dept)}</div>` },
+            { key: 'st', label: 'สถานะบัญชี', sort: false, render: status },
+            { key: 'last', label: 'เข้าล่าสุด', sv: (p) => (p.acc && p.acc.last_sign_in_at) || '', render: (p) => `<span class="muted" style="font-size:12px">${p.acc && p.acc.last_sign_in_at ? esc(U.fmtDT(new Date(p.acc.last_sign_in_at).toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok' }).replace(' ', 'T'))) : '–'}</span>` },
+            { key: '_', label: '', sort: false, align: 'r', render: (p) => (p.acc ? '<button class="btn xs" data-act="reset">รีเซ็ตรหัสผ่าน</button>' : '<button class="btn xs" data-act="create">สร้างบัญชี</button>') },
+          ],
+          onAction: (a, p) => run(a, [p]),
+        });
+        accEl.querySelector('[data-tbl]').appendChild(t.el);
+        t.setRows(people);
+        accEl.querySelector('[data-q]').addEventListener('input', U.debounce((e) => { const q = e.target.value.trim().toLowerCase(); t.setRows(people.filter((p) => !q || `${p.code} ${p.name}`.toLowerCase().includes(q))); }, 150));
+      };
+      const run = async (action, list) => {
+        if (!list.length) return;
+        const what = action === 'create' ? `สร้างบัญชีให้ ${list.length} คน` : `รีเซ็ตรหัสผ่านของ ${esc(list[0].name)} เป็นรหัสเริ่มต้น`;
+        if (!(await UI.confirm(`${what}?<br><span class="muted">พนักงานต้องเปลี่ยนรหัสผ่านตอนเข้าครั้งถัดไป</span>`, { ok: 'ยืนยัน' }))) return;
+        btn.disabled = true;
+        let ok = 0; const bad = [];
+        for (let i = 0; i < list.length; i += 50) {
+          const { data, error } = await C.sb.functions.invoke('appr-accounts', { body: { action, people: list.slice(i, i + 50).map((p) => ({ code: p.code, name: p.name })) } });
+          if (error) { bad.push(error.message || String(error)); break; }
+          (data.results || []).forEach((r) => (r.ok ? ok++ : bad.push(`${r.code}: ${r.note}`)));
+        }
+        UI.toast(`${action === 'create' ? 'สร้างบัญชี' : 'รีเซ็ตรหัส'}สำเร็จ ${ok} คน${bad.length ? ` · ไม่สำเร็จ ${bad.length}: ${esc(bad.slice(0, 3).join(' / '))}` : ''}`, bad.length ? 'warn' : 'ok', 7000);
+        load();
+      };
+      btn.addEventListener('click', () => run('create', people.filter((p) => !p.acc)));
+      load();
     },
 
     /* ---------- ผู้ใช้และสิทธิ์ (admin) ---------- */
