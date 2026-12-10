@@ -151,6 +151,10 @@ export function nearestSite(sites: Site[], p: { lat: number; lng: number }) {
   return best;
 }
 
+/* ชนิดของจุดลงเวลา — แสดงเป็นคำกลาง ไม่โชว์ชื่อสถานที่ (จัดกลุ่มจากชื่อที่ HR ตั้งใน Payroll) */
+export const siteKind = (name: string) => (/โรงงาน/.test(name) ? "โรงงาน" : /สำนักงาน/.test(name) ? "สำนักงาน" : "สาขาในห้าง");
+export const siteKinds = (sites: { name: string }[]) => ["สำนักงาน", "โรงงาน", "สาขาในห้าง"].filter((k) => sites.some((s) => siteKind(s.name) === k));
+
 /* ---------- คำขอ ---------- */
 export const STATUS: Record<ReqStatus, { label: string; cls: string }> = {
   PENDING: { label: "รออนุมัติ", cls: "bg-amber-100 text-amber-700" },

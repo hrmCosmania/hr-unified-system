@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Building2, CalendarClock, IdCard, KeyRound, LogOut, MapPin, UserCheck } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
-import { dayShift, thDate, initial } from "../lib/logic";
+import { dayShift, thDate, initial, siteKinds } from "../lib/logic";
 import { Header, Label, Sheet, useToast } from "../ui";
 
 const PATTERN: Record<string, string> = { SIX: "ทำงาน 6 วัน (หยุดอาทิตย์)", OFFICE5: "ทำงาน 5 วัน (หยุดเสาร์–อาทิตย์)", ROTATE: "สลับกะ เช้า/ดึก รายสัปดาห์" };
@@ -18,7 +18,7 @@ export function Profile(ctx: Ctx) {
     [UserCheck, "หัวหน้า (ผู้อนุมัติ)", me.manager ? `${me.manager.name} (${me.manager.code})` : "ยังไม่ได้กำหนด"],
     [CalendarClock, "รูปแบบการทำงาน", `${PATTERN[me.emp?.pattern || "SIX"] || me.emp?.pattern}${sh?.start ? ` · กะ ${sh.start}–${sh.end}` : ""}`],
     [CalendarClock, "วันเริ่มงาน", me.startDate ? thDate(me.startDate) : "–"],
-    [MapPin, "จุดลงเวลา", me.sites.map((s) => s.name).join(", ") || "–"],
+    [MapPin, "จุดลงเวลา", siteKinds(me.sites).join(" · ") || "–"],
   ];
   const change = async (e: React.FormEvent) => {
     e.preventDefault();

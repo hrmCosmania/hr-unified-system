@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarDays, ClipboardEdit, Clock, Fingerprint, LogIn, 
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
 import {
-  addDays, dayStatus, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, type Me,
+  addDays, dayStatus, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, type Me,
 } from "../lib/logic";
 import { Header, Sheet, useToast } from "../ui";
 
@@ -41,7 +41,7 @@ export function usePunch(ctx: Ctx) {
           const r = await api.punch(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
           if (r.outside) setProblem({ kind: "outside", site: r.site || "", distance: r.distance || 0, radius: r.radius || 0 });
           else if (r.duplicate) toast("บันทึกเวลานี้ไว้แล้ว", "info");
-          else { toast(`ลงเวลา ${r.t?.slice(11)} น. สำเร็จ · ${r.site}`); await ctx.reload(); }
+          else { toast(`ลงเวลา ${r.t?.slice(11)} น. สำเร็จ · ${siteKind(r.site || "")}`); await ctx.reload(); }
         } catch (e) { setProblem({ kind: "error", msg: friendly(e) }); }
         setBusy("");
       },
@@ -54,7 +54,7 @@ export function usePunch(ctx: Ctx) {
       <div className="mb-5 flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
         <AlertTriangle className="shrink-0" size={20} />
         <div>
-          {problem.kind === "outside" && <>คุณอยู่ห่างจาก <b>{problem.site}</b> ประมาณ <b>{problem.distance.toLocaleString()} ม.</b> (ลงเวลาได้ในรัศมี {problem.radius} ม.)<br />ถ้าอยู่ที่ทำงานจริง ลองรอให้ GPS นิ่งแล้วกดใหม่ หรือยื่นขอแก้ไขเวลาให้หัวหน้าอนุมัติ</>}
+          {problem.kind === "outside" && <>คุณอยู่ห่างจาก <b>{siteKind(problem.site)}</b> ประมาณ <b>{problem.distance.toLocaleString()} ม.</b> (ลงเวลาได้ในรัศมี {problem.radius} ม.)<br />ถ้าอยู่ที่ทำงานจริง ลองรอให้ GPS นิ่งแล้วกดใหม่ หรือยื่นขอแก้ไขเวลาให้หัวหน้าอนุมัติ</>}
           {problem.kind === "denied" && <>แอพต้องใช้ตำแหน่งเพื่อยืนยันว่าอยู่ที่ทำงาน — เปิดที่ การตั้งค่า › เบราว์เซอร์ (Safari/Chrome) › ตำแหน่ง › อนุญาต แล้วกดลงเวลาอีกครั้ง</>}
           {problem.kind === "error" && problem.msg}
         </div>
@@ -107,7 +107,7 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
       </div>
       <div className="flex items-center gap-1.5 border-t border-line bg-[#f8fbfd] px-5 py-2.5 text-xs text-ink-3">
         <MapPin size={14} />
-        {locked ? "รอบนี้ปิดแล้ว ลงเวลาผ่านแอพไม่ได้" : me.sites.length ? `ลงเวลาได้ที่: ${me.sites.map((s) => s.name).join(", ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
+        {locked ? "รอบนี้ปิดแล้ว ลงเวลาผ่านแอพไม่ได้" : me.sites.length ? `ลงเวลาได้ที่ ${siteKinds(me.sites).join(" · ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
       </div>
       {p.sheet}
     </div>
