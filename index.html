@@ -7201,6 +7201,13 @@ body{background:transparent!important}
     });
   }
   setInterval(pollCloud, 30000);
+  window.hrCloudIdle = function(){ return !!(cloudReady && !saveDebounceTimer && !pushing); };
+  window.hrCloudIsCurrent = function(){
+    if(!window.hrCloudIdle()) return Promise.resolve(false);
+    return supabaseClient.from('hr_db').select('updated_at').eq('id', HR_DB_ROW_ID).maybeSingle().then(function(r){
+      return !r.error && !!r.data && r.data.updated_at === cloudVer && window.hrCloudIdle();
+    });
+  };
 
   /* ---------- มีเวอร์ชันใหม่ขึ้นเว็บ → บันทึกงานค้างแล้วโหลดหน้าใหม่เอง ----------
      กันปัญหาหน้าเว็บโค้ดเก่าที่เปิดค้างไว้ (เทียบ ETag ของหน้านี้ทุก 3 นาที และตอนกลับมาที่แท็บ)
@@ -12691,6 +12698,7 @@ function publishPayload() {
 async function portalPublish(quiet) {
   const p = publishPayload();
   const r = await sbRpc('appr_admin_publish', { p_round: p.round, p_items: p.items });
+  portal.sig = payloadSig(p);
   portal.lastPublish = new Date().toISOString();
   if (!quiet) flash('ส่งรายชื่อไปหน้าผู้ประเมินแล้ว ' + r.items + ' คน');
   return r;
@@ -12698,6 +12706,26 @@ async function portalPublish(quiet) {
 function schedulePublish() {
   clearTimeout(portal.publishTimer);
   portal.publishTimer = setTimeout(() => { portalPublish(true).catch(() => {}); }, 4000);
+}
+/* ส่งเองอัตโนมัติ ไม่ต้องเปิดโมดูลหรือกดส่ง: ทุก 15 วินาที ถ้าสิ่งที่หน้าผู้ประเมินใช้เปลี่ยน
+   (พนักงาน, Job Code, KPI, Competency, ผู้ประเมิน, สถิติมาทำงาน) — ส่งเฉพาะตอนที่ข้อมูลบนจอเป็นฉบับล่าสุดบนคลาวด์
+   และโหลดสถิติจากระบบเงินเดือนได้แล้ว เพราะ appr_admin_publish ถือว่ารายชื่อที่ส่งคือรายชื่อทั้งรอบ */
+const payloadSig = (p) => JSON.stringify(p, (k, v) => (k === 'at' ? undefined : v));
+let autoBusy = false;
+async function autoPublish() {
+  if (autoBusy || document.hidden || !g.hrCloudIdle || !g.hrCloudIdle()) return;
+  const att = g.payrollAttendance;
+  if (!att || att.error || !sbc() || !DB.annualAppraisal || !DB.annualAppraisal.settings) return;
+  autoBusy = true;
+  try {
+    resetCache();
+    const p = publishPayload();
+    if (p.items.length && payloadSig(p) !== portal.sig && await g.hrCloudIsCurrent()) {
+      resetCache();
+      await portalPublish(true);
+    }
+  } catch (e) { console.warn('appraisal auto publish', e && e.message); }
+  autoBusy = false;
 }
 async function portalPull(quiet) {
   const s = settings(), rows = await sbRpc('appr_admin_pull', { p_year: s.year });
@@ -12753,7 +12781,7 @@ function viewPortal() {
     + '<div class="ap-actions left"><button type="button" class="ap-btn sm primary" data-act="portal-publish"' + (portal.busy ? ' disabled' : '') + '>' + ico('arrow', 'sm') + 'ส่งรายชื่อ/แบบฟอร์มไปหน้าผู้ประเมิน</button>'
     + '<button type="button" class="ap-btn sm" data-act="portal-pull"' + (portal.busy ? ' disabled' : '') + '>' + ico('download', 'sm') + 'ดึงผลจากผู้ประเมิน</button>'
     + '<a class="ap-btn sm" href="/appraisal/" target="_blank" rel="noopener">' + ico('eye', 'sm') + 'เปิดหน้าผู้ประเมิน</a></div>'
-    + '<p class="ap-muted" style="margin:10px 0 0;font-size:13px">ระบบส่งรายชื่อให้อัตโนมัติทุกครั้งที่แก้ข้อมูลในโมดูลนี้ และดึงผลทุกครั้งที่เปิดโมดูล' + (portal.lastPublish ? ' · ส่งล่าสุด ' + new Date(portal.lastPublish).toLocaleTimeString('th-TH') : '') + (portal.lastPull ? ' · ดึงล่าสุด ' + new Date(portal.lastPull).toLocaleTimeString('th-TH') : '') + '</p>'
+    + '<p class="ap-muted" style="margin:10px 0 0;font-size:13px">ระบบส่งรายชื่อและแบบฟอร์มให้อัตโนมัติเมื่อข้อมูลเปลี่ยน (ภายในประมาณ 15 วินาทีขณะเปิดระบบ HR อยู่) และดึงผลทุกครั้งที่เปิดโมดูล' + (portal.lastPublish ? ' · ส่งล่าสุด ' + new Date(portal.lastPublish).toLocaleTimeString('th-TH') : '') + (portal.lastPull ? ' · ดึงล่าสุด ' + new Date(portal.lastPull).toLocaleTimeString('th-TH') : '') + '</p>'
     + (portal.busy ? '<p class="ap-muted" style="margin:6px 0 0">' + E(portal.busy) + '…</p>' : '') + (portal.msg ? '<div class="ap-note" style="margin-top:10px">' + ico('info') + '<div>' + portal.msg + '</div></div>' : '') + '</section>'
     + '<section class="card ap-card"><div class="ap-cardhead"><h3>' + ico('users') + ' ผู้ประเมินและบัญชี (' + evs.length + ' คน)</h3>'
     + '<div class="ap-tools"><button type="button" class="ap-btn sm primary" data-act="portal-create"' + (!portal.accounts || !missing || portal.busy ? ' disabled' : '') + '>' + ico('plus', 'sm') + 'สร้างบัญชีที่ยังไม่มี (' + (portal.accounts ? missing : '?') + ')</button>'
@@ -12959,6 +12987,7 @@ const g = typeof window !== 'undefined' ? window : globalThis;
 g.AP_SCORING = S;
 g.AP = api;
 g.apRenderPanel = renderPanel;
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.document === document && window.addEventListener) setInterval(autoPublish, 15000);
 
 })();
 </script>
