@@ -1,10 +1,10 @@
-import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, GraduationCap, HandCoins, HeartHandshake, LayoutGrid, Sprout, TrendingUp } from "lucide-react";
+import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, HandCoins } from "lucide-react";
 import type { Ctx } from "../App";
 import { balances, dayStatus, thDate, initial } from "../lib/logic";
 import { PunchCard } from "./Attendance";
 import { RequestRow } from "./Leave";
 
-/* เมนูตามแบบ: 8 ช่อง (ไทย + อังกฤษ) — รอบแรกเปิดใช้ การลา / การมาทำงาน / อนุมัติ ที่เหลือ "เร็ว ๆ นี้" */
+/* เมนูเฉพาะงานบริการพนักงานที่เกี่ยวกับ ลา/เวลา/เงินเดือน/อนุมัติ — ตัดช่องที่ไม่เกี่ยว (ประเมินผล/การเรียนรู้/เส้นทางอาชีพ/สวัสดิการ) ออกแล้ว · ที่เดิม: 8 ช่อง (ไทย + อังกฤษ) — รอบแรกเปิดใช้ การลา / การมาทำงาน / อนุมัติ ที่เหลือ "เร็ว ๆ นี้" */
 type Tile = { th: string; en: string; icon: typeof Clock; tile: string; ic: string; on?: () => void; badge?: number };
 
 export function Home(ctx: Ctx) {
@@ -22,13 +22,7 @@ export function Home(ctx: Ctx) {
     { th: "การลา", en: "Leave", icon: CalendarCheck2, tile: "bg-sky-50", ic: "text-sky-500", on: () => ctx.go("leave") },
     { th: "การมาทำงาน", en: "Attendance", icon: Clock, tile: "bg-rose-50/70", ic: "text-brand-600", on: () => ctx.go("time") },
     { th: "เงินเดือน", en: "Payroll", icon: HandCoins, tile: "bg-orange-50", ic: "text-amber-500" },
-    { th: "ประเมินผล", en: "Performance", icon: TrendingUp, tile: "bg-indigo-50", ic: "text-brand-600" },
-    { th: "การเรียนรู้", en: "Learning", icon: GraduationCap, tile: "bg-teal-50", ic: "text-teal-600" },
-    { th: "เส้นทางอาชีพ", en: "Career", icon: Sprout, tile: "bg-lime-50", ic: "text-leaf-600" },
-    { th: "สวัสดิการ", en: "Welfare", icon: HeartHandshake, tile: "bg-rose-50", ic: "text-rose-500" },
-    me.teamSize
-      ? { th: "อนุมัติ", en: "Approval", icon: CheckCheck, tile: "bg-violet-50", ic: "text-violet-600", on: () => ctx.go("approve"), badge: me.pendingApprovals }
-      : { th: "บริการอื่นๆ", en: "More", icon: LayoutGrid, tile: "bg-slate-100", ic: "text-brand-600" },
+    ...(me.teamSize ? [{ th: "อนุมัติ", en: "Approval", icon: CheckCheck, tile: "bg-violet-50", ic: "text-violet-600", on: () => ctx.go("approve"), badge: me.pendingApprovals } as Tile] : []),
   ];
 
   return (
@@ -63,7 +57,7 @@ export function Home(ctx: Ctx) {
         {!me.inPayroll && <div className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">ยังไม่พบรหัสของคุณในระบบเงินเดือน — ลงเวลาได้ แต่กะ/สิทธิ์ลาอาจไม่ถูกต้อง แจ้งฝ่ายบุคคล</div>}
         <PunchCard {...ctx} />
 
-        <section className="grid grid-cols-4 gap-2.5">
+        <section className={`grid gap-2.5 ${tiles.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
           {tiles.map((t) => {
             const soon = !t.on;
             return (
@@ -76,18 +70,6 @@ export function Home(ctx: Ctx) {
               </button>
             );
           })}
-        </section>
-
-        <section className="relative overflow-hidden rounded-[1.35rem] border border-white bg-gradient-to-r from-[#e7f8fb] via-white to-[#e8f2ff] px-4 py-3 shadow-[0_8px_22px_rgb(13_70_105/.06)]">
-          <div className="relative z-10 flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-brand-600 shadow-sm"><HeartHandshake size={23} /></span>
-            <div className="min-w-0">
-              <div className="font-display text-sm font-semibold text-navy-900">Your HR, Always with You</div>
-              <p className="text-xs text-ink-2">บริการ HR ที่เชื่อมโยงทุกช่วงเวลาของการทำงาน</p>
-            </div>
-            <span className="ml-auto text-brand-500"><ChevronRight size={19} /></span>
-          </div>
-          <div className="pointer-events-none absolute -right-5 -top-8 h-24 w-24 rounded-full bg-cyan-100/60 blur-2xl" />
         </section>
 
         <section className="grid grid-cols-3 gap-3">
