@@ -5,7 +5,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>แบบประเมินทดลองงานพนักงาน + บันทึกผ่านทดลองงาน</title>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #f3f6fb;
@@ -704,13 +704,100 @@
       @page { size: A4 portrait; margin: 12mm 11mm; }
     }
   </style>
+  <style id="hru-theme">
+    /* ธีมเดียวกับ HR Unified System: Navy / Blue / Teal + ฟอนต์ Prompt (ทับสไตล์เดิมด้านบน) */
+    :root{--bg:#F4F8FC;--surface-2:#F7FAFD;--border:#D6E3F0;--border-soft:#E8F0F8;--navy:#0D2B45;--navy-2:#123B5D;--blue:#1677D2;--blue-2:#2589E8;--blue-soft:#E6F4FB;
+      --teal:#00A3B4;--teal-2:#13B8C4;--pink:#13B8C4;--pink-soft:#E3F7F8;--green:#18B77A;--red:#E65B67;--text:#142B45;--muted:#60758A;--muted-2:#8A9BAC;--radius:16px;--radius-sm:10px}
+    body{font-family:'Prompt','Sarabun',sans-serif;background:var(--bg);padding:0 16px 80px;line-height:1.6}
+    .brandbar{margin:0 -16px 20px;background:#fff;border-bottom:1px solid var(--border);box-shadow:0 1px 8px rgba(13,43,69,.06)}
+    .brandbar .in{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+    .hr-mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#2589E8,#0B4FA8);color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;flex:none;position:relative}
+    .hr-mark::after{content:'';position:absolute;left:11px;right:11px;bottom:6px;height:5px;border-bottom:2px solid #fff;border-radius:0 0 50% 50%}
+    .brandbar b{display:block;color:var(--navy);font-size:15px;line-height:1.35}
+    .brandbar small{display:block;color:var(--muted);font-size:11.5px}
+    .brandbar .co{margin-left:auto;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;white-space:nowrap}
+    .hero{background:linear-gradient(120deg,var(--navy) 0%,var(--navy-2) 55%,#0F6E86 100%);border-radius:18px;padding:24px 28px;margin-bottom:16px}
+    .hero h1{font-size:clamp(20px,2.6vw,27px);font-weight:700;margin-bottom:4px}
+    .hero p{color:rgba(255,255,255,.78);font-size:13.5px}
+    .hero-person{display:none;flex-wrap:wrap;gap:8px;margin-top:14px;position:relative;z-index:1}
+    .hero-person span{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:5px 12px;font-size:13px}
+    .toolbar{border-radius:14px;border-color:var(--border);background:rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(13,43,69,.08)}
+    .progress-fill{background:linear-gradient(90deg,var(--blue),var(--teal-2))}
+    .btn{border-radius:10px;font-weight:600;font-size:13.5px;padding:10px 16px}
+    .btn-primary{background:linear-gradient(135deg,var(--blue),#0B5FB0);box-shadow:0 4px 14px rgba(22,119,210,.28)}
+    .btn-secondary{color:var(--navy-2)}
+    .section-card{border-radius:16px;box-shadow:0 2px 10px rgba(13,43,69,.05);padding:24px 26px;margin-bottom:16px}
+    .section-icon{width:36px;height:36px;border-radius:10px;background:var(--navy-2);color:#fff;font-size:15px;font-weight:700}
+    .section-title{font-size:16.5px;font-weight:600}
+    .section-sub{color:var(--muted);font-size:12.5px}
+    .field label,.label{font-weight:600}
+    input,textarea,select{background:#fff;font-size:14px}
+    input:focus,textarea:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(22,119,210,.14)}
+    .scale-legend{background:var(--surface-2);border-color:var(--border);border-radius:12px}
+    .scale-item,.criteria-title{font-weight:600}
+    .criteria-desc{color:var(--muted)}
+    .criteria-table th,.data-table th{background:var(--blue-soft);color:var(--navy-2);font-weight:600}
+    .score-btn{width:36px;height:36px;font-weight:700}
+    .score-v-1 input:checked+.score-btn{background:#E65B67}.score-v-2 input:checked+.score-btn{background:#F08A4B}
+    .score-v-3 input:checked+.score-btn{background:#F5B841;color:#142B45}.score-v-4 input:checked+.score-btn{background:#1677D2}.score-v-5 input:checked+.score-btn{background:#18B77A}
+    .total-box{background:linear-gradient(135deg,var(--navy-2),var(--blue));border-radius:12px;font-weight:700;box-shadow:none}
+    .choice-label{border-radius:10px;font-weight:600;padding:11px 18px}
+    .feedback-head{font-weight:600}
+    .start .feedback-head{background:var(--blue-soft)}.stop .feedback-head{background:#FFF4E0;color:#9A5B00}
+    .note-badge{background:var(--pink-soft);color:#007C89}
+    .retention-panel{background:var(--surface-2);border:1px solid var(--border);border-left:4px solid var(--teal);border-radius:12px;color:var(--text);box-shadow:none}
+    .retention-panel::after{display:none}
+    .retention-title{color:var(--navy);font-weight:600}.retention-sub{color:var(--muted)}
+    .retention-panel .field label{color:var(--muted)}
+    .retention-panel textarea{background:#fff;border-color:var(--border);color:var(--text)}
+    .retention-panel textarea::placeholder{color:var(--muted-2)}
+    .retention-panel textarea:focus{background:#fff;box-shadow:0 0 0 3px rgba(0,163,180,.16)}
+    .retention-opt{background:#fff;color:var(--muted);border-color:var(--border);border-radius:10px;font-weight:600}
+    .retention-opt.selected-critical{background:#FDECEE;color:#B4232F;border-color:#E65B67}
+    .retention-opt.selected-important{background:#FFF4E0;color:#9A5B00;border-color:#F5A623}
+    .retention-opt.selected-replaceable{background:#E4F7EF;color:#0F7A52;border-color:#18B77A}
+    .sig-box{border-style:solid;border-width:1px;border-radius:12px}
+    .sig-role{font-weight:600;letter-spacing:0}
+    .modal-box{border-radius:18px}.modal-title{font-weight:600}
+    #toast{opacity:0;visibility:hidden;font-weight:600}#toast.show{opacity:1;visibility:visible}
+    .brandbar .in>div:nth-child(2){min-width:0}.brandbar b,.brandbar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    @media (max-width:380px){.brandbar small{display:none}.brandbar b{font-size:13px}.brandbar .co{padding:3px 8px;font-size:11px}.hr-mark{width:36px;height:36px;font-size:15px}}
+    @media (max-width:760px){
+      body{padding:0 10px 170px}
+      .brandbar{margin:0 -10px 12px}
+      .hero{padding:20px 18px}
+      .section-card{padding:18px 14px}
+      /* ปุ่มส่งอยู่ล่างจอ กดได้ตลอด */
+      .toolbar{position:fixed;left:0;right:0;top:auto;bottom:0;margin:0;border-radius:16px 16px 0 0;padding:10px 12px;gap:8px;z-index:40}
+      .toolbar .status{flex:0 0 100%;min-width:0}
+      .toolbar #submitBtn{flex:0 0 100%;padding:13px}
+      .toolbar .btn-secondary,.toolbar .btn-danger-soft{flex:1;padding:8px 6px;font-size:12.5px}
+      #toast{bottom:175px}
+      /* ตารางเรียงเป็นการ์ด ไม่ต้องเลื่อนซ้ายขวา */
+      .table-wrap{overflow:visible}
+      .criteria-table,.data-table{min-width:0;display:block;border:0;background:transparent}
+      .criteria-table thead,.data-table thead{display:none}
+      .criteria-table tbody,.data-table tbody{display:block}
+      .criteria-table tr,.data-table tr{display:block;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;padding:4px 0}
+      .criteria-table td,.data-table td{display:block;width:auto!important;border:0;padding:6px 12px;text-align:left!important}
+      .score-group{justify-content:space-between;min-width:0;max-width:300px}
+      .score-btn{width:44px;height:44px;font-size:14px}
+      .data-table td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;color:var(--muted)}
+      .data-table input,.data-table textarea{border:1.5px solid var(--border)}
+    }
+  </style>
 </head>
 <body>
   <div class="page-wrapper" id="app">
+    <div class="brandbar"><div class="in">
+      <div class="hr-mark">HR</div>
+      <div><b>HR Unified System</b><small>People • Growth • Together</small></div>
+      <span class="co" id="coChip">CMN &amp; CIL</span>
+    </div></div>
     <header class="hero">
-      <div class="hero-badge">📋 HR Integrated Form</div>
-      <h1>แบบประเมินทดลองงานพนักงาน + บันทึกประเมินผ่านทดลองงาน</h1>
-      <p>รวม 2 ฟอร์มเป็นชุดเดียว: ประเมินคะแนนช่วงทดลองงาน, สรุปผล, บันทึกการสนทนา, KPI, IDP, Retention Assessment, บันทึกลง Google Sheets, พิมพ์ และส่งออก PDF</p>
+      <h1>แบบประเมินผลการทดลองงาน</h1>
+      <p>ให้คะแนน 10 หัวข้อ เลือกผลการทดลองงาน และบันทึกข้อเสนอแนะ แล้วกดส่งให้ฝ่ายบุคคล</p>
+      <div class="hero-person" id="heroPerson"></div>
     </header>
 
     <div class="toolbar">
@@ -718,17 +805,17 @@
         <span id="progressText">กรอกแล้ว 0%</span>
         <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
       </div>
-      <button class="btn btn-primary" type="button" onclick="submitForm()" id="submitBtn">📤 บันทึก Google Sheets</button>
-      <button class="btn btn-secondary" type="button" onclick="printCurrentForm()">🖨️ พิมพ์</button>
-      <button class="btn btn-secondary" type="button" onclick="exportPDF()">📄 ส่งออก PDF</button>
+      <button class="btn btn-primary" type="button" onclick="submitForm()" id="submitBtn">บันทึก Google Sheets</button>
+      <button class="btn btn-secondary" type="button" onclick="printCurrentForm()">พิมพ์</button>
+      <button class="btn btn-secondary" type="button" onclick="exportPDF()">ส่งออก PDF</button>
       <button class="btn btn-danger-soft" type="button" onclick="resetForm()">ล้างฟอร์ม</button>
     </div>
 
     <section class="section-card" data-section="basic">
       <div class="section-head">
-        <div class="section-icon">👤</div>
+        <div class="section-icon">A</div>
         <div>
-          <div class="section-title">A. ข้อมูลพนักงานและผู้ประเมิน</div>
+          <div class="section-title">ข้อมูลพนักงานและผู้ประเมิน</div>
           <div class="section-sub">กรอกข้อมูลพื้นฐานเพื่อใช้ทั้งในแบบประเมิน คะแนน ใบพิมพ์ และข้อมูลส่ง Google Sheets</div>
         </div>
       </div>
@@ -747,9 +834,9 @@
 
     <section class="section-card" data-section="score">
       <div class="section-head">
-        <div class="section-icon">⭐</div>
+        <div class="section-icon">B</div>
         <div>
-          <div class="section-title">B. แบบประเมินผลการปฏิบัติงาน</div>
+          <div class="section-title">แบบประเมินผลการปฏิบัติงาน</div>
           <div class="section-sub">ให้คะแนน 1-5 พร้อมความคิดเห็นรายหัวข้อ ระบบจะคำนวณคะแนนรวมให้อัตโนมัติ</div>
         </div>
       </div>
@@ -776,18 +863,18 @@
 
     <section class="section-card" data-section="result">
       <div class="section-head">
-        <div class="section-icon">✅</div>
+        <div class="section-icon">C</div>
         <div>
-          <div class="section-title">C. สรุปผลการประเมินและข้อเสนอแนะ</div>
+          <div class="section-title">สรุปผลการประเมินและข้อเสนอแนะ</div>
           <div class="section-sub">เลือกผลการทดลองงาน พร้อมสรุป Keep / Start / Stop เพื่อสื่อสารอย่างชัดเจน</div>
         </div>
       </div>
       <div class="field full" style="margin-bottom:18px;">
         <label>ผลการทดลองงาน *</label>
         <div class="result-options">
-          <label class="choice"><input type="radio" name="result" id="pass" value="ผ่านการทดลองงาน" /><span class="choice-label">✅ ผ่านการทดลองงาน</span></label>
-          <label class="choice"><input type="radio" name="result" id="pass_cond" value="ผ่านการทดลองงาน โดยมีเงื่อนไข" /><span class="choice-label">⚠️ ผ่านโดยมีเงื่อนไข</span></label>
-          <label class="choice"><input type="radio" name="result" id="fail" value="ไม่ผ่านการทดลองงาน" /><span class="choice-label">❌ ไม่ผ่านการทดลองงาน</span></label>
+          <label class="choice"><input type="radio" name="result" id="pass" value="ผ่านการทดลองงาน" /><span class="choice-label">ผ่านการทดลองงาน</span></label>
+          <label class="choice"><input type="radio" name="result" id="pass_cond" value="ผ่านการทดลองงาน โดยมีเงื่อนไข" /><span class="choice-label">ผ่านโดยมีเงื่อนไข</span></label>
+          <label class="choice"><input type="radio" name="result" id="fail" value="ไม่ผ่านการทดลองงาน" /><span class="choice-label">ไม่ผ่านการทดลองงาน</span></label>
         </div>
       </div>
       <div id="cond_note_wrap" class="field full">
@@ -812,9 +899,9 @@
 
     <section class="section-card" data-section="conversation">
       <div class="section-head">
-        <div class="section-icon">💬</div>
+        <div class="section-icon">D</div>
         <div>
-          <div class="section-title">D. บันทึกเนื้อหาการสนทนาหลังผ่านทดลองงาน</div>
+          <div class="section-title">บันทึกเนื้อหาการสนทนาหลังผ่านทดลองงาน</div>
           <div class="section-sub">ใช้บันทึกประเด็นสำคัญระหว่างหัวหน้าและพนักงาน เพื่อให้มีหลักฐานการสื่อสารร่วมกัน</div>
         </div>
       </div>
@@ -864,9 +951,9 @@
 
     <section class="section-card" data-section="kpi">
       <div class="section-head">
-        <div class="section-icon">🎯</div>
+        <div class="section-icon">E</div>
         <div>
-          <div class="section-title">E. KPI และเป้าหมายหลังผ่านทดลองงาน</div>
+          <div class="section-title">KPI และเป้าหมายหลังผ่านทดลองงาน</div>
           <div class="section-sub">กำหนดเป้าหมาย วิธีวัดผล ระยะเวลา และน้ำหนักคะแนนอย่างชัดเจน</div>
         </div>
       </div>
@@ -887,9 +974,9 @@
 
     <section class="section-card" data-section="idp">
       <div class="section-head">
-        <div class="section-icon">🌱</div>
+        <div class="section-icon">F</div>
         <div>
-          <div class="section-title">F. Individual Development Plan (IDP)</div>
+          <div class="section-title">Individual Development Plan (IDP)</div>
           <div class="section-sub">ระบุแผนพัฒนารายบุคคลหลังผ่านการทดลองงาน พร้อมทรัพยากรและผู้รับผิดชอบ</div>
         </div>
       </div>
@@ -911,9 +998,9 @@
 
     <section class="section-card" data-section="signature">
       <div class="section-head">
-        <div class="section-icon">✍️</div>
+        <div class="section-icon">G</div>
         <div>
-          <div class="section-title">G. ลายมือชื่อรับทราบ / อนุมัติ</div>
+          <div class="section-title">ลายมือชื่อรับทราบ / อนุมัติ</div>
           <div class="section-sub">ข้อมูลนี้จะปรากฏในใบพิมพ์และ PDF เพื่อใช้ลงนามจริง</div>
         </div>
       </div>
@@ -979,8 +1066,8 @@
       <div class="modal-title" id="modalTitle">บันทึกข้อมูลเรียบร้อยแล้ว</div>
       <div class="modal-sub" id="modalSub">สามารถพิมพ์หรือส่งออก PDF เพื่อใช้ลงนามได้ทันที</div>
       <div class="modal-actions">
-        <button class="btn btn-primary" type="button" onclick="printCurrentForm()">🖨️ พิมพ์</button>
-        <button class="btn btn-secondary" type="button" onclick="exportPDF()">📄 ส่งออก PDF</button>
+        <button class="btn btn-primary" type="button" onclick="printCurrentForm()">พิมพ์</button>
+        <button class="btn btn-secondary" type="button" onclick="exportPDF()">ส่งออก PDF</button>
         <button class="btn btn-secondary" type="button" onclick="closeModal()">ปิด</button>
       </div>
     </div>
@@ -1508,9 +1595,32 @@
     }
     applyPrefillFromLink();
     if (LINK_TOKEN || IS_PREVIEW) {
-      byId('submitBtn').textContent = '📤 ส่งผลประเมินให้ HR';
+      byId('submitBtn').textContent = 'ส่งผลประเมินให้ HR';
       document.querySelectorAll('body *').forEach(el => { if (!el.children.length && el.tagName !== 'SCRIPT' && el.textContent.includes('ข้อมูลส่ง Google Sheets')) el.textContent = el.textContent.replace('ข้อมูลส่ง Google Sheets', 'ข้อมูลส่งให้ฝ่ายบุคคล'); });
     }
   </script>
+<script id="hru-theme-script">
+  /* หัวหน้าเว็บ: บริษัท + ชื่อพนักงานจากลิงก์ · ป้ายชื่อช่องตารางสำหรับมือถือ */
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    var co = (q.get('company') || (/^CIL/i.test(val('emp_id')) ? 'CIL' : val('emp_id') ? 'CMN' : '')).toUpperCase();
+    if (co === 'CMN' || co === 'CIL') document.getElementById('coChip').textContent = co === 'CIL' ? 'คอสซูติค (CIL)' : 'คอสเมเนีย (CMN)';
+    var person = document.getElementById('heroPerson');
+    var show = function () {
+      var parts = [val('emp_name'), val('emp_id'), val('position'), val('end_date') ? 'ครบทดลองงาน ' + HRProbationDoc.date(val('end_date')).replace(/&[^;]+;/g, '') : ''].filter(Boolean);
+      person.textContent = '';
+      parts.forEach(function (x) { var s = document.createElement('span'); s.textContent = x; person.appendChild(s); });
+      person.style.display = parts.length ? 'flex' : 'none';
+    };
+    show();
+    ['emp_name', 'emp_id', 'position', 'end_date'].forEach(function (id) { document.getElementById(id).addEventListener('input', show); });
+    document.querySelectorAll('.data-table').forEach(function (table) {
+      var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (h) { return h.textContent.trim(); });
+      table.querySelectorAll('tbody tr').forEach(function (tr) { Array.prototype.forEach.call(tr.children, function (td, i) { td.setAttribute('data-label', heads[i] || ''); }); });
+    });
+    if (q.get('t') || q.get('preview') === '1') { var help = document.querySelector('.sheet-help'); if (help) help.remove(); }
+  })();
+</script>
 </body>
 </html>
