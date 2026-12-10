@@ -718,7 +718,7 @@
         <span id="progressText">กรอกแล้ว 0%</span>
         <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
       </div>
-      <button class="btn btn-primary" type="button" onclick="submitForm()">📤 บันทึก Google Sheets</button>
+      <button class="btn btn-primary" type="button" onclick="submitForm()" id="submitBtn">📤 บันทึก Google Sheets</button>
       <button class="btn btn-secondary" type="button" onclick="printCurrentForm()">🖨️ พิมพ์</button>
       <button class="btn btn-secondary" type="button" onclick="exportPDF()">📄 ส่งออก PDF</button>
       <button class="btn btn-danger-soft" type="button" onclick="resetForm()">ล้างฟอร์ม</button>
@@ -996,6 +996,14 @@
     // ─────────────────────────────────────────────
     const SHEET_URL = "https://script.google.com/macros/s/AKfycbxO47VRd0RWWWInyUtSHtWQtDQoEwYOjPk3Tdehm3EZMxnoJnTJsBAHR1ht5O3pq0cb/exec";
 
+    // ลิงก์ที่ HR สร้างจากระบบมี ?t=<โทเค็น> → ผลเข้าระบบ HR ทันที (ลิงก์เก่าที่ไม่มีโทเค็นยังส่งไป Google Sheets เหมือนเดิม)
+    const HR_API = 'https://zkqewnwulnugbhndtnkr.supabase.co';
+    const HR_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0';   // public anon key (เปิดเผยได้ ความปลอดภัยอยู่ที่ฐานข้อมูล)
+    const LINK_Q = new URLSearchParams(location.search);
+    const LINK_TOKEN = /^[0-9a-f]{40}$/.test(LINK_Q.get('t') || '') ? LINK_Q.get('t') : '';
+    const IS_PREVIEW = LINK_Q.get('preview') === '1';
+    let sentToHr = false;
+
     const KPI_ROWS = 5;
     const IDP_ROWS = 3;
     let selectedRetention = '';
@@ -1221,10 +1229,43 @@
 
     function closeModal() { byId('resultModal').classList.remove('show'); }
 
+    async function submitToHr(payload) {
+      const missing = criteria.filter((c, i) => !payload[`score_${i+1}_${c.title}`]).length;
+      if (missing) { showToast('กรุณาให้คะแนนให้ครบ (ยังขาด ' + missing + ' ข้อ)', true); return; }
+      if (sentToHr) { showToast('ส่งผลประเมินนี้เข้าระบบแล้ว'); return; }
+      buildPrintDoc(payload);
+      byId('loading').classList.add('show');
+      try {
+        const res = await fetch(HR_API + '/rest/v1/rpc/submit_probation_eval', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: HR_KEY, Authorization: 'Bearer ' + HR_KEY },
+          body: JSON.stringify({ p_token: LINK_TOKEN, p_data: payload })
+        });
+        const out = res.ok ? await res.json() : 'http_' + res.status;
+        if (out === 'ok') {
+          sentToHr = true;
+          showModal('🎉', 'ส่งผลประเมินเข้าระบบ HR แล้ว', 'ฝ่ายบุคคลเห็นผลได้ทันที<br>สามารถพิมพ์หรือส่งออก PDF เพื่อใช้ลงนามได้');
+        } else if (out === 'used') {
+          showModal('⚠️', 'ลิงก์นี้ส่งผลไปแล้ว', 'หากต้องการแก้ไขผล โปรดขอลิงก์ใหม่จากฝ่ายบุคคล');
+        } else if (out === 'expired' || out === 'invalid') {
+          showModal('⚠️', 'ลิงก์หมดอายุหรือไม่ถูกต้อง', 'โปรดขอลิงก์ใหม่จากฝ่ายบุคคล<br>ข้อมูลที่กรอกยังอยู่ พิมพ์หรือส่งออก PDF เก็บไว้ได้');
+        } else {
+          showModal('❌', 'ส่งผลไม่สำเร็จ', 'ข้อมูลที่กรอกยังอยู่ กรุณาลองกดส่งอีกครั้ง หรือส่งออก PDF ให้ฝ่ายบุคคล');
+        }
+      } catch (err) {
+        console.error(err);
+        showModal('❌', 'เชื่อมต่อระบบ HR ไม่ได้', 'ตรวจสอบอินเทอร์เน็ตแล้วลองกดส่งอีกครั้ง ข้อมูลที่กรอกยังอยู่');
+      } finally {
+        byId('loading').classList.remove('show');
+      }
+    }
+
     async function submitForm() {
+      if (IS_PREVIEW) { showToast('หน้าตัวอย่าง — ส่งผลไม่ได้', true); return; }
       const payload = buildPayload();
       const validation = validatePayload(payload);
       if (validation) { showToast(validation, true); return; }
+      if (LINK_TOKEN) return submitToHr(payload);
 
       buildPrintDoc(payload);
       const hasSheet = SHEET_URL && !SHEET_URL.includes('YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL');
@@ -1499,6 +1540,10 @@
       updateProgress();
     }
     applyPrefillFromLink();
+    if (LINK_TOKEN || IS_PREVIEW) {
+      byId('submitBtn').textContent = '📤 ส่งผลประเมินให้ HR';
+      document.querySelectorAll('body *').forEach(el => { if (!el.children.length && el.tagName !== 'SCRIPT' && el.textContent.includes('ข้อมูลส่ง Google Sheets')) el.textContent = el.textContent.replace('ข้อมูลส่ง Google Sheets', 'ข้อมูลส่งให้ฝ่ายบุคคล'); });
+    }
   </script>
 </body>
 </html>

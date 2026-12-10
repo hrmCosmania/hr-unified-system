@@ -6679,22 +6679,26 @@ window.probationEvalOpen = function(code){
     +'<div class="small" style="margin-bottom:6px">ลิงก์นี้เติมข้อมูลพนักงานในแบบประเมินให้แล้ว ส่งให้หัวหน้างานกรอกและกดบันทึกได้เลย</div>'
     +'<input id="probLinkInput" readonly value="'+A(form)+'" onclick="this.select()" style="width:100%;font-size:12.5px">'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
-    +'<button class="btn-primary btn-sm" onclick="probationCopyLinkV50()">📋 คัดลอกลิงก์</button>'
-    +'<a style="text-decoration:none" class="btn-ghost btn-sm" href="'+A(form)+'" target="_blank" rel="noopener">📝 เปิดแบบประเมิน</a>'
-    +'<a style="text-decoration:none" class="btn-ghost btn-sm" href="'+A(probationMailV50(emp, form, sup))+'" target="_blank" rel="noopener">✉️ ส่งลิงก์ทางอีเมล (Gmail)</a></div>'
+    +'<button class="btn-primary btn-sm" id="probCopyBtn" onclick="probationCopyLinkV50()">📋 คัดลอกลิงก์</button>'
+    +'<a id="probOpenA" style="text-decoration:none" class="btn-ghost btn-sm" href="'+A(form)+'" target="_blank" rel="noopener">📝 เปิดแบบประเมิน</a>'
+    +'<a id="probMailA" style="text-decoration:none" class="btn-ghost btn-sm" href="'+A(probationMailV50(emp, form, sup))+'" target="_blank" rel="noopener">✉️ ส่งลิงก์ทางอีเมล (Gmail)</a></div>'
     +'<div id="probLinkStatus" class="small" style="min-height:18px;margin-top:6px"></div>'
     +probationKpiPreviewV50(emp)
-    +'<details style="margin-top:8px" ontoggle="if(this.open&&!this.dataset.l){this.dataset.l=1;this.querySelector(\'iframe\').src=this.dataset.src;}" data-src="'+A(form)+'">'
+    +'<details style="margin-top:8px" ontoggle="if(this.open&&!this.dataset.l){this.dataset.l=1;this.querySelector(\'iframe\').src=this.dataset.src;}" data-src="'+A(form+'&preview=1')+'">'
     +'<summary style="cursor:pointer"><b>👁 ดูตัวอย่างหน้าแบบประเมิน</b></summary>'
     +'<iframe title="ตัวอย่างแบบประเมินทดลองงาน" style="width:100%;height:520px;border:1px solid rgba(120,130,150,.35);border-radius:12px;margin-top:8px;background:#fff"></iframe></details>'
     +'<h4 style="margin:16px 0 6px">2) ดูผลการประเมิน</h4>'
-    +'<div class="small" style="margin-bottom:6px">เมื่อหัวหน้ากรอกแบบประเมินแล้ว ดูผลและพิมพ์/ส่งออก PDF ได้ที่หน้านี้ (ค้นหาด้วยรหัส '+E(emp.empCode)+' ให้อัตโนมัติ)</div>'
-    +'<a style="text-decoration:none" class="btn-green btn-sm" href="'+A(results)+'" target="_blank" rel="noopener">📊 ดูผลการประเมิน</a>'
+    +'<div class="small" style="margin-bottom:6px">ผลที่หัวหน้าส่งจากลิงก์ด้านบนจะขึ้นที่นี่ทันที</div>'
+    +(window.hrProbationDialogResults ? window.hrProbationDialogResults(emp.empCode) : '')
+    +'<div class="small" style="margin:8px 0 4px">ผลเก่าที่เคยส่งไป Google Sheets:</div>'
+    +'<a style="text-decoration:none" class="btn-ghost btn-sm" href="'+A(results)+'" target="_blank" rel="noopener">📊 ดูผลเก่า</a>'
     +'<h4 style="margin:16px 0 6px">3) บันทึกผลในระบบ HR</h4>'
     +'<div class="small" style="margin-bottom:6px">หลังประเมินเสร็จ บันทึกผล ผ่าน / ไม่ผ่านทดลองงาน เพื่อปิดการติดตามพนักงานคนนี้</div>'
     +'<button class="btn-ghost btn-sm" onclick="closeSharedModal();completeProbation(\''+A(emp.empCode)+'\')">✓ บันทึกผลผ่าน / ไม่ผ่าน</button>';
   openSharedModal('ประเมินผลทดลองงาน: '+emp.fullName, html, true);
+  if(window.hrProbationPrepareLink) window.hrProbationPrepareLink(emp, form, sup);
 };
+window.probationMailV50 = probationMailV50;
 function probationMailV50(emp, link, sup){
   var subject = '['+(emp.company||'HR')+'] ขอความอนุเคราะห์ประเมินทดลองงาน: '+(emp.fullName||'')+' ('+(emp.empCode||'')+')';
   var body = 'เรียน '+(sup.name||'หัวหน้างาน')+'\n\nขอความอนุเคราะห์ประเมินผลทดลองงานของ '+(emp.fullName||'')+' ('+(emp.empCode||'')+') ตำแหน่ง '+(emp.position||'-')
@@ -14149,6 +14153,194 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 .sc-pt .sg .sb .sr u{flex:1;border-bottom:1px dotted #444;text-decoration:none;padding:0 4px;min-height:16px}
 .sc-doc .ref{margin-top:6px;font-size:10px;color:#60758A;display:flex;justify-content:space-between}
 </style>
+<script id="probation-eval-script">
+/* ผลประเมินทดลองงานจากหัวหน้างาน (ตาราง hr_probation_evals — supabase/migrations/20261210000100_probation_eval.sql)
+   - หน้าต่าง "ประเมินผลทดลองงาน": สร้างลิงก์ใช้ครั้งเดียว (?t=) ให้ผลเข้าระบบทันที
+   - แสดงผลที่ตารางทดลองงาน (แอพการสรรหาและคัดเลือก) และโปรไฟล์พนักงาน › การประเมินผล
+   เก็บในหน่วยความจำเท่านั้น (window.hrProbationEvals) ไม่เขียนลง DB · ข้อมูลที่หัวหน้าส่งมาต้องผ่าน E() ก่อนแสดงเสมอ */
+(function(){
+  'use strict';
+  var E = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); };
+  var BR = function(s){ return E(s).replace(/\n/g, '<br>'); };
+  var fmtT = function(d){ var x = new Date(d); return isNaN(x) ? '-' : x.toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'numeric' }) + ' ' + x.toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit' }); };
+  var up = function(c){ return String(c || '').trim().toUpperCase(); };
+  var state = { rows: [], loaded: false, error: '', at: 0 }, loading = null, profSeq = 0;
+  window.hrProbationEvals = state;
+
+  function evalsOf(code){ return state.rows.filter(function(r){ return up(r.emp_code) === up(code); }); }
+  function outcome(r){ return /^ไม่ผ่าน/.test(r.result) ? 'FAIL' : /เงื่อนไข/.test(r.result) ? 'COND' : /^ผ่าน/.test(r.result) ? 'PASS' : ''; }
+  function badge(r){ var o = outcome(r), cls = o === 'PASS' ? 'prob-result-pass' : o === 'FAIL' ? 'prob-result-fail' : 'prob-result-legacy'; return '<span class="badge ' + cls + '">' + E(r.result || 'ไม่ระบุผล') + '</span>'; }
+
+  window.hrLoadProbationEvals = function(force){
+    if(typeof supabaseClient === 'undefined') return Promise.resolve();
+    if(loading) return loading;
+    if(!force && state.loaded && Date.now() - state.at < 20000) return Promise.resolve();
+    loading = supabaseClient.from('hr_probation_evals').select('id, emp_code, emp_name, evaluator, result, total_score, data, submitted_at').is('deleted_at', null).order('submitted_at', { ascending:false }).limit(1000).then(function(r){
+      loading = null; state.at = Date.now();
+      if(r.error){ state.error = r.error.message || 'โหลดไม่ได้'; return; }
+      state.error = ''; state.loaded = true; state.rows = r.data || []; refreshViews();
+    }, function(err){ loading = null; state.error = String((err && err.message) || err); });
+    return loading;
+  };
+
+  /* ---------- ตารางทดลองงาน ---------- */
+  function decorate(){
+    var body = document.getElementById('probTbody'); if(!body) return;
+    Array.prototype.forEach.call(body.querySelectorAll('tr[data-code]'), function(tr){
+      var cell = tr.children[6]; if(!cell) return;
+      var old = cell.querySelector('.prob-ev'); if(old) old.remove();
+      var list = evalsOf(tr.getAttribute('data-code')); if(!list.length) return;
+      var r = list[0];
+      cell.insertAdjacentHTML('beforeend', '<div class="prob-ev" style="margin-top:6px"><div class="small">หัวหน้าประเมินแล้ว ' + E(fmtT(r.submitted_at)) + '</div>' + badge(r) + ' <b>' + Number(r.total_score) + '/50</b> <button class="btn-ghost btn-sm" type="button" data-prob-view="' + E(r.id) + '">ดูผล</button></div>');
+    });
+  }
+  var prevTable = window.renderProbationTable;
+  if(typeof prevTable === 'function'){
+    window.renderProbationTable = function(){ var out = prevTable.apply(this, arguments); decorate(); return out; };
+    renderProbationTable = window.renderProbationTable;
+  }
+  var prevSub = window.showOnboardingSubtab;
+  if(typeof prevSub === 'function'){
+    window.showOnboardingSubtab = function(name){ var out = prevSub.apply(this, arguments); if(name === 'probation') window.hrLoadProbationEvals(true); return out; };
+    showOnboardingSubtab = window.showOnboardingSubtab;
+  }
+
+  /* ---------- โปรไฟล์พนักงาน › การประเมินผล ---------- */
+  function profileHtml(code){
+    var h3 = '<h3>🧪 ผลประเมินทดลองงาน</h3>';
+    if(state.error) return h3 + '<div class="ep-empty">โหลดผลประเมินไม่ได้: ' + E(state.error) + '</div>';
+    if(!state.loaded) return h3 + '<div class="ep-empty">กำลังโหลด…</div>';
+    var list = evalsOf(code);
+    if(!list.length) return h3 + '<div class="ep-empty">ยังไม่มีผลประเมินจากหัวหน้างานในระบบ</div>';
+    return h3 + list.map(function(r){
+      return '<div style="padding:8px 0;border-bottom:1px solid rgba(120,130,150,.2)">' + badge(r) + ' <b>' + Number(r.total_score) + '/50</b>'
+        + '<div class="small">ผู้ประเมิน ' + E(r.evaluator) + ' · ส่งเมื่อ ' + E(fmtT(r.submitted_at)) + '</div>'
+        + '<button class="btn-ghost btn-sm" type="button" data-prob-view="' + E(r.id) + '" style="margin-top:6px">ดูผลละเอียด</button></div>';
+    }).join('');
+  }
+  var prevCards = window.subAppEmpCards;
+  window.subAppEmpCards = function(e){
+    var n = ++profSeq, base = prevCards ? prevCards(e) : '';
+    setTimeout(function(){ window.hrLoadProbationEvals(true).then(refreshViews); }, 0);
+    return '<section class="card ep-card" data-sec="perf" id="probProf' + n + '" data-prob-code="' + E(e.empCode) + '">' + profileHtml(e.empCode) + '</section>' + base;
+  };
+
+  function refreshViews(){
+    decorate();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-prob-code]'), function(el){ el.innerHTML = profileHtml(el.getAttribute('data-prob-code')); });
+    var box = document.getElementById('probDialogResults');
+    if(box) box.innerHTML = dialogResults(box.getAttribute('data-code'));
+  }
+
+  /* ---------- หน้าต่างดูผล ---------- */
+  function detailHtml(r){
+    var d = r.data || {}, scores = [];
+    for(var i = 1; i <= 10; i++){
+      Object.keys(d).forEach(function(k){
+        if(k.indexOf('score_' + i + '_') !== 0) return;
+        var title = k.slice(('score_' + i + '_').length);
+        scores.push('<tr><td>' + i + '. ' + E(title) + '</td><td style="text-align:center"><b>' + E(d[k]) + '</b></td><td>' + BR(d['score_comment_' + i + '_' + title]) + '</td></tr>');
+      });
+    }
+    var pairs = function(title, list){
+      var rows = list.filter(function(x){ return d[x[1]]; }).map(function(x){ return '<tr><th style="width:30%;text-align:left">' + E(x[0]) + '</th><td>' + BR(d[x[1]]) + '</td></tr>'; });
+      return rows.length ? '<h4 style="margin:14px 0 6px">' + E(title) + '</h4><div class="table-wrap"><table><tbody>' + rows.join('') + '</tbody></table></div>' : '';
+    };
+    var grid = function(title, heads, prefix, keys, count){
+      var rows = [];
+      for(var i = 1; i <= count; i++){
+        var vals = keys.map(function(k){ return d[prefix + '_' + i + '_' + k] || ''; });
+        if(vals.some(Boolean)) rows.push('<tr>' + vals.map(function(v){ return '<td>' + BR(v) + '</td>'; }).join('') + '</tr>');
+      }
+      return rows.length ? '<h4 style="margin:14px 0 6px">' + E(title) + '</h4><div class="table-wrap"><table><thead><tr>' + heads.map(function(h){ return '<th>' + E(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '';
+    };
+    return '<div class="clean-note"><b>' + E(r.emp_name) + '</b> (' + E(r.emp_code) + ') · ' + E(d.position) + ' · ' + E(d.department)
+      + '<br>ผู้ประเมิน ' + E(r.evaluator) + (d.eval_position ? ' (' + E(d.eval_position) + ')' : '') + ' · ส่งเมื่อ ' + E(fmtT(r.submitted_at)) + '</div>'
+      + '<div style="margin:12px 0">' + badge(r) + ' <b style="font-size:18px">' + Number(r.total_score) + ' / 50</b> (' + Math.round(Number(r.total_score) * 2) + '%)' + (d.cond_note ? '<div class="small">เงื่อนไข: ' + BR(d.cond_note) + '</div>' : '') + '</div>'
+      + '<div class="table-wrap"><table><thead><tr><th>หัวข้อ</th><th>คะแนน</th><th>ความคิดเห็น</th></tr></thead><tbody>' + scores.join('') + '</tbody></table></div>'
+      + pairs('ข้อเสนอแนะ', [['สิ่งที่อยากให้รักษาไว้', 'feedback_keep'], ['สิ่งที่อยากให้เริ่มทำ', 'feedback_start'], ['สิ่งที่อยากให้ลด/ปรับ', 'feedback_stop']])
+      + pairs('บันทึกการสนทนา', [['ยืนยันผล', 'note_c1'], ['ทบทวนช่วงทดลองงาน', 'note_c2'], ['KPI รอบถัดไป', 'note_c3'], ['Career Path', 'note_c4'], ['สิทธิ์หลังผ่านโปร', 'note_c5'], ['Support เพิ่ม', 'note_c6']])
+      + pairs('Retention Assessment', [['ระดับ', 'retention_level'], ['บทบาทต่อทีม', 'c7_role_impact'], ['ผลกระทบหากขาด', 'c7_loss_impact'], ['ความยากในการทดแทน', 'c7_replacement_difficulty'], ['ปัจจัยรักษาคน', 'c7_retention_factor']])
+      + grid('KPI และเป้าหมาย', ['เป้าหมาย/KPI', 'เกณฑ์วัดผล', 'ระยะเวลา', 'น้ำหนัก'], 'kpi', ['goal', 'criteria', 'period', 'weight'], 5)
+      + grid('แผนพัฒนารายบุคคล (IDP)', ['ด้านพัฒนา', 'แผนดำเนินการ', 'ทรัพยากร', 'เวลา', 'ผู้รับผิดชอบ'], 'idp', ['area', 'plan', 'resource', 'period', 'owner'], 3);
+  }
+  window.hrProbationView = function(id){
+    var r = state.rows.filter(function(x){ return x.id === id; })[0]; if(!r) return;
+    var o = outcome(r), emp = getEmployeeByCode(r.emp_code);
+    var confirmBtn = emp && (o === 'PASS' || o === 'FAIL') ? '<button class="btn-primary btn-sm" type="button" data-prob-confirm="' + E(r.id) + '">✓ ยืนยันเป็นผลทดลองงาน</button>'
+      : emp ? '<div class="small">ผลแบบมีเงื่อนไข: บันทึกผลสุดท้ายที่ตารางทดลองงานเมื่อพิจารณาแล้ว</div>' : '';
+    openSharedModal('ผลประเมินทดลองงาน: ' + r.emp_name, '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + confirmBtn + '<button class="btn-ghost btn-sm" type="button" data-prob-print="' + E(r.id) + '">🖨️ พิมพ์</button></div>' + detailHtml(r), true);
+  };
+  function printEval(id){
+    var r = state.rows.filter(function(x){ return x.id === id; })[0]; if(!r) return;
+    var w = window.open('', '_blank'); if(!w){ alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต pop-up'); return; }
+    w.document.write('<!doctype html><meta charset="utf-8"><title>ผลประเมินทดลองงาน ' + E(r.emp_code) + '</title><style>body{font-family:Sarabun,sans-serif;font-size:13px;margin:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #bbb;padding:5px 8px;vertical-align:top}h4{margin:14px 0 6px}.sig{display:flex;gap:24px;margin-top:48px}.sig div{flex:1;text-align:center;border-top:1px solid #000;padding-top:6px}</style><h2>แบบประเมินทดลองงาน</h2>' + detailHtml(r) + '<div class="sig"><div>ผู้ประเมิน</div><div>พนักงานรับทราบ</div><div>กรรมการผู้จัดการ</div></div>');
+    w.document.close(); w.focus(); setTimeout(function(){ w.print(); }, 200);
+  }
+  function confirmResult(id){
+    var r = state.rows.filter(function(x){ return x.id === id; })[0]; if(!r) return;
+    var o = outcome(r), emp = getEmployeeByCode(r.emp_code); if(!emp || (o !== 'PASS' && o !== 'FAIL')) return;
+    var prev = (DB.probationActions || []).find(function(a){ return a.employeeCode === emp.empCode && a.status === 'completed' && a.result; });
+    if(!confirm('บันทึกผลทดลองงานของ "' + emp.fullName + '" เป็น ' + (o === 'PASS' ? 'ผ่าน' : 'ไม่ผ่าน') + (prev ? '\n(มีผลเดิมบันทึกไว้แล้ว จะถูกแทนที่)' : '') + ' ใช่หรือไม่?')) return;
+    var d = r.data || {};
+    DB.probationActions = DB.probationActions.filter(function(a){ return a.employeeCode !== emp.empCode; });
+    DB.probationActions.push({ employeeCode: emp.empCode, status:'completed', result: o, assessedAt: d.eval_date || String(r.submitted_at).slice(0, 10), completedAt: v4Now(), completedBy: r.evaluator || 'HR', note: 'แบบประเมินออนไลน์ ' + r.total_score + '/50' });
+    saveDB(); closeSharedModal();
+    if(document.getElementById('probTbody')){ renderProbationTable(); renderProbationSummary(); }
+    if(window.epRerender && document.querySelector('[data-prob-code]')) window.epRerender();
+  }
+  document.addEventListener('click', function(ev){
+    var t = ev.target.closest && ev.target.closest('[data-prob-view],[data-prob-print],[data-prob-confirm]'); if(!t) return;
+    ev.preventDefault();
+    if(t.hasAttribute('data-prob-view')) window.hrProbationView(t.getAttribute('data-prob-view'));
+    else if(t.hasAttribute('data-prob-print')) printEval(t.getAttribute('data-prob-print'));
+    else confirmResult(t.getAttribute('data-prob-confirm'));
+  }, true);   // capture: กล่อง modal หยุด event ไม่ให้ขึ้นถึง document
+
+  /* ---------- ลิงก์ประเมินในหน้าต่าง "ประเมินผลทดลองงาน" ---------- */
+  function dialogResults(code){
+    if(state.error) return '<div class="small">โหลดผลประเมินไม่ได้: ' + E(state.error) + '</div>';
+    if(!state.loaded) return '<div class="small">กำลังโหลด…</div>';
+    var list = evalsOf(code);
+    return list.length ? list.map(function(r){ return '<div style="margin-bottom:6px">' + badge(r) + ' <b>' + Number(r.total_score) + '/50</b> · ' + E(r.evaluator) + ' · ' + E(fmtT(r.submitted_at)) + ' <button class="btn-ghost btn-sm" type="button" data-prob-view="' + E(r.id) + '">ดูผล</button></div>'; }).join('')
+      : '<div class="small">ยังไม่มีผลส่งเข้ามา</div>';
+  }
+  window.hrProbationDialogResults = function(code){ setTimeout(function(){ window.hrLoadProbationEvals(true).then(refreshViews); }, 0); return '<div id="probDialogResults" data-code="' + E(code) + '">' + dialogResults(code) + '</div>'; };
+
+  function newToken(){ var a = new Uint8Array(20); crypto.getRandomValues(a); return Array.prototype.map.call(a, function(b){ return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function linkToken(emp){
+    return supabaseClient.from('hr_probation_links').select('token').eq('emp_code', emp.empCode).is('used_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending:false }).limit(1).then(function(r){
+      if(r.error) throw r.error;
+      if(r.data && r.data.length) return r.data[0].token;
+      var token = newToken();
+      return supabaseClient.from('hr_probation_links').insert({ token: token, emp_code: emp.empCode, emp_name: emp.fullName || '', company: emp.company || null }).then(function(x){ if(x.error) throw x.error; return token; });
+    });
+  }
+  /* เติมโทเค็นลงลิงก์ในหน้าต่าง; ถ้าสร้างไม่ได้ ใช้ลิงก์แบบเดิม (Google Sheets) และบอกให้ชัด */
+  window.hrProbationPrepareLink = function(emp, base, sup){
+    var input = document.getElementById('probLinkInput'); if(!input) return;
+    var els = { copy: document.getElementById('probCopyBtn'), open: document.getElementById('probOpenA'), mail: document.getElementById('probMailA'), status: document.getElementById('probLinkStatus') };
+    function apply(link, note){
+      if(!input.isConnected) return;
+      input.value = link; if(els.copy) els.copy.disabled = false;
+      if(els.open){ els.open.href = link; els.open.style.pointerEvents = ''; }
+      if(els.mail){ els.mail.href = probationMailV50(emp, link, sup); els.mail.style.pointerEvents = ''; }
+      if(els.status) els.status.textContent = note;
+    }
+    input.value = 'กำลังเตรียมลิงก์…'; if(els.copy) els.copy.disabled = true;
+    if(els.open) els.open.style.pointerEvents = 'none';
+    if(els.mail) els.mail.style.pointerEvents = 'none';
+    linkToken(emp).then(function(token){ apply(base + '&t=' + token, '✓ ลิงก์พร้อมใช้ — ส่งได้ครั้งเดียว อายุ 90 วัน ผลเข้าระบบทันที'); },
+      function(err){ console.warn('probation link:', err); apply(base, '⚠️ สร้างลิงก์ส่งเข้าระบบไม่ได้ — ลิงก์นี้จะส่งผลไป Google Sheets แบบเดิม'); });
+  };
+
+  /* ผลใหม่ขึ้นเองขณะเปิดหน้าค้างไว้ */
+  setInterval(function(){
+    var body = document.getElementById('probTbody'), watching = (body && body.offsetParent) || document.querySelector('[data-prob-code]:not(.ep-hide)') || document.getElementById('probDialogResults');
+    if(watching && document.visibilityState === 'visible') window.hrLoadProbationEvals(true);
+  }, 30000);
+})();
+</script>
 <script id="status-change-script">
 (function(){
   'use strict';
