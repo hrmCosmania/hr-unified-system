@@ -6659,7 +6659,7 @@ function probationKpiPreviewV50(emp){
 }
 function probationFormLinkV50(emp){
   var due = probationDueDate(emp), start = parseDate(emp.startDate), sup = probationSupervisorV50(emp);
-  var data = { emp_id:emp.empCode, emp_name:emp.fullName, position:emp.position, department:emp.department,
+  var data = { emp_id:emp.empCode, emp_name:emp.fullName, company:emp.company, position:emp.position, department:emp.department,
     start_date: start ? dateToInput(start) : '', end_date: due ? dateToInput(due) : '', evaluator:sup.name, eval_position:sup.position };
   var p = new URLSearchParams();
   Object.keys(data).forEach(function(k){ if(data[k]) p.set(k, data[k]); });
@@ -14153,6 +14153,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 .sc-pt .sg .sb .sr u{flex:1;border-bottom:1px dotted #444;text-decoration:none;padding:0 4px;min-height:16px}
 .sc-doc .ref{margin-top:6px;font-size:10px;color:#60758A;display:flex;justify-content:space-between}
 </style>
+<script src="/shared/probation-print.js"></script>
 <script id="probation-eval-script">
 /* ผลประเมินทดลองงานจากหัวหน้างาน (ตาราง hr_probation_evals — supabase/migrations/20261210000100_probation_eval.sql)
    - หน้าต่าง "ประเมินผลทดลองงาน": สร้างลิงก์ใช้ครั้งเดียว (?t=) ให้ผลเข้าระบบทันที
@@ -14175,7 +14176,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     if(typeof supabaseClient === 'undefined') return Promise.resolve();
     if(loading) return loading;
     if(!force && state.loaded && Date.now() - state.at < 20000) return Promise.resolve();
-    loading = supabaseClient.from('hr_probation_evals').select('id, emp_code, emp_name, evaluator, result, total_score, data, submitted_at').is('deleted_at', null).order('submitted_at', { ascending:false }).limit(1000).then(function(r){
+    loading = supabaseClient.from('hr_probation_evals').select('id, emp_code, emp_name, company, evaluator, result, total_score, data, submitted_at').is('deleted_at', null).order('submitted_at', { ascending:false }).limit(1000).then(function(r){
       loading = null; state.at = Date.now();
       if(r.error){ state.error = r.error.message || 'โหลดไม่ได้'; return; }
       state.error = ''; state.loaded = true; state.rows = r.data || []; refreshViews();
@@ -14273,9 +14274,8 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   };
   function printEval(id){
     var r = state.rows.filter(function(x){ return x.id === id; })[0]; if(!r) return;
-    var w = window.open('', '_blank'); if(!w){ alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต pop-up'); return; }
-    w.document.write('<!doctype html><meta charset="utf-8"><title>ผลประเมินทดลองงาน ' + E(r.emp_code) + '</title><style>body{font-family:Sarabun,sans-serif;font-size:13px;margin:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #bbb;padding:5px 8px;vertical-align:top}h4{margin:14px 0 6px}.sig{display:flex;gap:24px;margin-top:48px}.sig div{flex:1;text-align:center;border-top:1px solid #000;padding-top:6px}</style><h2>แบบประเมินทดลองงาน</h2>' + detailHtml(r) + '<div class="sig"><div>ผู้ประเมิน</div><div>พนักงานรับทราบ</div><div>กรรมการผู้จัดการ</div></div>');
-    w.document.close(); w.focus(); setTimeout(function(){ w.print(); }, 200);
+    var emp = getEmployeeByCode(r.emp_code);
+    window.HRProbationDoc.print(Object.assign({}, r.data, { company: r.company || (emp && emp.company) || '', emp_id: r.emp_code, emp_name: r.emp_name, evaluator: r.evaluator, result: r.result }));
   }
   function confirmResult(id){
     var r = state.rows.filter(function(x){ return x.id === id; })[0]; if(!r) return;

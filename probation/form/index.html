@@ -988,7 +988,7 @@
 
   <div id="toast"><span id="toastIcon">✅</span><span id="toastMsg">บันทึกเรียบร้อย</span></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="/shared/probation-print.js"></script>
   <script>
     // ─────────────────────────────────────────────
     // CONFIG: ใส่ Google Apps Script Web App URL ตรงนี้
@@ -1424,48 +1424,15 @@
       `;
     }
 
-    function printCurrentForm() {
-      const payload = buildPayload();
-      buildPrintDoc(payload);
-      setTimeout(() => window.print(), 80);
+    function printData() {
+      const p = buildPayload();
+      p.company = LINK_Q.get('company') || '';
+      return p;
     }
 
-    async function exportPDF() {
-      const payload = buildPayload();
-      buildPrintDoc(payload);
-      const doc = byId('printDoc');
-      const original = {
-        display: doc.style.display,
-        position: doc.style.position,
-        left: doc.style.left,
-        top: doc.style.top
-      };
-      doc.style.display = 'block';
-      doc.style.position = 'fixed';
-      doc.style.left = '-9999px';
-      doc.style.top = '0';
-
-      const filename = `Probation_Evaluation_${payload.emp_name || 'Employee'}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
-      const opt = {
-        margin: 0.25,
-        filename,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-      };
-      try {
-        await html2pdf().set(opt).from(doc).save();
-      } catch (err) {
-        console.error(err);
-        showToast('ไม่สามารถส่งออก PDF ได้ โปรดลองใช้ปุ่มพิมพ์แทน', true);
-      } finally {
-        doc.style.display = original.display;
-        doc.style.position = original.position;
-        doc.style.left = original.left;
-        doc.style.top = original.top;
-      }
-    }
+    // เอกสารทางการ + หัวกระดาษบริษัท (/shared/probation-print.js) — "ส่งออก PDF" = เลือก "บันทึกเป็น PDF" ในหน้าพิมพ์
+    function printCurrentForm() { HRProbationDoc.print(printData()); }
+    function exportPDF() { HRProbationDoc.print(printData()); }
 
     function resetForm() {
       if (!confirm('ต้องการล้างข้อมูลทั้งหมดในฟอร์มหรือไม่?')) return;

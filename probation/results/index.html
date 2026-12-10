@@ -453,7 +453,7 @@
 
   <div id="toast"><span id="toastIcon">✅</span><span id="toastMsg">บันทึกเรียบร้อย</span></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="/shared/probation-print.js"></script>
   <script>
     // ─────────────────────────────────────────────
     // CONFIG: ใส่ Google Apps Script Web App URL เดียวกับฟอร์มประเมิน
@@ -618,6 +618,7 @@
 
     function openReport(idx) {
       const p = lastResults[idx];
+      currentReport = p;
       buildPrintDoc(p);
       byId('resultsSection').style.display = 'none';
       hideState();
@@ -736,32 +737,10 @@
       `;
     }
 
-    function printReport() {
-      setTimeout(() => window.print(), 80);
-    }
-
-    async function exportPDF() {
-      const doc = byId('printDoc');
-      const empName = (lastResults.find(Boolean) || {}).emp_name || 'Employee';
-      const nameMatch = doc.querySelector('.pd-val');
-      const filenameSource = nameMatch ? nameMatch.textContent.trim() : empName;
-      const filename = `Probation_Evaluation_${filenameSource || 'Employee'}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
-
-      const opt = {
-        margin: 0.25,
-        filename,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-      };
-      try {
-        await html2pdf().set(opt).from(doc).save();
-      } catch (err) {
-        console.error(err);
-        showToast('ไม่สามารถส่งออก PDF ได้ โปรดลองใช้ปุ่มพิมพ์แทน', true);
-      }
-    }
+    let currentReport = null;
+    // เอกสารทางการ + หัวกระดาษบริษัท (/shared/probation-print.js) — "ส่งออก PDF" = เลือก "บันทึกเป็น PDF" ในหน้าพิมพ์
+    function printReport() { if (currentReport) HRProbationDoc.print(currentReport); }
+    function exportPDF() { printReport(); }
 
     byId('searchInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') runSearch();
