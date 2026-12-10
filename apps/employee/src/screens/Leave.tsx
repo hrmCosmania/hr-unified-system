@@ -4,6 +4,7 @@ import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
 import { addDays, balances, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
 import { Empty, Header, Label, Pill, Sheet, useToast } from "../ui";
+import { PhotoGallery, PhotoPicker, type Shot } from "../photos";
 
 const KINDS: { k: ReqKind; label: string; icon: typeof Plus }[] = [
   { k: "LEAVE", label: "ลา", icon: CalendarDays },
@@ -26,6 +27,7 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
   const firstType = me.leaveTypes[0]?.code || "";
   const [f, setF] = useState({ leaveType: firstType, date: k0 === "LEAVE" ? addDays(me.today, 1) : me.today, dateTo: "", part: "FULL", start: "", end: "", inT: "", outT: "", reason: "" });
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [shots, setShots] = useState<Shot[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const to = f.dateTo && f.dateTo >= f.date ? f.dateTo : f.date;
   const days = kind === "LEAVE" && f.date ? leaveDays(me, { date: f.date, dateTo: to, part: f.part as Req["part"] }) : 0;
@@ -41,9 +43,10 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
     if (kind !== "LEAVE" && !f.reason.trim()) return setErr("กรุณาระบุเหตุผล");
     setBusy(true);
     try {
-      const data = kind === "LEAVE" ? { date: f.date, dateTo: to, leaveType: f.leaveType, part: f.date === to ? f.part : "FULL", reason: f.reason }
-        : kind === "OT" ? { date: f.date, start: f.start, end: f.end, reason: f.reason }
-        : { date: f.date, inT: f.inT, outT: f.outT, reason: f.reason };
+      const files = shots.map((x) => x.path);
+      const data = kind === "LEAVE" ? { date: f.date, dateTo: to, leaveType: f.leaveType, part: f.date === to ? f.part : "FULL", reason: f.reason, files }
+        : kind === "OT" ? { date: f.date, start: f.start, end: f.end, reason: f.reason, files }
+        : { date: f.date, inT: f.inT, outT: f.outT, reason: f.reason, files };
       const r = await api.request(kind, data);
       toast(`ส่งคำขอ ${r.id} แล้ว — รอ${me.manager ? " " + me.manager.name + " " : "หัวหน้า"}อนุมัติ`);
       await ctx.reload();
@@ -104,6 +107,7 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
         )}
         <label className="block"><Label hint={kind === "LEAVE" ? "(ไม่บังคับ)" : ""}>เหตุผล</Label>
           <textarea className="field min-h-20" maxLength={500} value={f.reason} onChange={set("reason")} placeholder={kind === "ADJ" ? "เช่น ลืมสแกน / GPS ไม่ขึ้น" : ""} /></label>
+        <div><Label hint="(ไม่บังคับ)">แนบรูปประกอบ</Label><PhotoPicker code={me.code} value={shots} onChange={setShots} disabled={busy} /></div>
         {err && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "กำลังส่ง…" : `ส่งคำขอ${me.manager ? " ให้ " + me.manager.name : ""}`}</button>
         {!me.manager && <p className="text-center text-xs text-amber-700">ยังไม่ได้กำหนดหัวหน้าในฐานข้อมูลพนักงาน — คำขอจะไปที่ฝ่ายบุคคล</p>}
@@ -180,6 +184,7 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; setCompose: (k: ReqK
             <dt className="text-ink-3">สถานะ</dt><dd><Pill status={open.status} /></dd>
             <dt className="text-ink-3">วันที่/เวลา</dt><dd>{reqWhen(open, me)}</dd>
             {open.reason && <><dt className="text-ink-3">เหตุผล</dt><dd>{open.reason}</dd></>}
+            {!!open.files?.length && <><dt className="text-ink-3">รูปแนบ</dt><dd><PhotoGallery paths={open.files} /></dd></>}
             {open.createdAt && <><dt className="text-ink-3">ยื่นเมื่อ</dt><dd>{thDate(open.createdAt.slice(0, 10))} {new Date(open.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" })}</dd></>}
             {open.decidedBy && <><dt className="text-ink-3">ผู้พิจารณา</dt><dd>{open.decidedBy}{open.decideNote ? ` — “${open.decideNote}”` : ""}</dd></>}
           </dl>

@@ -46,6 +46,11 @@ await pg.exec([
 await pg.exec(read('supabase/migrations/20261208000200_plfl_emp_pay_save.sql'));
 await pg.exec(read('supabase/migrations/20261208000300_plfl_emp_setup.sql'));
 await pg.exec(read('supabase/migrations/20261209000100_ess.sql'));
+await pg.exec(`create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (bucket_id text, name text);
+  alter table storage.objects enable row level security;`);
+await pg.exec(read('supabase/migrations/20261210000200_ess_attachments.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -155,5 +160,33 @@ const cfg = (await doc('config')).data; cfg.settings.sites = []; await put('conf
 ok((await fails('select public.ess_punch(13.7570, 100.5020, 15)')).includes('ยังไม่ได้ตั้งจุด'), 'no sites configured');
 ok((await j(`select count(*)::int from public.plfl_activity where action like '%แอพพนักงาน%'`)) >= 4, 'activity logged');
 
+
+/* ---------- แนบรูปประกอบคำขอ ---------- */
+await as(U1);
+await pg.exec(`insert into storage.objects (bucket_id, name) values ('ess-attachments','T001/a1.jpg'),('ess-attachments','T001/a2.jpg'),('ess-attachments','T001/a3.jpg'),('ess-attachments','T001/a4.jpg'),('ess-attachments','X001/b1.jpg')`);
+const dA = shift(today, 20);
+r = await req('LEAVE', { date: dA, dateTo: dA, leaveType: 'SICK', reason: 'ไข้', files: ['T001/a1.jpg', 'T001/a2.jpg'] });
+ok(r.ok && JSON.stringify(r.request.files) === '["T001/a1.jpg","T001/a2.jpg"]', 'files stored on the request: ' + JSON.stringify(r.request.files));
+ok(JSON.stringify((await doc('requests')).data[r.request.id].files) === '["T001/a1.jpg","T001/a2.jpg"]', 'files saved in the payroll requests doc');
+ok((await j('select public.ess_me()')).requests.find((x) => x.id === r.request.id).files.length === 2, 'my requests include the files');
+r = await req('OT', { date: shift(today, 21), start: '18:00', end: '20:00', reason: 'งานด่วน' });
+ok(!('files' in r.request), 'no files key when none attached');
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['OT', JSON.stringify({ date: shift(today, 22), start: '18:00', end: '20:00', files: ['T001/a1.jpg', 'T001/a2.jpg', 'T001/a3.jpg', 'T001/a4.jpg'] })])).includes('ไม่เกิน 3'), 'more than 3 files refused');
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['OT', JSON.stringify({ date: shift(today, 22), start: '18:00', end: '20:00', files: ['X001/b1.jpg'] })])).includes('รูปแนบไม่ถูกต้อง'), "someone else's file refused");
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['OT', JSON.stringify({ date: shift(today, 22), start: '18:00', end: '20:00', files: ['T001/missing.jpg'] })])).includes('รูปแนบไม่ถูกต้อง'), 'file that was never uploaded refused');
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['OT', JSON.stringify({ date: shift(today, 22), start: '18:00', end: '20:00', files: ['T001/../x.jpg'] })])).includes('รูปแนบไม่ถูกต้อง'), 'path tricks refused');
+ok((await fails('select public.ess_request($1,$2::jsonb)', ['OT', JSON.stringify({ date: shift(today, 22), start: '18:00', end: '20:00', files: ['T001/a3.exe'] })])).includes('รูปแนบไม่ถูกต้อง'), 'non-image refused');
+/* ฟังก์ชันตรวจสิทธิ์ของ Storage (policy เรียกใช้) */
+ok(await j(`select public.ess_att_can_write('T001/new.jpg')`) === true && await j(`select public.ess_att_can_write('X001/new.jpg')`) === false, 'upload only into own folder');
+ok(await j(`select public.ess_att_can_write('T001/new.gif')`) === false, 'upload only images');
+ok(await j(`select public.ess_att_can_read('T001/a1.jpg')`) === true && await j(`select public.ess_att_can_read('X001/b1.jpg')`) === false, 'read own, not others');
+ok(await j(`select public.ess_att_can_delete('T001/a1.jpg')`) === false && await j(`select public.ess_att_can_delete('T001/a3.jpg')`) === true, 'cannot delete a file already attached to a request');
+await as(UM);
+ok(await j(`select public.ess_att_can_read('T001/a1.jpg')`) === true && await j(`select public.ess_att_can_read('X001/b1.jpg')`) === true, 'manager reads reports files (incl. approvers[])');
+ok(await j(`select public.ess_att_can_write('T001/new.jpg')`) === false, 'manager cannot upload into an employee folder');
+await as(UN);
+ok(await j(`select public.ess_att_can_write('T002/new.jpg')`) === false, 'must change password first');
+await as(UX);
+ok(await j(`select public.ess_att_can_read('T001/a1.jpg')`) === false, 'unrelated employee cannot read');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

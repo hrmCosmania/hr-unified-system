@@ -4,6 +4,7 @@ import type { Ctx } from "../App";
 import { api, friendly, type Team } from "../lib/api";
 import { reqTitle, reqWhen, thDate, type Req, initial } from "../lib/logic";
 import { Empty, Header, Label, Pill, Sheet, Spinner, useToast } from "../ui";
+import { PhotoGallery } from "../photos";
 
 export function Approvals(ctx: Ctx) {
   const toast = useToast();
@@ -63,6 +64,7 @@ export function Approvals(ctx: Ctx) {
                     <div className="font-semibold">{reqTitle(r, ctx.me.leaveTypes)}</div>
                     <div className="text-ink-2">{reqWhen(r)}</div>
                     {r.reason && <div className="mt-1 text-xs text-ink-3">“{r.reason}”</div>}
+                    {!!r.files?.length && <div className="mt-1 text-xs text-brand-600">📎 แนบรูป {r.files.length} รูป</div>}
                   </div>
                 </button>
                 {r.status === "PENDING" && (
@@ -85,6 +87,7 @@ export function Approvals(ctx: Ctx) {
             <dt className="text-ink-3">คำขอ</dt><dd className="font-semibold">{reqTitle(open, ctx.me.leaveTypes)}</dd>
             <dt className="text-ink-3">วันที่/เวลา</dt><dd>{reqWhen(open)}</dd>
             <dt className="text-ink-3">เหตุผล</dt><dd>{open.reason || "–"}</dd>
+            {!!open.files?.length && <><dt className="text-ink-3">รูปแนบ</dt><dd><PhotoGallery paths={open.files} /></dd></>}
             <dt className="text-ink-3">สถานะ</dt><dd><Pill status={open.status} /></dd>
           </dl>
           {open.status === "PENDING" && (

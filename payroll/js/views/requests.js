@@ -243,7 +243,7 @@
       };
       const tail = [
         { key: 'reason', label: 'เหตุผล', render: (r) => `<span class="muted">${esc(r.reason || '')}</span>` },
-        { key: 'status', label: 'สถานะ', render: (r) => UI.reqStatus(r.status) + (r.decidedBy && r.status !== 'PENDING' ? `<div class="emp-code">${esc(r.decidedBy)}${r.decideNote ? ' · ' + esc(r.decideNote) : ''}</div>` : '') + (r.src === 'app' ? '<div class="emp-code">📱 จากแอพพนักงาน</div>' : '') },
+        { key: 'status', label: 'สถานะ', render: (r) => UI.reqStatus(r.status) + (r.decidedBy && r.status !== 'PENDING' ? `<div class="emp-code">${esc(r.decidedBy)}${r.decideNote ? ' · ' + esc(r.decideNote) : ''}</div>` : '') + (r.src === 'app' ? '<div class="emp-code">📱 จากแอพพนักงาน</div>' : '') + (r.files && r.files.length ? `<button class="btn xs ghost" data-att="${esc(r.id)}" title="ดูรูปแนบ">📎 ${r.files.length}</button>` : '') },
         {
           key: '_', label: '', sort: false, align: 'r',
           render: (r) => {
@@ -312,6 +312,10 @@
       );
       el.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));
       el.querySelector('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), apply()), 150));
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-att]');
+        if (b) this.showFiles((Store.s.requests || []).find((r) => r.id === b.dataset.att));
+      });
       el.querySelector('[data-act="new"]').addEventListener('click', () => Forms.request(st.kind));
       el.querySelector('[data-act="bulkApprove"]').addEventListener('click', () => this.decide(t.selected(), 'APPROVED'));
       el.querySelector('[data-act="bulkReject"]').addEventListener('click', () => this.decide(t.selected(), 'REJECTED'));
@@ -320,6 +324,17 @@
         history.replaceState(null, '', `#/requests?kind=${st.kind}`);
         Forms.request(st.kind, { e: params.e, date: params.date });
       }
+    },
+    async showFiles(r) {
+      if (!r || !r.files || !r.files.length) return;
+      const m = UI.modal({ title: 'รูปแนบคำขอ', sub: esc(r.date || ''), body: '<div class="muted" data-box>กำลังโหลดรูป…</div>', size: 'md' });
+      const box = m.$('[data-box]');
+      const urls = await Promise.all(r.files.map(async (p) => {
+        const { data } = await PL.Cloud.sb.storage.from('ess-attachments').createSignedUrl(p, 600);
+        return data && data.signedUrl;
+      }));
+      box.className = '';
+      box.innerHTML = urls.map((u) => (u ? `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="รูปแนบ" style="max-width:100%;border-radius:10px;margin-bottom:10px"></a>` : '<div class="muted">เปิดรูปไม่ได้ (ไม่มีสิทธิ์หรือไฟล์ถูกลบ)</div>')).join('');
     },
     decide(list, status) {
       if (!list.length) return;

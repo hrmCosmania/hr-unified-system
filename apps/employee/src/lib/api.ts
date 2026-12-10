@@ -8,6 +8,7 @@ import { addDays, dow, type Me, type Punch, type Req, type ReqKind } from "./log
 const URL_ = "https://zkqewnwulnugbhndtnkr.supabase.co";
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0";
 const EMAIL_DOMAIN = "@appraisal.local";
+const BUCKET = "ess-attachments";
 export const DEMO = typeof location !== "undefined" && /[?&]demo=1\b/.test(location.search);
 
 export interface PunchResult { ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number }
@@ -24,6 +25,10 @@ export interface Api {
   cancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   team(): Promise<Team>;
   decide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
+  /** รูปแนบคำขอ: อัปโหลด (คืนเส้นทางไฟล์) · ลิงก์ดูรูปชั่วคราว · ลบรูปที่ยังไม่ได้แนบกับคำขอ */
+  upload(code: string, blob: Blob): Promise<string>;
+  photoUrl(path: string): Promise<string>;
+  removePhoto(path: string): Promise<void>;
 }
 
 /** ข้อความผิดพลาดจากฐานข้อมูลที่ผู้ใช้อ่านเข้าใจ */
@@ -61,6 +66,18 @@ function realApi(): Api {
     cancel: (id) => rpc("ess_cancel", { p_id: id }),
     team: () => rpc<Team>("ess_team"),
     decide: (id, approve, note) => rpc("ess_decide", { p_id: id, p_approve: approve, p_note: note }),
+    async upload(code, blob) {
+      const path = `${code.trim().toUpperCase()}/${crypto.randomUUID()}.jpg`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      if (error) throw new Error(/exceeded|too large|size/i.test(error.message) ? "รูปใหญ่เกินไป (ไม่เกิน 3 MB)" : friendly(error));
+      return path;
+    },
+    async photoUrl(path) {
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 600);
+      if (error || !data) throw new Error("เปิดรูปไม่ได้");
+      return data.signedUrl;
+    },
+    async removePhoto(path) { await sb.storage.from(BUCKET).remove([path]); },
   };
 }
 
@@ -103,6 +120,7 @@ function demoApi(): Api {
       { id: "AJ-0103", kind: "ADJ", e: "E4", code: "D004", name: "ก้อง ตั้งใจ", position: "IT Support", date: addDays(today, -1), adjIn: addDays(today, -1) + " 08:30", adjOut: "", status: "APPROVED", reason: "ลืมสแกนเข้า", decidedBy: "สมใจ ใจดี", decidedAt: new Date().toISOString() },
     ],
   };
+  const photos = new Map<string, string>();   // โหมดตัวอย่าง: เก็บรูปในหน่วยความจำของแท็บนี้เท่านั้น
   const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 250));
   let logged = sessionStorage.getItem("ess-demo") === "1";
   return {
@@ -128,11 +146,16 @@ function demoApi(): Api {
       if (kind === "LEAVE") Object.assign(r, { dateTo: d.dateTo || d.date, leaveType: d.leaveType, part: d.date === (d.dateTo || d.date) ? d.part || "FULL" : "FULL" });
       if (kind === "OT") Object.assign(r, { otStart: `${d.date} ${d.start}`, otEnd: `${d.end < d.start ? addDays(d.date, 1) : d.date} ${d.end}` });
       if (kind === "ADJ") Object.assign(r, { adjIn: d.inT ? `${d.date} ${d.inT}` : "", adjOut: d.outT ? `${d.date} ${d.outT}` : "" });
+      const files = (data as { files?: string[] }).files;
+      if (files?.length) r.files = files;
       me.requests.unshift(r);
       return r;
     },
     async cancel(id) { const r = me.requests.find((x) => x.id === id); if (r && r.status === "PENDING") { r.status = "CANCELLED"; return wait({ ok: true }); } return wait({ conflict: true }); },
     team: () => wait(team),
+    async upload(code, blob) { await wait(0); const p = `${code}/demo-${photos.size + 1}.jpg`; photos.set(p, URL.createObjectURL(blob)); return p; },
+    async photoUrl(p) { const u = photos.get(p); if (!u) throw new Error("ไม่พบรูป (โหมดตัวอย่างเก็บรูปไว้ชั่วคราวเท่านั้น)"); return u; },
+    async removePhoto(p) { photos.delete(p); },
     async decide(id, approve, note) {
       const r = team.requests.find((x) => x.id === id);
       if (!r || r.status !== "PENDING") return wait({ conflict: true });

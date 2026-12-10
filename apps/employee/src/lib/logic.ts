@@ -9,7 +9,7 @@ export type ReqStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 export interface Req {
   id: string; kind: ReqKind; e: string; date: string; dateTo?: string; leaveType?: string; part?: "FULL" | "AM" | "PM";
   otStart?: string; otEnd?: string; adjIn?: string; adjOut?: string; reason?: string; status: ReqStatus;
-  createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string;
+  createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string; files?: string[];
   /* ฝั่งหัวหน้า */ code?: string; name?: string; nick?: string; position?: string; dept?: string;
 }
 export interface Site { name: string; lat: number; lng: number; radius: number }
