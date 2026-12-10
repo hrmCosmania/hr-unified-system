@@ -5,12 +5,9 @@ import { Label } from "../ui";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="hero flex min-h-dvh flex-col items-center justify-center px-5 py-10">
-      <div className="mb-6 flex items-center gap-3 text-white">
-        <img src="/me/favicon.svg" alt="" className="h-12 w-12 rounded-2xl shadow-lg" />
-        <div><div className="font-display text-xl font-semibold">HR Unified System</div><div className="text-sm text-white/70">แอพพนักงาน · ลงเวลา · การลา</div></div>
-      </div>
-      <div className="card w-full max-w-sm p-6">{children}</div>
+    <div className="login-bg flex min-h-dvh flex-col items-center justify-end px-5 pt-[40vh] pb-10">
+      <h1 className="sr-only">HR Unified System · แอพพนักงาน</h1>
+      <div className="login-card w-full max-w-sm p-6">{children}</div>
       {DEMO && <p className="mt-4 rounded-full bg-amber-400/90 px-3 py-1 text-xs font-semibold text-navy-900">โหมดตัวอย่าง — ข้อมูลสมมติ ไม่บันทึกจริง</p>}
     </div>
   );
@@ -38,8 +35,8 @@ export function Login({ onDone }: { onDone: () => void }) {
   };
   return (
     <Shell>
-      <h1 className="mb-1 font-display text-xl font-semibold">เข้าสู่ระบบ</h1>
-      <p className="mb-5 text-sm text-ink-3">ใช้รหัสพนักงานและรหัสผ่านที่ได้รับจากฝ่ายบุคคล</p>
+      <div className="mb-4 flex items-center gap-3"><img src="/me/favicon.svg" alt="" className="h-12 w-12 rounded-2xl" /><div><div className="brand-lockup"><span className="brand-hr font-display text-2xl font-bold">HR</span><span className="font-display text-sm font-semibold leading-none text-navy-800">Unified System</span></div><p className="mt-1 text-xs text-ink-3">Employee Self-Service</p></div></div>
+      <p className="mb-5 text-sm text-ink-3">เข้าสู่ระบบด้วยรหัสพนักงานและรหัสผ่านที่ได้รับจากฝ่ายบุคคล</p>
       <form onSubmit={submit} className="space-y-4">
         <label className="block"><Label>รหัสพนักงาน</Label>
           <input className="field uppercase" autoComplete="username" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} placeholder="เช่น A0123" required /></label>

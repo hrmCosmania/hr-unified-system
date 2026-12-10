@@ -10,7 +10,14 @@ const KINDS: { k: ReqKind; label: string; icon: typeof Plus }[] = [
   { k: "OT", label: "OT", icon: Timer },
   { k: "ADJ", label: "แก้เวลา", icon: ClipboardEdit },
 ];
-const COLORS = ["from-sky-500 to-brand-600", "from-leaf-500 to-emerald-700", "from-rose-400 to-rose-600", "from-violet-500 to-violet-700", "from-amber-400 to-amber-600", "from-slate-400 to-slate-600"];
+const COLORS = [
+  "bg-gradient-to-br from-cyan-50 to-sky-50 border-cyan-100",
+  "bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100",
+  "bg-gradient-to-br from-rose-50 to-pink-50 border-rose-100",
+  "bg-gradient-to-br from-violet-50 to-purple-50 border-violet-100",
+  "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100",
+  "bg-gradient-to-br from-slate-50 to-slate-100 border-slate-200",
+];
 
 function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose: () => void }) {
   const { me } = ctx;
@@ -137,20 +144,23 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; setCompose: (k: ReqK
 
   return (
     <>
-      <Header title="การลาและคำขอ" sub={`ปี ${+me.today.slice(0, 4) + 543}`} />
+      <Header title="Leave Management" sub={`จัดการวันลาและติดตามสถานะคำร้อง · ปี ${+me.today.slice(0, 4) + 543}`} />
       <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
         <section className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
           {bal.map((b, i) => (
-            <div key={b.type.code} className={`w-36 shrink-0 snap-start rounded-3xl bg-gradient-to-br p-4 text-white shadow-lg ${COLORS[i % COLORS.length]}`}>
-              <div className="truncate text-sm text-white/85">{b.type.name}</div>
-              <div className="mt-2 font-display text-3xl font-semibold">{b.left % 1 ? b.left.toFixed(1) : b.left}<span className="ml-1 text-sm font-normal text-white/80">/ {b.quota} วัน</span></div>
-              <div className="mt-1 text-[11px] text-white/80">ใช้ {b.used}{b.pending ? ` · รอ ${b.pending}` : ""}</div>
+            <div key={b.type.code} className={`w-40 shrink-0 snap-start rounded-[1.35rem] border p-4 shadow-sm ${COLORS[i % COLORS.length]}`}>
+              <div className="truncate text-sm font-semibold text-navy-800">{b.type.name}</div>
+              <div className="mt-2 font-display text-[2rem] font-semibold leading-none text-navy-900">{b.left % 1 ? b.left.toFixed(1) : b.left}<span className="ml-1 text-xs font-medium text-ink-3">วันคงเหลือ</span></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/90">
+                <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-[#48c9c7]" style={{ width: `${b.quota ? Math.min(100, (b.left / b.quota) * 100) : 0}%` }} />
+              </div>
+              <div className="mt-2 text-[11px] text-ink-2">สิทธิ์ {b.quota} · ใช้ {b.used}{b.pending ? ` · รอ ${b.pending}` : ""}</div>
             </div>
           ))}
           {!bal.length && <div className="card w-full p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
         </section>
 
-        <button className="btn btn-primary w-full py-3.5 text-base shadow-lg shadow-brand-600/20" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา</button>
+        <button className="btn btn-primary w-full rounded-[1.2rem] py-4 text-base" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา</button>
 
         <section className="card p-5">
           <div className="mb-2 flex items-center justify-between"><h2 className="font-display font-semibold">คำขอของฉัน</h2><span className="text-xs text-ink-3">{me.requests.length} รายการ</span></div>

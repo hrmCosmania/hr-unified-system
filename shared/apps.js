@@ -15,7 +15,8 @@
     { k: 'er', t: 'พนักงานสัมพันธ์', s: 'PeopleConnect ER', u: '/relations/', i: 'er', p: '/relations/' },
     { k: 'analytics', t: 'วิเคราะห์ข้อมูล HR', s: 'HR Analytics', u: '/#app=analytics', i: 'reports' },
     { k: 'docs', t: 'เอกสารอัตโนมัติ', s: 'Documents', u: '/#app=docs', i: 'documents' },
-    { k: 'org', t: 'ตั้งค่าองค์กร', s: 'ตั้งค่า · ผังองค์กร · ตำแหน่ง', u: '/#app=org', i: 'settings' }
+    { k: 'org', t: 'ตั้งค่าองค์กร', s: 'ตั้งค่า · ผังองค์กร · ตำแหน่ง', u: '/#app=org', i: 'settings' },
+    { k: 'ess', t: 'แอพพนักงาน', s: 'ลงเวลา · ลา · อนุมัติ (มือถือ)', u: '/me/', e: '📱', p: '/me/' }
   ];
   var here = (function () {
     var p = location.pathname;
@@ -32,6 +33,7 @@
     + '.hrua-a{display:flex;align-items:center;gap:9px;padding:8px;border-radius:12px;text-decoration:none;color:inherit;border:1px solid transparent}'
     + '.hrua-a:hover{background:#f1f5f9}.hrua-a.cur{background:#e8f0fe;border-color:#bfd4fb}'
     + '.hrua-a img{width:34px;height:34px;border-radius:9px;flex:none;object-fit:cover}'
+    + '.hrua-e{width:34px;height:34px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:#e0f2fe;font-size:19px}'
     + '.hrua-a b{display:block;font-size:12.5px;line-height:1.25;font-weight:650}.hrua-a span{display:block;font-size:10.5px;color:#64748b;line-height:1.3;margin-top:1px}'
     + '@media print{.hrua-fab,.hrua-pop{display:none!important}}';
   function mount() {
@@ -43,7 +45,7 @@
     var pop = document.createElement('div'); pop.className = 'hrua-pop'; pop.setAttribute('role', 'menu');
     pop.innerHTML = '<div class="hrua-h">ไปที่แอปอื่น<small>Esc ปิด</small></div><div class="hrua-g">' + APPS.map(function (a) {
       return '<a class="hrua-a' + (a.k === here ? ' cur' : '') + '" role="menuitem" href="' + a.u + '"' + (a.k === here ? ' aria-current="page"' : '') + '>'
-        + '<img src="/app-icons/' + a.i + '.png" alt="" loading="lazy"><div><b>' + a.t + '</b><span>' + a.s + '</span></div></a>';
+        + (a.i ? '<img src="/app-icons/' + a.i + '.png" alt="" loading="lazy">' : '<span class="hrua-e">' + a.e + '</span>') + '<div><b>' + a.t + '</b><span>' + a.s + '</span></div></a>';
     }).join('') + '</div>';
     var open = function (v) { pop.classList.toggle('on', v); b.setAttribute('aria-expanded', v ? 'true' : 'false'); };
     b.onclick = function (e) { e.stopPropagation(); open(!pop.classList.contains('on')); };

@@ -1,16 +1,11 @@
-import { Award, Bell, BookOpen, CalendarDays, CheckCheck, ChevronRight, Clock, Gift, GraduationCap, HeartHandshake, Timer, Wallet } from "lucide-react";
+import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, GraduationCap, HandCoins, HeartHandshake, LayoutGrid, Sprout, TrendingUp } from "lucide-react";
 import type { Ctx } from "../App";
 import { balances, dayStatus, thDate, initial } from "../lib/logic";
 import { PunchCard } from "./Attendance";
 import { RequestRow } from "./Leave";
 
-const SOON = [
-  { label: "เงินเดือน", icon: Wallet, tone: "bg-emerald-50 text-emerald-600" },
-  { label: "ผลงาน", icon: Award, tone: "bg-amber-50 text-amber-600" },
-  { label: "การเรียนรู้", icon: GraduationCap, tone: "bg-sky-50 text-sky-600" },
-  { label: "เส้นทางอาชีพ", icon: BookOpen, tone: "bg-indigo-50 text-indigo-600" },
-  { label: "สวัสดิการ", icon: HeartHandshake, tone: "bg-rose-50 text-rose-600" },
-];
+/* เมนูตามแบบ: 8 ช่อง (ไทย + อังกฤษ) — รอบแรกเปิดใช้ การลา / การมาทำงาน / อนุมัติ ที่เหลือ "เร็ว ๆ นี้" */
+type Tile = { th: string; en: string; icon: typeof Clock; tile: string; ic: string; on?: () => void; badge?: number };
 
 export function Home(ctx: Ctx) {
   const { me } = ctx;
@@ -23,27 +18,44 @@ export function Home(ctx: Ctx) {
   const late30 = Array.from({ length: 30 }, (_, i) => dayStatus(me, new Date(Date.parse(me.today) - (i + 1) * 86400000).toISOString().slice(0, 10)).status).filter((s) => s === "late").length;
   const notes = me.pendingApprovals + recent.length;
 
-  const quick = [
-    { label: "ลงเวลา", icon: Clock, tone: "bg-leaf-500/10 text-leaf-600", on: () => ctx.go("time") },
-    { label: "ขอลา", icon: CalendarDays, tone: "bg-sky-50 text-sky-600", on: () => ctx.go("leave", { new: "LEAVE" }) },
-    { label: "ขอ OT", icon: Timer, tone: "bg-violet-50 text-violet-600", on: () => ctx.go("leave", { new: "OT" }) },
-    ...(me.teamSize ? [{ label: "อนุมัติ", icon: CheckCheck, tone: "bg-rose-50 text-rose-600", on: () => ctx.go("approve"), badge: me.pendingApprovals }] : []),
+  const tiles: Tile[] = [
+    { th: "การลา", en: "Leave", icon: CalendarCheck2, tile: "bg-sky-50", ic: "text-sky-500", on: () => ctx.go("leave") },
+    { th: "การมาทำงาน", en: "Attendance", icon: Clock, tile: "bg-rose-50/70", ic: "text-brand-600", on: () => ctx.go("time") },
+    { th: "เงินเดือน", en: "Payroll", icon: HandCoins, tile: "bg-orange-50", ic: "text-amber-500" },
+    { th: "ประเมินผล", en: "Performance", icon: TrendingUp, tile: "bg-indigo-50", ic: "text-brand-600" },
+    { th: "การเรียนรู้", en: "Learning", icon: GraduationCap, tile: "bg-teal-50", ic: "text-teal-600" },
+    { th: "เส้นทางอาชีพ", en: "Career", icon: Sprout, tile: "bg-lime-50", ic: "text-leaf-600" },
+    { th: "สวัสดิการ", en: "Welfare", icon: HeartHandshake, tile: "bg-rose-50", ic: "text-rose-500" },
+    me.teamSize
+      ? { th: "อนุมัติ", en: "Approval", icon: CheckCheck, tile: "bg-violet-50", ic: "text-violet-600", on: () => ctx.go("approve"), badge: me.pendingApprovals }
+      : { th: "บริการอื่นๆ", en: "More", icon: LayoutGrid, tile: "bg-slate-100", ic: "text-brand-600" },
   ];
 
   return (
     <>
-      <header className="hero safe-t px-5 pb-20 text-white">
-        <div className="mx-auto flex max-w-md items-center gap-3 pt-2">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-white/15 font-display text-lg font-semibold ring-2 ring-white/30">{initial(me.nick || me.name)}</span>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm text-white/70">{greet} 👋</div>
-            <div className="truncate font-display text-lg font-semibold">{me.nick ? `คุณ${me.nick}` : me.name}</div>
-            <div className="truncate text-xs text-white/60">{me.position || ""}{me.dept ? ` · ${me.dept}` : ""}</div>
+      <header className="hero safe-t px-5 pb-24">
+        <div className="mx-auto max-w-md pt-2">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="brand-lockup">
+                <span className="brand-hr font-display text-[36px] font-bold tracking-tight">HR</span>
+                <span className="font-display text-[15px] font-semibold leading-[1.02] text-navy-800">Unified<br />System</span>
+              </div>
+              <div className="brand-tagline mt-1">One Platform • One Experience • A Better You</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button aria-label={`การแจ้งเตือน ${notes} รายการ`} onClick={() => ctx.go(me.pendingApprovals ? "approve" : "leave")} className="relative rounded-full bg-white/70 p-2.5 text-navy-800 shadow-sm backdrop-blur">
+                <Bell size={20} />
+                {notes > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] leading-[18px] text-white">{notes}</span>}
+              </button>
+              <button aria-label="โปรไฟล์" onClick={() => ctx.go("me")} className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-navy-800 font-display font-semibold text-white ring-2 ring-white shadow-sm">{initial(me.nick || me.name)}</button>
+            </div>
           </div>
-          <button aria-label={`การแจ้งเตือน ${notes} รายการ`} onClick={() => ctx.go(me.pendingApprovals ? "approve" : "leave")} className="relative rounded-full bg-white/10 p-2.5">
-            <Bell size={20} />
-            {notes > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] leading-[18px]">{notes}</span>}
-          </button>
+          <div className="mt-6 max-w-[72%]">
+            <div className="font-display text-base font-medium text-navy-800">{greet}</div>
+            <div className="truncate font-display text-[30px] font-bold leading-tight text-navy-900">{me.nick ? `คุณ${me.nick}` : me.name} 👋</div>
+            <div className="mt-1 text-sm text-ink-2">พร้อมเติบโตและทำงานไปด้วยกันในวันนี้</div>
+          </div>
         </div>
       </header>
 
@@ -51,13 +63,31 @@ export function Home(ctx: Ctx) {
         {!me.inPayroll && <div className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">ยังไม่พบรหัสของคุณในระบบเงินเดือน — ลงเวลาได้ แต่กะ/สิทธิ์ลาอาจไม่ถูกต้อง แจ้งฝ่ายบุคคล</div>}
         <PunchCard {...ctx} />
 
-        <section className="card grid grid-cols-4 gap-2 p-4">
-          {quick.map((q) => (
-            <button key={q.label} onClick={q.on} className="relative flex flex-col items-center gap-1.5 text-xs font-medium text-ink-2">
-              <span className={`rounded-2xl p-3 ${q.tone}`}><q.icon size={22} /></span>{q.label}
-              {!!("badge" in q && q.badge) && <span className="absolute top-0 right-2 min-w-[18px] rounded-full bg-rose-500 px-1 text-[10px] leading-[18px] text-white">{"badge" in q ? q.badge : ""}</span>}
-            </button>
-          ))}
+        <section className="grid grid-cols-4 gap-2.5">
+          {tiles.map((t) => {
+            const soon = !t.on;
+            return (
+              <button key={t.th} onClick={t.on} disabled={soon} title={soon ? "เร็ว ๆ นี้" : undefined}
+                className={`relative flex aspect-[0.88] flex-col items-center justify-end gap-1.5 rounded-[1.25rem] border border-white/90 px-1 pb-3 text-center shadow-[0_6px_18px_rgb(13_70_105/.07)] ${t.tile} ${soon ? "cursor-default opacity-90" : "transition active:scale-95"}`}>
+                <t.icon size={28} strokeWidth={1.9} className={`${t.ic} ${soon ? "opacity-60" : ""}`} />
+                <span className={`whitespace-nowrap text-[11.5px] font-medium leading-tight tracking-tight ${soon ? "text-ink-3" : "text-ink"}`}>{t.th}<br /><span className="text-[10.5px] font-normal text-ink-3">{t.en}</span></span>
+                {soon && <span className="absolute top-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/90 px-1.5 text-[9px] leading-4 font-medium text-ink-3">เร็วๆ นี้</span>}
+                {!!t.badge && <span className="absolute top-1.5 right-1.5 min-w-[18px] rounded-full bg-rose-500 px-1 text-[10px] leading-[18px] text-white">{t.badge}</span>}
+              </button>
+            );
+          })}
+        </section>
+
+        <section className="relative overflow-hidden rounded-[1.35rem] border border-white bg-gradient-to-r from-[#e7f8fb] via-white to-[#e8f2ff] px-4 py-3 shadow-[0_8px_22px_rgb(13_70_105/.06)]">
+          <div className="relative z-10 flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-brand-600 shadow-sm"><HeartHandshake size={23} /></span>
+            <div className="min-w-0">
+              <div className="font-display text-sm font-semibold text-navy-900">Your HR, Always with You</div>
+              <p className="text-xs text-ink-2">บริการ HR ที่เชื่อมโยงทุกช่วงเวลาของการทำงาน</p>
+            </div>
+            <span className="ml-auto text-brand-500"><ChevronRight size={19} /></span>
+          </div>
+          <div className="pointer-events-none absolute -right-5 -top-8 h-24 w-24 rounded-full bg-cyan-100/60 blur-2xl" />
         </section>
 
         <section className="grid grid-cols-3 gap-3">
@@ -79,17 +109,6 @@ export function Home(ctx: Ctx) {
             <div><div className="text-xs text-ink-3">วันหยุดถัดไป</div><div className="text-sm font-semibold">{upcoming.name} · {thDate(upcoming.date)}</div></div>
           </section>
         )}
-
-        <section>
-          <h2 className="mb-2 px-1 font-display font-semibold">บริการอื่น <span className="text-xs font-normal text-ink-3">· เร็ว ๆ นี้</span></h2>
-          <div className="card grid grid-cols-5 gap-1 p-3">
-            {SOON.map((s) => (
-              <div key={s.label} className="flex flex-col items-center gap-1 text-center text-[11px] text-ink-3 opacity-70" title="เร็ว ๆ นี้">
-                <span className={`rounded-2xl p-2.5 ${s.tone}`}><s.icon size={20} /></span>{s.label}
-              </div>
-            ))}
-          </div>
-        </section>
       </main>
     </>
   );

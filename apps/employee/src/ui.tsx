@@ -61,10 +61,25 @@ export function Empty({ icon, text }: { icon: ReactNode; text: string }) {
 
 export function Header({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
   return (
-    <header className="hero safe-t px-5 pb-16 text-white">
-      <div className="mx-auto flex max-w-md items-center justify-between pt-2">
-        <div><h1 className="font-display text-xl font-semibold">{title}</h1>{sub && <p className="mt-0.5 text-sm text-white/70">{sub}</p>}</div>
-        {right}
+    <header className="hero hero-sm safe-t px-5 pb-[4.35rem]">
+      <div className="mx-auto max-w-md pt-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="brand-lockup">
+              <span className="brand-hr font-display text-[32px] font-bold tracking-tight">HR</span>
+              <span className="font-display text-[14px] font-semibold leading-[1.02] text-navy-800">Unified<br />System</span>
+            </div>
+            <div className="brand-tagline mt-1">One Platform • One Experience • A Better You</div>
+          </div>
+          {right || <span className="header-status">EMPLOYEE APP</span>}
+        </div>
+        <div className="page-heading">
+          <span className="page-heading-mark" aria-hidden="true"><span className="font-display text-lg font-bold">HR</span></span>
+          <div className="min-w-0 flex-1">
+            <h1>{title}</h1>
+            {sub && <p>{sub}</p>}
+          </div>
+        </div>
       </div>
     </header>
   );

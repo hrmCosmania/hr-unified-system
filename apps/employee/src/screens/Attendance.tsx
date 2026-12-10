@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, ClipboardEdit, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
+import { AlertTriangle, CalendarDays, ClipboardEdit, Clock, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
 import {
@@ -76,29 +76,36 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
   const sh = t.st.shift;
   const locked = lockedOn(me, me.today);
   return (
-    <div className="card overflow-hidden">
-      <div className="flex items-center justify-between bg-gradient-to-r from-brand-50 to-white px-5 py-3 text-sm">
-        <span className="font-medium text-ink-2">{thDateLong(me.today)}</span>
-        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-brand-600 ring-1 ring-brand-100">
-          {isWork(sh) ? `${sh!.name || "กะ " + sh!.code} ${sh!.start}–${sh!.end}` : sh?.name || "วันหยุด"}
-        </span>
-      </div>
-      <div className="flex items-center gap-5 px-5 py-5">
-        <button onClick={p.run} disabled={!!p.busy || locked} aria-label={t.next === "in" ? "ลงเวลาเข้างาน" : "ลงเวลาออกงาน"}
-          className={`pulse flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-full text-white shadow-xl transition active:scale-95 disabled:animate-none disabled:opacity-60 ${t.next === "in" ? "bg-gradient-to-br from-leaf-500 to-leaf-600" : "bg-gradient-to-br from-brand-500 to-navy-800"}`}>
-          {p.busy ? <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/40 border-t-white" /> : <Fingerprint size={34} />}
-          <span className="mt-1 font-display text-base font-semibold">{p.busy === "gps" ? "หาตำแหน่ง…" : p.busy ? "บันทึก…" : t.next === "in" ? "Check In" : "Check Out"}</span>
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="font-display text-4xl font-semibold tabular-nums tracking-tight">{clock.hhmmss.slice(0, 5)}<span className="text-xl text-ink-3">:{clock.hhmmss.slice(6)}</span></div>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-            <div><div className="text-xs text-ink-3">เข้างาน</div><div className="font-semibold tabular-nums">{t.io.in ?? "--:--"}</div></div>
-            <div><div className="text-xs text-ink-3">ออกงาน</div><div className="font-semibold tabular-nums">{t.io.out ?? "--:--"}</div></div>
-          </div>
-          {t.st.status === "late" && <div className="mt-2 text-xs font-medium text-amber-600">สาย {t.st.lateMin} นาที</div>}
+    <div className="card punch-card">
+      <div className="today-card relative grid grid-cols-2 px-4 py-4 text-white">
+        <div className="flex min-w-0 items-center gap-2.5 pr-3">
+          <CalendarDays size={22} strokeWidth={1.7} className="shrink-0 text-white/90" />
+          <div className="min-w-0"><div className="text-[11px] text-white/70">วันทำงานวันนี้</div><div className="truncate text-sm font-semibold">{TH_DOW_S[dow(me.today)]} {thDate(me.today)}</div></div>
+        </div>
+        <div className="flex min-w-0 items-center gap-2.5 border-l border-white/20 pl-3" title={sh?.name}>
+          <Clock size={22} strokeWidth={1.7} className="shrink-0 text-white/90" />
+          <div className="min-w-0"><div className="text-[11px] text-white/70">{isWork(sh) ? "เวลาเข้างาน" : "วันนี้"}</div><div className="truncate font-display text-[15px] font-semibold tabular-nums">{isWork(sh) ? `${sh!.start}–${sh!.end}` : sh?.name || "วันหยุด"}</div></div>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 border-t border-line px-5 py-2.5 text-xs text-ink-3">
+      <div className="punch-main flex items-center gap-4 px-5 py-5">
+        <button onClick={p.run} disabled={!!p.busy || locked} aria-label={t.next === "in" ? "ลงเวลาเข้างาน" : "ลงเวลาออกงาน"}
+          className={`punch-action pulse flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-[1.7rem] text-white transition active:scale-95 disabled:animate-none disabled:opacity-60 ${t.next === "in" ? "punch-action-in" : "punch-action-out"}`}>
+          {p.busy ? <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/40 border-t-white" /> : <Fingerprint size={32} />}
+          <span className="mt-1 font-display text-sm font-semibold">{p.busy === "gps" ? "หาตำแหน่ง…" : p.busy ? "บันทึก…" : t.next === "in" ? "Check In" : "Check Out"}</span>
+          <span className="text-[10px] text-white/80">แตะเพื่อลงเวลา</span>
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium text-ink-3">เวลาปัจจุบัน</div>
+          <div className="font-display text-[2.35rem] font-semibold leading-tight tracking-tight text-navy-900 tabular-nums">{clock.hhmmss.slice(0, 5)}<span className="text-base text-ink-3">:{clock.hhmmss.slice(6)}</span></div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+            <div className="rounded-xl bg-[#eef9f7] px-2.5 py-2"><div className="text-[10px] text-ink-3">เข้างาน</div><div className="font-semibold text-navy-900 tabular-nums">{t.io.in ?? "--:--"}</div></div>
+            <div className="rounded-xl bg-[#eff6fc] px-2.5 py-2"><div className="text-[10px] text-ink-3">ออกงาน</div><div className="font-semibold text-navy-900 tabular-nums">{t.io.out ?? "--:--"}</div></div>
+          </div>
+          {t.st.status === "late" && <div className="mt-2 text-xs font-semibold text-amber-600">สาย {t.st.lateMin} นาที</div>}
+          {t.st.status === "ontime" && <div className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-leaf-600">✓ ลงเวลาเรียบร้อยแล้ว</div>}
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 border-t border-line bg-[#f8fbfd] px-5 py-2.5 text-xs text-ink-3">
         <MapPin size={14} />
         {locked ? "รอบนี้ปิดแล้ว ลงเวลาผ่านแอพไม่ได้" : me.sites.length ? `ลงเวลาได้ที่: ${me.sites.map((s) => s.name).join(", ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
       </div>
@@ -122,7 +129,7 @@ export function Attendance(ctx: Ctx) {
 
   return (
     <>
-      <Header title="ลงเวลาทำงาน" sub="Attendance" />
+      <Header title="Attendance" sub="ลงเวลาเข้า-ออกงาน และดูประวัติการทำงาน" />
       <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
         <PunchCard {...ctx} />
 

@@ -72,7 +72,7 @@ export default function App() {
 
   return (
     <ToastHost>
-      <div className="min-h-dvh pb-24">
+      <div className="min-h-dvh pb-28">
         {DEMO && <div className="sticky top-0 z-40 bg-amber-400 py-1 text-center text-xs font-semibold text-navy-900">โหมดตัวอย่าง — ข้อมูลสมมติ ไม่บันทึกจริง</div>}
         {tab === "home" && <Home {...ctx} />}
         {tab === "time" && <Attendance {...ctx} />}
@@ -80,16 +80,16 @@ export default function App() {
         {tab === "approve" && <Approvals {...ctx} />}
         {tab === "me" && <Profile {...ctx} />}
       </div>
-      <nav className="safe-b fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur" aria-label="เมนูหลัก">
-        <div className="mx-auto flex max-w-md">
+      <nav className="app-nav safe-b fixed inset-x-0 bottom-0 z-40 px-2 pt-2" aria-label="เมนูหลัก">
+        <div className="mx-auto flex max-w-md gap-1">
           {nav.map((n) => {
             const on = tab === n.key, I = n.icon;
             return (
               <button key={n.key} onClick={() => setTab(n.key)} aria-current={on ? "page" : undefined}
-                className={`relative flex flex-1 flex-col items-center gap-0.5 pt-2.5 pb-1 text-[11px] font-medium ${on ? "text-brand-600" : "text-ink-3"}`}>
-                <I size={22} strokeWidth={on ? 2.3 : 1.8} />
-                {n.label}
-                {!!n.badge && <span className="absolute top-1.5 left-1/2 ml-2 min-w-[18px] rounded-full bg-rose-500 px-1 text-[10px] leading-[18px] text-white">{n.badge}</span>}
+                className="nav-item">
+                <I size={23} strokeWidth={on ? 2.5 : 1.8} />
+                <span className="truncate">{n.label}</span>
+                {!!n.badge && <span className="absolute right-[22%] top-0 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white shadow-sm">{n.badge}</span>}
               </button>
             );
           })}

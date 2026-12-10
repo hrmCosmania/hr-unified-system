@@ -32,11 +32,11 @@ export function Approvals(ctx: Ctx) {
 
   return (
     <>
-      <Header title="อนุมัติคำขอ" sub={`ทีมของคุณ ${ctx.me.teamSize} คน · แจ้งฝ่ายบุคคลอัตโนมัติ`} />
+      <Header title="Team Approval" sub={`อนุมัติคำขอของทีม · สมาชิก ${ctx.me.teamSize} คน`} />
       <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
-        <div className="card grid grid-cols-3 gap-1 p-1.5">
+        <div className="card grid grid-cols-3 gap-1.5 p-1.5">
           {([["PENDING", `รออนุมัติ (${pending.length})`], ["DONE", "พิจารณาแล้ว"], ["TEAM", "สมาชิก"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setView(k)} className={`rounded-2xl py-2 text-sm font-semibold ${view === k ? "bg-brand-600 text-white" : "text-ink-3"}`}>{l}</button>
+            <button key={k} onClick={() => setView(k)} className={`rounded-xl py-2.5 text-sm font-semibold transition ${view === k ? "bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-sm" : "text-ink-3 hover:bg-canvas"}`}>{l}</button>
           ))}
         </div>
         {!team ? <Spinner /> : view === "TEAM" ? (
@@ -68,7 +68,7 @@ export function Approvals(ctx: Ctx) {
                 {r.status === "PENDING" && (
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button className="btn bg-rose-50 text-rose-700" onClick={() => { setOpen(r); setNote(""); }}><X size={18} />ไม่อนุมัติ</button>
-                    <button className="btn bg-leaf-600 text-white" disabled={busy} onClick={() => decide(r, true)}><Check size={18} />อนุมัติ</button>
+                    <button className="btn bg-gradient-to-r from-leaf-500 to-leaf-600 text-white shadow-sm" disabled={busy} onClick={() => decide(r, true)}><Check size={18} />อนุมัติ</button>
                   </div>
                 )}
                 {r.status !== "PENDING" && r.decidedBy && <div className="mt-2 text-xs text-ink-3">โดย {r.decidedBy}{r.decidedAt ? ` · ${thDate(r.decidedAt.slice(0, 10))}` : ""}{r.decideNote ? ` · “${r.decideNote}”` : ""}</div>}

@@ -30,14 +30,23 @@ export function Profile(ctx: Ctx) {
   };
   return (
     <>
-      <Header title="โปรไฟล์" sub="Employee Profile" />
+      <Header title="Employee Profile" sub="ประวัติและข้อมูลส่วนบุคคลของคุณ" />
       <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
-        <section className="card flex flex-col items-center p-6 text-center">
-          <span className="grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-navy-800 font-display text-3xl font-semibold text-white">{initial(me.nick || me.name)}</span>
-          <h2 className="mt-3 font-display text-lg font-semibold">{me.name}{me.nick ? ` (${me.nick})` : ""}</h2>
-          <p className="text-sm text-ink-3">{me.position || "–"}</p>
+        <section className="relative overflow-hidden rounded-[1.55rem] border border-white bg-gradient-to-br from-[#0c497c] via-[#087fa5] to-[#04aeb9] p-5 text-white shadow-[0_14px_32px_rgb(0_95_135/.2)]">
+          <div className="relative z-10 flex items-center gap-4">
+            <span className="grid h-[4.6rem] w-[4.6rem] shrink-0 place-items-center rounded-full border-[3px] border-white/80 bg-white/15 font-display text-3xl font-semibold text-white shadow-inner">{initial(me.nick || me.name)}</span>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-white/75">EMPLOYEE PROFILE</div>
+              <h2 className="mt-1 truncate font-display text-xl font-semibold">{me.name}{me.nick ? ` (${me.nick})` : ""}</h2>
+              <p className="mt-0.5 truncate text-sm text-white/85">{me.position || "–"}</p>
+              <span className="mt-2 inline-flex rounded-full bg-white/15 px-3 py-1 text-[11px] font-medium text-white/95">{me.company || "พนักงาน"} · {me.code}</span>
+            </div>
+          </div>
+          <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full border-[22px] border-white/10" />
+          <div className="pointer-events-none absolute -bottom-16 right-16 h-36 w-36 rounded-full bg-cyan-300/20 blur-2xl" />
         </section>
-        <section className="card divide-y divide-line px-5">
+        <section className="card divide-y divide-line px-5 py-1">
+          <div className="pb-2 pt-4 font-display text-base font-semibold text-navy-900">ข้อมูลการทำงาน</div>
           {rows.map(([I, k, v]) => (
             <div key={k} className="flex items-start gap-3 py-3"><I size={18} className="mt-0.5 shrink-0 text-ink-3" /><div className="min-w-0"><div className="text-xs text-ink-3">{k}</div><div className="text-sm">{v}</div></div></div>
           ))}
