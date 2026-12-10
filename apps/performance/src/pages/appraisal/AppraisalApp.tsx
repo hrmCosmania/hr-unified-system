@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { CircleCheck, TriangleExclamationPoint } from "lucide-react";
+import { announceOnline } from "../../lib/presence";
 import { DEMO, getAnnualApi, type AnnualItem, type AnnualMe } from "../../lib/annual";
 import { cx } from "../../components/ui";
 import { ChangePasswordScreen, LoginScreen } from "./AuthScreens";
@@ -63,6 +64,13 @@ export default function AppraisalApp() {
     }
   }, [api]);
   useEffect(() => { start(); }, [start]);
+
+  // แจ้งสถานะออนไลน์ให้ HR เห็น (เฉพาะตอนเข้าหน้าใช้งานจริง)
+  const meCode = me?.code;
+  useEffect(() => {
+    if (phase !== "ready" || !meCode || DEMO) return;
+    return announceOnline(meCode);
+  }, [phase, meCode]);
 
   const logout = useCallback(async () => {
     try { await api.logout(); } catch { /* ignore */ }

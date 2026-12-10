@@ -3,6 +3,8 @@ import { Copy, ExternalLink, KeyRound, RefreshCw, TriangleExclamationPoint, User
 import { Button, Card, CardTitle, Empty, Modal } from "../../components/ui";
 import { inRound, overallStatus, formOf, resignedEvaluators, type AccountResult, type AccountRow } from "../../lib/annualHr";
 import { fmtDate } from "../appraisal/helpers";
+import { DEMO } from "../../lib/annual";
+import { watchOnline, type OnlineMap } from "../../lib/presence";
 import { nameLabel, useHr } from "./ctx";
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e));
@@ -21,6 +23,8 @@ export default function AccountsTab() {
     catch (e) { setAccounts(null); setErr(/Could not find the function/i.test(msgOf(e)) ? "ยังไม่ได้ติดตั้งส่วนฐานข้อมูลของบัญชีผู้ประเมิน (appraisal_setup.sql)" : msgOf(e)); }
   }, [api]);
   useEffect(() => { refresh(); }, [refresh]);
+  const [online, setOnline] = useState<OnlineMap>(new Map());
+  useEffect(() => (DEMO ? undefined : watchOnline(setOnline)), []);
 
   const evaluators = useMemo(() => {
     const m = new Map<string, { code: string; first: number; second: number; done: number }>();
@@ -76,7 +80,10 @@ export default function AccountsTab() {
 
       <Card className="overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-3">
-          <h3 className="font-display text-[15px] font-semibold text-ink">ผู้ประเมินและบัญชี ({evaluators.length} คน)</h3>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="font-display text-[15px] font-semibold text-ink">ผู้ประเมินและบัญชี ({evaluators.length} คน)</h3>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-good-bg px-2.5 py-0.5 text-xs text-[#087a08]" title="เปิดหน้าผู้ประเมินค้างอยู่ตอนนี้"><span className="h-2 w-2 rounded-full bg-[#12b312]" />ออนไลน์ตอนนี้ {evaluators.filter((e) => online.has(e.code.toUpperCase())).length} คน</span>
+          </div>
           <div className="flex gap-2">
             <Button size="sm" disabled={!accounts || missing.length === 0 || !!busy} onClick={() => setConfirm({ action: "create", codes: missing.map((e) => e.code) })}><UserPlus size={14} />สร้างบัญชีที่ยังไม่มี ({missing.length})</Button>
             <Button size="sm" variant="secondary" disabled={!!busy} onClick={refresh}><RefreshCw size={14} />รีเฟรช</Button>
@@ -92,11 +99,11 @@ export default function AccountsTab() {
               const a = acc.get(e.code);
               return (
                 <tr key={e.code} className="border-t border-line">
-                  <td className="px-5 py-2.5"><div className="font-medium text-ink">{nameOf(e.code)}{gone.has(e.code) && <span className="ml-1.5 rounded-full bg-crit-bg px-2 py-0.5 text-[11px] text-crit">ลาออกแล้ว</span>}</div><div className="text-xs text-ink-3">User: {e.code}</div></td>
+                  <td className="px-5 py-2.5"><div className="font-medium text-ink">{online.has(e.code.toUpperCase()) && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#12b312] align-middle" title="ออนไลน์อยู่ตอนนี้" />}{nameOf(e.code)}{gone.has(e.code) && <span className="ml-1.5 rounded-full bg-crit-bg px-2 py-0.5 text-[11px] text-crit">ลาออกแล้ว</span>}</div><div className="text-xs text-ink-3">User: {e.code}</div></td>
                   <td className="px-3 py-2.5 text-center">{e.first + e.second}{e.second ? <small className="text-ink-3" title="เป็นผู้ประเมินคนที่ 2"> (คนที่ 2: {e.second})</small> : null}</td>
                   <td className="px-3 py-2.5 text-center">{e.done}</td>
                   <td className="px-3 py-2.5">{status(e.code)}</td>
-                  <td className="px-3 py-2.5 text-ink-2">{a?.last_sign_in_at ? fmtDate(a.last_sign_in_at) : "—"}</td>
+                  <td className="px-3 py-2.5 text-ink-2">{online.has(e.code.toUpperCase()) ? <span className="font-medium text-[#087a08]">ออนไลน์อยู่ตอนนี้{online.get(e.code.toUpperCase()) ? <small className="ml-1 font-normal text-ink-3">ตั้งแต่ {new Date(online.get(e.code.toUpperCase())!).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</small> : null}</span> : a?.last_sign_in_at ? fmtDate(a.last_sign_in_at) : "—"}</td>
                   <td className="px-3 py-2.5 text-right">
                     {accounts && gone.has(e.code) ? <span className="text-xs text-crit">เปลี่ยนผู้ประเมินที่แท็บ ผู้ประเมิน & ความคืบหน้า</span> : accounts && (a
                       ? <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setConfirm({ action: "reset", codes: [e.code] })}><KeyRound size={14} />คืนค่ารหัสผ่าน</Button>
