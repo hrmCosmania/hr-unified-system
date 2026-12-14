@@ -54,13 +54,17 @@
           { key: 'code', label: 'พนักงาน', sv: (r) => r.emp.code, render: (r) => UI.empCell(r.emp) },
           { key: 'dept', label: 'แผนก', sv: (r) => r.emp.dept, render: (r) => esc(r.emp.dept) },
           { key: 'sched', label: 'วันตามกะ', align: 'r', sv: (r) => r.x.sched, render: (r) => r.x.sched },
-          { key: 'present', label: 'มาทำงาน', align: 'r', sv: (r) => r.x.present, render: (r) => U.num(r.x.present, 1) },
+          { key: 'present', label: 'วันมาทำงาน', align: 'r', sv: (r) => r.x.present, render: (r) => U.num(r.x.present, r.x.present % 1 ? 1 : 0) },
           { key: 'work', label: 'ชม.ทำงาน', align: 'r', sv: (r) => r.x.work, render: (r) => U.hrs(r.x.work) },
-          { key: 'absent', label: 'ขาด', align: 'r', sv: (r) => r.x.absent, render: (r) => U.num(r.x.absent, 1) },
-          { key: 'late', label: 'สาย ครั้ง/นาที', align: 'r', sv: (r) => r.x.lateMin, render: (r) => `${r.x.lateCnt} / ${r.x.lateMin}` },
-          { key: 'early', label: 'กลับก่อน ครั้ง/นาที', align: 'r', sv: (r) => r.x.earlyMin, render: (r) => `${r.x.earlyCnt} / ${r.x.earlyMin}` },
-          { key: 'leave', label: 'ลา (วัน)', align: 'r', sv: (r) => r.x.leaveDays, render: (r) => U.num(r.x.leaveDays, 1) },
-          { key: 'ot', label: 'OT รวม (ชม.)', align: 'r', sv: (r) => r.x.ot, render: (r) => U.hrs(r.x.ot) },
+          { key: 'lateCnt', label: 'สาย (ครั้ง)', align: 'r', sv: (r) => r.x.lateCnt, render: (r) => r.x.lateCnt || '' },
+          { key: 'lateMin', label: 'สาย (นาที)', align: 'r', sv: (r) => r.x.lateMin, render: (r) => r.x.lateMin || '' },
+          { key: 'earlyCnt', label: 'กลับก่อน (ครั้ง)', align: 'r', sv: (r) => r.x.earlyCnt, render: (r) => r.x.earlyCnt || '' },
+          { key: 'earlyMin', label: 'กลับก่อน (นาที)', align: 'r', sv: (r) => r.x.earlyMin, render: (r) => r.x.earlyMin || '' },
+          { key: 'absent', label: 'ขาดงาน (วัน)', align: 'r', sv: (r) => r.x.absent, render: (r) => (r.x.absent ? `<b style="color:var(--bad)">${U.num(r.x.absent, r.x.absent % 1 ? 1 : 0)}</b>` : '') },
+          ...s.leaveTypes.map((l) => ({ key: 'lv_' + l.code, label: esc(l.name) + ' (วัน)', align: 'r', sv: (r) => r.x.leave[l.code] || 0, render: (r) => (r.x.leave[l.code] ? U.num(r.x.leave[l.code], r.x.leave[l.code] % 1 ? 1 : 0) : '') })),
+          { key: 'leave', label: 'รวมลา (วัน)', align: 'r', sv: (r) => r.x.leaveDays, render: (r) => (r.x.leaveDays ? U.num(r.x.leaveDays, r.x.leaveDays % 1 ? 1 : 0) : '') },
+          { key: 'ot', label: 'OT รวม (ชม.)', align: 'r', sv: (r) => r.x.ot, render: (r) => (r.x.ot ? `<b>${U.hrs(r.x.ot)}</b>` : '') },
+          ...['ot1', 'ot15', 'ot2', 'ot3'].map((k, n) => ({ key: k, label: `OT ${['1', '1.5', '2', '3'][n]}× (ชม.)`, align: 'r', sv: (r) => r.x[k], render: (r) => (r.x[k] ? U.hrs(r.x[k]) : '') })),
           { key: 'inc', label: 'ไม่สมบูรณ์', align: 'r', sv: (r) => r.x.inc, render: (r) => r.x.inc || '' },
         ];
         csvCols = [
@@ -69,6 +73,7 @@
           { label: 'ขาดงาน(วัน)', get: (r) => r.x.absent }, { label: 'สาย(ครั้ง)', get: (r) => r.x.lateCnt }, { label: 'สาย(นาที)', get: (r) => r.x.lateMin },
           { label: 'กลับก่อน(ครั้ง)', get: (r) => r.x.earlyCnt }, { label: 'กลับก่อน(นาที)', get: (r) => r.x.earlyMin }, { label: 'ลา(วัน)', get: (r) => r.x.leaveDays },
           { label: 'OT 1x(ชม.)', get: (r) => U.r2(r.x.ot1 / 60) }, { label: 'OT 1.5x(ชม.)', get: (r) => U.r2(r.x.ot15 / 60) }, { label: 'OT 2x(ชม.)', get: (r) => U.r2(r.x.ot2 / 60) }, { label: 'OT 3x(ชม.)', get: (r) => U.r2(r.x.ot3 / 60) },
+          ...s.leaveTypes.map((l) => ({ label: `${l.name}(วัน)`, get: (r) => r.x.leave[l.code] || 0 })),
           { label: 'ไม่สมบูรณ์(รายการ)', get: (r) => r.x.inc },
         ];
       } else {
@@ -125,7 +130,11 @@
         if (q && !`${e.code} ${e.name}`.toLowerCase().includes(q)) return false;
         return true;
       });
-      const t = new UI.DataTable({ pageSize: 50, compact: true, columns: cols, sortKey: s6.view === 'summary' ? 'code' : 'd', onRow: (r) => UI.timecard(empOf(r).id), rowClass: (r) => (r.type && r.type !== 'WORK' && r.st !== 'HOLIDAY_WORK' ? 'row-off' : '') });
+      const sumFoot = s6.view === 'summary' ? (rs) => {
+        const S = (f) => rs.reduce((a, r) => a + (f(r) || 0), 0), n1 = (v) => U.num(v, v % 1 ? 1 : 0);
+        return `<tr><td colspan="2"><b>รวม ${U.num(rs.length)} คน</b></td><td class="r"><b>${U.num(S((r) => r.x.sched))}</b></td><td class="r"><b>${n1(S((r) => r.x.present))}</b></td><td class="r"><b>${U.hrs(S((r) => r.x.work))}</b></td><td class="r"><b>${U.num(S((r) => r.x.lateCnt))}</b></td><td class="r"><b>${U.num(S((r) => r.x.lateMin))}</b></td><td class="r"><b>${U.num(S((r) => r.x.earlyCnt))}</b></td><td class="r"><b>${U.num(S((r) => r.x.earlyMin))}</b></td><td class="r"><b>${n1(S((r) => r.x.absent))}</b></td>${s.leaveTypes.map((l) => `<td class="r"><b>${n1(S((r) => r.x.leave[l.code]))}</b></td>`).join('')}<td class="r"><b>${n1(S((r) => r.x.leaveDays))}</b></td><td class="r"><b>${U.hrs(S((r) => r.x.ot))}</b></td>${['ot1', 'ot15', 'ot2', 'ot3'].map((k) => `<td class="r"><b>${U.hrs(S((r) => r.x[k]))}</b></td>`).join('')}<td class="r"><b>${U.num(S((r) => r.x.inc))}</b></td></tr>`;
+      } : undefined;
+      const t = new UI.DataTable({ pageSize: 50, compact: true, footer: sumFoot, columns: cols, sortKey: s6.view === 'summary' ? 'code' : 'd', onRow: (r) => UI.timecard(empOf(r).id), rowClass: (r) => (r.type && r.type !== 'WORK' && r.st !== 'HOLIDAY_WORK' ? 'row-off' : '') });
       t.setRows(rows);
       el.querySelector('[data-tbl]').appendChild(t.el);
 
