@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Eye, EyeOff, HandCoins, Wallet } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
-import { baht, thDate, thMonth, type Slip, type SlipSummary } from "../lib/logic";
+import { baht, thDate, thMonth, type Slip, type SlipSummary, type TaxInfo } from "../lib/logic";
 import { Empty, Header, Spinner, useToast } from "../ui";
 
 /* สลิปเงินเดือน: ตัวเลขถูกซ่อนไว้ก่อน (กันคนข้างๆ เห็นบนหน้าจอ) แตะรูปตาเพื่อเปิดดู
@@ -80,6 +80,7 @@ function Detail({ slip, shown }: { slip: Slip; shown: boolean }) {
       </div>
       <Block title="รายได้" lines={slip.earn} total={slip.gross} totalLabel="รวมเงินได้" shown={shown} />
       <Block title="รายละเอียดเงินหัก" lines={slip.deductions} total={slip.totalDed} totalLabel="รวมรายการหัก" shown={shown} />
+      {slip.tax && <TaxBlock t={slip.tax} shown={shown} />}
       <div className="grid grid-cols-2 gap-2 text-center text-xs">
         <div className="rounded-2xl border border-line p-2.5"><div className="text-ink-3">ยอดหักประกันสังคม</div><div className="mt-0.5 font-display text-base font-semibold text-ink">{mask(shown, baht(sso))}</div></div>
         <div className="rounded-2xl border border-line p-2.5"><div className="text-ink-3">รวมเงินหักทั้งหมด</div><div className="mt-0.5 font-display text-base font-semibold text-ink">{mask(shown, baht(slip.totalDed))}</div></div>
@@ -102,6 +103,43 @@ function Detail({ slip, shown }: { slip: Slip; shown: boolean }) {
       )}
       <p className="text-[11px] text-ink-3">ข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ · สงสัยรายการใด สอบถามฝ่ายบุคคล/เงินเดือน</p>
     </div>
+  );
+}
+
+function TaxBlock({ t, shown }: { t: TaxInfo; shown: boolean }) {
+  const n = (v?: number) => mask(shown, baht(v ?? 0));
+  const rows: [string, string][] = [];
+  const add = (label: string, v?: number, show = true) => { if (show && v !== undefined && v !== null) rows.push([label, n(v)]); };
+  if (t.method === "YTD" || t.method === "TRUEUP") {
+    const tu = t.method === "TRUEUP";
+    add("เงินได้สะสมก่อนงวดนี้", t.priorIncome, !!t.priorIncome);
+    add("เงินได้ประจำงวดนี้" + (tu ? "" : ` (คิด ${(t.left ?? 0) + 1} เดือน)`), t.regular);
+    add("เงินได้ไม่ประจำงวดนี้ (OT โบนัส ฯลฯ)", t.irregular, !!t.irregular);
+    add(tu ? "เงินได้ทั้งปีจริง" : "ประมาณการเงินได้ทั้งปี", t.annualIncome);
+    add("ค่าลดหย่อนทั้งปี (รวมประกันสังคม/กองทุน)", t.allowances);
+    add("ภาษีทั้งปี", t.annualTaxAll);
+    add("ภาษีที่หักไปแล้วก่อนงวดนี้", t.priorTax);
+  } else {
+    add("เงินได้ประจำต่อเดือน", t.regular);
+    add("เงินได้ไม่ประจำเดือนนี้ (OT โบนัส ฯลฯ)", t.irregular, !!t.irregular);
+    add("ประมาณการเงินได้ทั้งปี (× 12)", t.regular !== undefined ? t.regular * 12 : undefined);
+    add("ค่าลดหย่อนทั้งปี (รวมประกันสังคม/กองทุน)", t.allowances);
+    add("เงินได้สุทธิทั้งปี (หลังหักค่าใช้จ่าย)", t.annualNet);
+    add("ภาษีทั้งปี ÷ 12", t.annualTax !== undefined ? t.annualTax / 12 : undefined);
+    add("ภาษีส่วนเพิ่มของเงินได้ไม่ประจำ", t.irrTax, !!t.irrTax);
+  }
+  add("เงินได้ที่ไม่คิดภาษี", t.nonTaxEarn, !!t.nonTaxEarn);
+  add("เงินหักก่อนภาษี", t.taxDed, !!t.taxDed);
+  return (
+    <section>
+      <h3 className="mb-1.5 font-display font-semibold text-ink">รายละเอียดการหักภาษี</h3>
+      <ul className="divide-y divide-line rounded-2xl border border-line text-xs">
+        {t.taxIncome !== undefined && <li className="flex justify-between gap-3 px-3 py-2"><span className="text-ink-2">เงินได้ที่นำมาคิดภาษีงวดนี้</span><span className="font-medium">{n(t.taxIncome)}</span></li>}
+        {rows.map(([l, v], i) => <li key={i} className="flex items-start justify-between gap-3 px-3 py-2"><span className="text-ink-2">{l}</span><span className="shrink-0 font-medium">{v}</span></li>)}
+        <li className="flex justify-between bg-canvas px-3 py-2 text-sm font-semibold"><span>ภาษีหัก ณ ที่จ่ายงวดนี้</span><span>{n(t.tax)}</span></li>
+      </ul>
+      {t.method === "TRUEUP" && <p className="mt-1 text-[11px] text-ink-3">งวดนี้เป็นการปรับภาษีปลายปี: ภาษีงวดนี้ = ภาษีทั้งปี − ภาษีที่หักไปแล้ว</p>}
+    </section>
   );
 }
 

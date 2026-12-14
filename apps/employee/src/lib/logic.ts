@@ -197,6 +197,12 @@ export interface Slip {
   earn: SlipLine[]; deductions: SlipLine[]; gross: number; totalDed: number; net: number;
   time: { sched: number; present: number; absent: number; leaveDays: number; lateCnt?: number; lateMin?: number } | null;
   ytd: { gross: number; tax: number; sso: number; pvd: number; net: number; months: number };
+  tax?: TaxInfo;
+}
+export interface TaxInfo {
+  tax: number; taxIncome?: number; method?: "ANNUAL12" | "YTD" | "TRUEUP"; regular?: number; irregular?: number; nonTaxEarn?: number; taxDed?: number;
+  allowances?: number; annualNet?: number; annualTax?: number; irrTax?: number;
+  left?: number; annualIncome?: number; annualTaxAll?: number; priorIncome?: number; priorTax?: number; prevIncome?: number; prevTax?: number;
 }
 export const baht = (n: number | string) => (+n || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** "2026-11" → "พฤศจิกายน 2569" */

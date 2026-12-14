@@ -57,6 +57,7 @@ await pg.exec(read('supabase/migrations/20261214000300_ess_shift_change.sql'));
 await pg.exec(read('supabase/migrations/20261214000400_ess_punch_anywhere.sql'));
 await pg.exec(read('supabase/migrations/20261214000600_ess_punch_anywhere_by_employee.sql'));
 await pg.exec(read('supabase/migrations/20261214000700_ess_payslip_preview.sql'));
+await pg.exec(read('supabase/migrations/20261214000800_ess_payslip_tax.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -219,7 +220,7 @@ await as(U1);
 const eidT = (await j('select public.ess_ctx()')).eid, eidX = (await (async () => { await as(UX); return (await j('select public.ess_ctx()')).eid; })());
 const slipRow = (e, name, net) => ({ e, code: e === eidT ? 'T001' : 'X001', name, dept: 'บัญชี', position: 'เจ้าหน้าที่', bank: 'KBank', acct: '123-4-56789-0',
   earn: [{ code: 'BASE', name: 'เงินเดือน', amount: net + 500 }], deductions: [{ code: 'SSO', name: 'ประกันสังคม', amount: 500 }],
-  gross: net + 500, totalDed: 500, net, tax: 100, sso: 500, pvd: 0, time: { sched: 22, present: 22, absent: 0, leaveDays: 0 } });
+  gross: net + 500, totalDed: 500, net, tax: 100, taxIncome: net + 500, taxCalc: { method: 'ANNUAL12', regular: net + 500, irregular: 0, allowances: 90000, annualNet: 50000, annualTax: 1200, irrTax: 0, pending: ['x'], secret: 1 }, sso: 500, pvd: 0, time: { sched: 22, present: 22, absent: 0, leaveDays: 0 } });
 const mkRun = (pk, status, payDate, base) => put('pay_run:' + pk, { pk, status, payDate, rows: [slipRow(eidT, 'พนักงาน ทดสอบ', base), slipRow(eidX, 'คนอื่น', base * 2)] });
 await mkRun('2026-08', 'APPROVED', shift(today, -40), 10000);
 await mkRun('2026-09', 'APPROVED', shift(today, -10), 11000);
@@ -231,6 +232,7 @@ ok(lst.length === 2 && lst[0].pk === '2026-09' && lst[1].pk === '2026-08', 'pays
 ok(+lst[0].net === 11000, 'payslip list shows my own net');
 const sl = await j(`select public.ess_payslip('2026-09')`);
 ok(sl.name === 'พนักงาน ทดสอบ' && +sl.net === 11000 && sl.earn.length === 1 && sl.deductions.length === 1, 'payslip detail is mine');
+ok(sl.tax && +sl.tax.tax === 100 && sl.tax.method === 'ANNUAL12' && +sl.tax.annualTax === 1200 && !('secret' in sl.tax) && !('pending' in sl.tax), 'tax breakdown is passed through (whitelisted keys only): ' + JSON.stringify(sl.tax));
 ok(sl.acct === '•••-•-•••89-0', 'bank account masked the same way as Payroll: ' + sl.acct);
 ok(+sl.ytd.months === 2 && +sl.ytd.net === 21000 && +sl.ytd.tax === 200, 'year-to-date counts approved runs up to this period: ' + JSON.stringify(sl.ytd));
 ok(!JSON.stringify(sl).includes('คนอื่น') && !JSON.stringify(lst).includes('22000'), 'no other employee data in the payslip');
