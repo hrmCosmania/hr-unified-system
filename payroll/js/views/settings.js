@@ -290,6 +290,9 @@
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('calculator', 18)} อัตราค่าจ้าง (สำหรับประมาณการ)</h3></div><div class="form-grid">
           ${num('monthDivisor', 'หารเงินเดือนเป็นรายวันด้วย', 'ตามกฎหมายแรงงานใช้ 30', 'วัน')}
           ${num('hoursPerDay', 'ชั่วโมงทำงานต่อวัน', '', 'ชม.')}
+          <label class="field full"><span class="lbl">พนักงานรายวันทำงานวันนักขัตฤกษ์ (ในเวลากะ)</span><select class="input" name="holidayDailyRate">
+            <option value="1" ${+S.holidayDailyRate === 1 ? 'selected' : ''}>ค่าจ้างวันหยุด 1 เท่า + ค่าทำงานอีก 1 เท่า (รวม 2 เท่า)</option>
+            <option value="2" ${+S.holidayDailyRate !== 1 ? 'selected' : ''}>ค่าจ้างวันหยุด 1 เท่า + ค่าทำงานอีก 2 เท่า (รวม 3 เท่า)</option></select></label>
           <label class="field full"><span class="lbl">พนักงานรายเดือนเข้า/ออกระหว่างงวด คิดเงินเดือนตามสัดส่วน</span><select class="input" name="prorateBy">
             <option value="CAL" ${S.prorateBy !== 'DIV' ? 'selected' : ''}>เงินเดือน × วันที่อยู่ในสภาพการจ้าง ÷ วันปฏิทินของงวด</option>
             <option value="DIV" ${S.prorateBy === 'DIV' ? 'selected' : ''}>เงินเดือน ÷ ${esc(S.monthDivisor || 30)} × วันที่อยู่ในสภาพการจ้าง (ไม่เกินเงินเดือน)</option></select></label>
@@ -297,7 +300,7 @@
           <label class="check full"><input type="checkbox" name="deductEarly" ${S.deductEarly ? 'checked' : ''}> หักค่าจ้างตามเวลาที่กลับก่อน</label></div></div>
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('info', 18)} อัตรา OT ตามกฎหมายแรงงาน</h3></div>
           <div class="kv"><span>ทำงานเกินเวลาในวันทำงาน</span><span>1.5 เท่า</span><span>ทำงานในวันหยุด (ลูกจ้างรายเดือน)</span><span>1 เท่า (เพิ่มจากเงินเดือน)</span>
-          <span>ทำงานในวันหยุด (ลูกจ้างรายวัน)</span><span>2 เท่า</span><span>ทำงานเกินเวลาในวันหยุด</span><span>3 เท่า</span></div>
+          <span>ทำงานในวันหยุดประจำสัปดาห์ (ลูกจ้างรายวัน)</span><span>2 เท่า</span><span>ทำงานในวันนักขัตฤกษ์ (ลูกจ้างรายวัน)</span><span>${+S.holidayDailyRate === 1 ? '1 เท่า' : '2 เท่า'} (เพิ่มจากค่าจ้างวันหยุด)</span><span>ทำงานเกินเวลาในวันหยุด</span><span>3 เท่า</span></div>
           <p class="muted" style="font-size:12.5px">การมาสาย: ถ้าสายไม่เกินเวลาผ่อนผันของกะ ไม่นับสาย ถ้าเกินนับเต็มจำนวนนาที — ตั้งเวลาผ่อนผันได้ที่ "ประกาศกะ > ข้อมูลกะ"</p></div>
       </div><div class="row" style="justify-content:flex-end"><button class="btn primary" data-save>${UI.icon('check', 16)} บันทึกกฎการคำนวณ</button></div>`;
       body.querySelector('[data-save]').addEventListener('click', () => {

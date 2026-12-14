@@ -6,7 +6,7 @@
   const KEY = 'payroll-full-loop/v1';
 
   // ตัดค่าเริ่มต้นออกก่อนบันทึก เพื่อลดขนาดข้อมูล
-  const CALC_DEF = { code: '', type: 'WORK', adj: '', st: 'NORMAL', late: 0, early: 0, work: 0, absent: 0, leave: 0, lt: '', lpart: '', ot1: 0, ot15: 0, ot2: 0, ot3: 0, inc: '', pend: 0, in: null, out: null, ps: null, pe: null };
+  const CALC_DEF = { code: '', type: 'WORK', adj: '', st: 'NORMAL', late: 0, early: 0, work: 0, absent: 0, leave: 0, lt: '', lt2: '', lpart: '', ot1: 0, ot15: 0, ot2: 0, ot3: 0, inc: '', pend: 0, in: null, out: null, ps: null, pe: null };
   const MAP_DEF = { code: '', type: 'WORK', st: 'OK', bs: null, be: null, in: null, out: null, n: 0, ps: null, pe: null };
   const TIME_KEYS = { ps: 1, pe: 1, bs: 1, be: 1, in: 1, out: 1 };
   // เวลาเก็บเป็นนาทีนับจากต้นวันของแถว (ตัวเลขสั้นกว่านาทีสัมบูรณ์)

@@ -505,6 +505,13 @@
     if (run) {
       const neg = run.rows.filter((r) => r.net < 0);
       add(!neg.length, 'error', 'ไม่มีเงินได้สุทธิติดลบ', neg.length ? `${neg.length} คน: ${neg.slice(0, 3).map((r) => r.code).join(', ')}` : 'ทุกคนสุทธิ ≥ 0', 'payroll');
+      // เงินเพิ่ม/เงินหักของคนที่ไม่อยู่ในงวด (เช่น ลาออกก่อนเริ่มงวด) จะไม่ถูกจ่าย — ต้องไม่หายไปเงียบๆ
+      const inRun = new Set((s.pay.runs[pk] || run).rows.map((r) => r.e));
+      const lost = (s.pay.inputs[pk] || []).filter((i) => !inRun.has(i.e));
+      if (lost.length) {
+        const codes = [...new Set(lost.map((i) => (s.employees.find((e) => e.id === i.e) || {}).code || i.e))];
+        add(false, 'warn', 'รายการประจำงวดของคนที่ไม่อยู่ในงวดนี้', `${lost.length} รายการจะไม่ถูกจ่าย: ${codes.slice(0, 5).join(', ')}${codes.length > 5 ? ' …' : ''} — ตรวจวันทำงานวันสุดท้ายของพนักงาน`, 'payroll');
+      }
       const noBank = run.rows.filter((r) => r.net > 0 && (!r.bank || !r.acct));
       add(!noBank.length, 'warn', 'มีบัญชีธนาคารครบ', noBank.length ? `ไม่มีบัญชี ${noBank.length} คน` : 'ครบทุกคน', 'paysetup');
       const noTax = run.rows.filter((r) => (r.tax > 0 || r.sso > 0) && !r.taxId);

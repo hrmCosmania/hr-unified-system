@@ -12998,7 +12998,10 @@ window.payrollAttendanceFromDocs = function(docs, hrCodes){
       var base = { employeeCode: code, date: r.d, source: 'payroll', note: '' };
       var id = 'pl:' + pk + ':' + code + ':' + r.d + ':';
       if(+r.absent > 0) rows.push(Object.assign({ id: id + 'absent', type: 'absent', days: +r.absent }, base));
-      if(+r.leave > 0) rows.push(Object.assign({ id: id + 'leave', type: 'leave', leaveType: leaveName(r.lt), days: +r.leave }, base, { note: r.lt && ltName[r.lt] && leaveName(r.lt) === 'อื่นๆ' ? ltName[r.lt] : '' }));
+      /* ลาสองประเภทในวันเดียว (lt = ครึ่งเช้า, lt2 = ครึ่งบ่าย) นับประเภทละครึ่งวัน */
+      (+r.leave > 0 ? (r.lt2 ? [[r.lt, 0.5, 'leave'], [r.lt2, 0.5, 'leave2']] : [[r.lt, +r.leave, 'leave']]) : []).forEach(function(p){
+        rows.push(Object.assign({ id: id + p[2], type: 'leave', leaveType: leaveName(p[0]), days: p[1] }, base, { note: p[0] && ltName[p[0]] && leaveName(p[0]) === 'อื่นๆ' ? ltName[p[0]] : '' }));
+      });
       if(+r.late > 0) rows.push(Object.assign({ id: id + 'late', type: 'late', lateMinutes: +r.late }, base));
     });
   });

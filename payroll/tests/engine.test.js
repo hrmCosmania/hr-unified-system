@@ -64,6 +64,73 @@ t('approve ADJ fixes incomplete', () => {
   E.calcPeriod(s, '2026-10');
   const r = get('E1', '2026-10-03'); assert.strictEqual(r.st, 'NORMAL'); assert.strictEqual(r.adj, 'AJ-1');
 });
+t('กะดึกลืมสแกนออก: คำขอที่บันทึกเวลาออกเป็นวันเริ่มกะ → นับเป็นวันถัดไป ไม่หักเงิน', () => {
+  const run = (shift, adj, punches) => {
+    const z = Seed.base();
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift, pattern: 'SIX', active: true });
+    z.roster['E1|2026-10-06'] = shift;
+    (punches || []).forEach((t) => z.punches.push({ c: 'A1', t }));
+    z.requests.push(Object.assign({ id: 'AJ-1', kind: 'ADJ', e: 'E1', date: '2026-10-06', adjIn: '', adjOut: '', status: 'APPROVED' }, adj));
+    E.touch(z, 'punches'); E.calcPeriod(z, '2026-10');
+    return z.periods['2026-10'].calc.find((r) => r.d === '2026-10-06');
+  };
+  let r = run('N', { adjOut: '2026-10-06 05:00' }, ['2026-10-06 19:55']);
+  assert.deepStrictEqual([r.st, r.early, r.work, U.tstr(r.out)], ['NORMAL', 0, 480, '2026-10-07 05:00']);
+  r = run('N', { adjOut: '2026-10-07 05:00' }, ['2026-10-06 19:55']);
+  assert.deepStrictEqual([r.st, r.early], ['NORMAL', 0]);
+  r = run('N', { adjIn: '2026-10-06 00:30', adjOut: '2026-10-06 05:00' });
+  assert.deepStrictEqual([r.late, r.early, U.tstr(r.in), U.tstr(r.out)], [270, 0, '2026-10-07 00:30', '2026-10-07 05:00']);
+  r = run('N', { adjOut: '2026-10-06 23:00' }, ['2026-10-06 19:55']); // กลับก่อนจริง ไม่เลื่อนวัน
+  assert.strictEqual(r.early, 360);
+  r = run('D', { adjOut: '2026-10-06 16:00' }, ['2026-10-06 07:55']);
+  assert.strictEqual(r.early, 60);
+  r = run('D', { adjOut: '2026-10-06 02:00' }, ['2026-10-06 07:55']); // ใช้ไม่ได้ → ไม่สมบูรณ์ ไม่หักเกินจริง
+  assert.deepStrictEqual([r.st, r.inc, r.early], ['INCOMPLETE', 'OUT', 0]);
+});
+t('ลาครึ่งเช้า+ครึ่งบ่ายคนละประเภท: นับประเภทละครึ่งวัน หักเฉพาะส่วนไม่รับค่าจ้าง', () => {
+  const run = (payType, salary, list) => {
+    const z = Seed.base();
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType, salary, shift: 'D', pattern: 'SIX', active: true });
+    z.roster['E1|2026-10-06'] = 'D';
+    list.forEach(([part, leaveType], i) => z.requests.push({ id: 'L' + i, kind: 'LEAVE', e: 'E1', date: '2026-10-06', dateTo: '2026-10-06', part, leaveType, status: 'APPROVED' }));
+    E._cache = {}; E.touch(z, 'requests'); E.calcPeriod(z, '2026-10');
+    return { z, leave: E.summary(z, '2026-10').emps.E1.leave, pay: E.payroll(z, '2026-10')[0] };
+  };
+  for (const l of [[['AM', 'SICK'], ['PM', 'UNPAID']], [['PM', 'UNPAID'], ['AM', 'SICK']]]) {
+    const r = run('M', 30000, l);
+    assert.deepStrictEqual(Object.entries(r.leave).sort(), [['SICK', 0.5], ['UNPAID', 0.5]]);
+    assert.strictEqual(r.pay.dUnpaid, 500);
+    assert.strictEqual(run('D', 400, l).pay.base, 200);
+  }
+  assert.deepStrictEqual(run('M', 30000, [['AM', 'SICK'], ['PM', 'SICK']]).leave, { SICK: 1 });
+  assert.deepStrictEqual(run('M', 30000, [['AM', 'SICK'], ['FULL', 'UNPAID']]).leave, { UNPAID: 1 });
+});
+t('รายวันทำงานวันนักขัตฤกษ์: เลือกเพิ่มอีก 1 หรือ 2 เท่า · วันหยุดประจำสัปดาห์ 2 เท่าเสมอ', () => {
+  const run = (rate, code) => {
+    const z = Seed.base();
+    if (rate) z.settings.holidayDailyRate = rate;
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'D', salary: 400, shift: 'D', pattern: 'SIX', active: true });
+    z.roster['E1|2026-10-13'] = code;
+    z.punches.push({ c: 'A1', t: '2026-10-13 08:00' }, { c: 'A1', t: '2026-10-13 17:00' });
+    z.requests.push({ id: 'O', kind: 'OT', e: 'E1', date: '2026-10-13', otStart: '2026-10-13 08:00', otEnd: '2026-10-13 17:00', status: 'APPROVED' });
+    E._cache = {}; E.touch(z, 'punches'); E.calcPeriod(z, '2026-10');
+    const p = E.payroll(z, '2026-10')[0];
+    return [p.base, p.otPay];
+  };
+  assert.deepStrictEqual(run(0, 'HOL'), [400, 800]);
+  assert.deepStrictEqual(run(1, 'HOL'), [400, 400]);
+  assert.deepStrictEqual(run(1, 'OFF'), [0, 800]);
+});
+t('ก่อนส่ง: คำขอค้างและเวลาไม่ครบ ต้องเคลียร์หรือยืนยันพร้อมเหตุผล', () => {
+  const z = Seed.base();
+  z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'SIX', active: true });
+  z.roster['E1|2026-10-05'] = 'D'; z.punches.push({ c: 'A1', t: '2026-10-05 08:00' });
+  const rq = { id: 'L1', kind: 'LEAVE', e: 'E1', date: '2026-10-06', dateTo: '2026-10-06', part: 'FULL', leaveType: 'SICK', status: 'PENDING' };
+  z.requests.push(rq); E._cache = {}; E.touch(z, 'punches'); E.calcPeriod(z, '2026-10');
+  assert.deepStrictEqual(E.validate(z, '2026-10').must.map((c) => c.link), ['requests', 'incomplete']);
+  rq.status = 'APPROVED'; z.punches.push({ c: 'A1', t: '2026-10-05 17:00' }); E.touch(z, 'punches'); E._cache = {}; E.calcPeriod(z, '2026-10');
+  assert.deepStrictEqual(E.validate(z, '2026-10').must, []);
+});
 t('payroll OT pay', () => {
   const row = E.payroll(s, '2026-10').find((r) => r.emp.id === 'E1');
   // hourly = 30000/30/8 = 125 ; OT1.5 2h = 375 ; OT1 8h = 1000

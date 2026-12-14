@@ -191,6 +191,9 @@
       return `<span class="delta ${good ? 'up' : 'down'}">${UI.icon(up ? 'arrowUp' : 'arrowDown', 12)}${up ? '+' : ''}${U.num(d, 1)}${unit}</span>`;
     },
 
+    // ประเภทลาของแถวผลคำนวณ (ลาสองประเภทในวันเดียว = คนละครึ่งวัน)
+    leaveText: (r, lt) => E.leaveParts(r).map(([c, v]) => ((lt[c] || {}).name || c) + (v < 1 ? ' ½' : '')).join(' + '),
+
     /* ---------- form helpers ---------- */
     empOptions(selected, { all = false, onlyActive = true } = {}) {
       const s = PL.Store.s;
@@ -346,7 +349,7 @@
               <td class="mono">${U.clock(r.in) || '<span class="miss">--:--</span>'.repeat(r.inc === 'IN' ? 1 : 0)}</td>
               <td class="mono">${U.clock(r.out) || '<span class="miss">--:--</span>'.repeat(r.inc === 'OUT' ? 1 : 0)}</td>
               <td class="r mono">${U.dur(r.work)}</td><td class="r mono">${r.late || ''}</td><td class="r mono">${r.early || ''}</td>
-              <td class="r mono">${U.dur(ot)}</td><td>${r.leave ? esc((lt[r.lt] || {}).name || r.lt) + (r.leave < 1 ? ' ½' : '') : ''}</td>
+              <td class="r mono">${U.dur(ot)}</td><td>${esc(UI.leaveText(r, lt))}</td>
               <td>${UI.status(r.st)}</td><td class="notes">${r.notes.map(esc).join('<br>')}</td>
               <td>${r.inc && !PL.Store.isLocked(pk) ? `<button class="btn xs" data-fix="${r.d}">แก้ไขเวลา</button>` : ''}</td></tr>`;
             })

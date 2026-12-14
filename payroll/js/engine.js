@@ -386,6 +386,22 @@
     }
     return n;
   };
+  // วันลาแยกตามประเภทของแถวผลคำนวณ: [[รหัสประเภท, วัน, ช่วง]] — เช้า/บ่ายคนละประเภท = คนละครึ่งวัน (lt = เช้า, lt2 = บ่าย)
+  E.leaveParts = (r) => (!r.leave ? [] : r.lt2 ? [[r.lt, 0.5, 'AM'], [r.lt2, 0.5, 'PM']] : [[r.lt, r.leave, r.lpart]]);
+  // เวลาที่ขอแก้ซึ่งอยู่หลังเที่ยงคืนของกะข้ามวัน แต่คำขอบันทึกเป็นวันเริ่มกะ → เลื่อนเป็นวันถัดไป
+  // (เลื่อนเฉพาะเมื่อเลื่อนแล้วยังอยู่ในช่วงของกะนั้น)
+  E.fixOvernight = (S, m, r, set) => {
+    if (m.ps == null) return;
+    if (set.in && r.in < m.ps - (+S.mapBefore || 0) && r.in + 1440 < m.pe) r.in += 1440;
+    const ref = r.in != null ? r.in : m.ps;
+    if (set.out && r.out <= ref) {
+      if (r.out + 1440 <= m.pe + (+S.mapAfter || 0)) r.out += 1440;
+      else {
+        r.out = null; // เวลาออกก่อนเวลาเข้า = ใช้ไม่ได้ ให้เป็น "ไม่สมบูรณ์" แทนการหักกลับก่อนเกินจริง
+        r.notes.push('เวลาออกในคำขอแก้ไขอยู่ก่อนเวลาเข้า — ตรวจคำขออีกครั้ง');
+      }
+    }
+  };
   E.otMinutes = (r, plan) => {
     const a = U.tmin(r.otStart), b = U.tmin(r.otEnd);
     return Math.max(0, b - a - (plan ? U.overlap(a, b, plan.ps, plan.pe) : 0));
@@ -408,23 +424,30 @@
       const sh = ix.shifts[m.code];
       const r = {
         e: m.e, d: m.d, code: m.code, type: m.type, ps: m.ps, pe: m.pe, in: m.in, out: m.out,
-        adj: '', st: '', late: 0, early: 0, work: 0, absent: 0, leave: 0, lt: '', lpart: '',
+        adj: '', st: '', late: 0, early: 0, work: 0, absent: 0, leave: 0, lt: '', lt2: '', lpart: '',
         ot1: 0, ot15: 0, ot2: 0, ot3: 0, inc: '', notes: [], pend: (RI.pending[k] || []).length,
       };
+      const set = {};
       for (const a of RI.ADJ[k] || []) {
-        if (a.adjIn) r.in = U.tmin(a.adjIn);
-        if (a.adjOut) r.out = U.tmin(a.adjOut);
+        if (a.adjIn) { r.in = U.tmin(a.adjIn); set.in = true; }
+        if (a.adjOut) { r.out = U.tmin(a.adjOut); set.out = true; }
         if (a.adjIn || a.adjOut) r.adj = a.id;
       }
+      if (r.adj) E.fixOvernight(S, m, r, set);
       if (r.adj) r.notes.push(`แก้ไขเวลาตามคำขอ ${r.adj}`);
       const lv = RI.LEAVE[k];
       let frac = 0, part = '';
       if (lv && m.type === 'WORK') {
-        const parts = new Set(lv.map((x) => (x.dateTo && x.dateTo !== x.date ? 'FULL' : x.part || 'FULL')));
+        const partOf = (x) => (x.dateTo && x.dateTo !== x.date ? 'FULL' : x.part || 'FULL');
+        const parts = new Set(lv.map(partOf));
         frac = parts.has('FULL') || (parts.has('AM') && parts.has('PM')) ? 1 : 0.5;
         part = frac === 1 ? 'FULL' : [...parts][0];
         r.leave = frac;
-        r.lt = lv[0].leaveType;
+        const typeOf = (p) => (lv.find((x) => partOf(x) === p) || {}).leaveType;
+        if (frac === 1 && !parts.has('FULL')) {
+          r.lt = typeOf('AM');
+          if (typeOf('PM') !== r.lt) r.lt2 = typeOf('PM');
+        } else r.lt = typeOf(part);
         r.lpart = part;
       }
       const ots = RI.OT[k] || [];
@@ -493,7 +516,8 @@
             reg = cap;
           }
           reg = roundOT(reg);
-          if (emp.payType === 'D') r.ot2 = reg;
+          // รายวัน: วันหยุดประจำสัปดาห์ไม่มีค่าจ้าง = 2 เท่า · นักขัตฤกษ์ได้ค่าจ้างวันหยุดอยู่แล้ว = เพิ่มอีก holidayDailyRate เท่า (1 หรือ 2)
+          if (emp.payType === 'D' && !(m.type === 'HOLIDAY' && +S.holidayDailyRate === 1)) r.ot2 = reg;
           else r.ot1 = reg;
           r.ot3 = roundOT(ext);
           r.st = 'HOLIDAY_WORK';
@@ -571,7 +595,7 @@
       }
       if (r.inc) x.inc++;
       if (r.leave) {
-        x.leave[r.lt] = (x.leave[r.lt] || 0) + r.leave;
+        for (const [lt, v] of E.leaveParts(r)) x.leave[lt] = (x.leave[lt] || 0) + v;
         x.leaveDays += r.leave;
         dd.leave += r.leave;
       }
@@ -637,7 +661,7 @@
         if (r.type === 'HOLIDAY') paid = 1;
         else if (r.type === 'WORK') {
           if ((r.in != null || r.out != null) && r.leave < 1) paid += 1 - r.leave;
-          if (r.leave && !unpaid.has(r.lt)) paid += r.leave;
+          for (const [lt, v] of E.leaveParts(r)) if (!unpaid.has(lt)) paid += v;
         }
         if (!paid) continue;
         payDays += paid;
@@ -729,17 +753,18 @@
   E.validate = (s, pk) => {
     const p = E.pipeline(s, pk);
     const c = [];
-    const add = (ok, level, label, detail, link) => c.push({ ok, level, label, detail, link });
+    // must = ต้องเคลียร์ก่อนส่ง หรือให้ HR ยืนยันพร้อมเหตุผล
+    const add = (ok, level, label, detail, link, must = false) => c.push({ ok, level, label, detail, link, must });
     add(p.punches > 0, 'error', 'มีบันทึกเวลาในรอบนี้', p.punches ? `${U.num(p.punches)} รายการ` : 'ยังไม่ได้ดึงบันทึกเวลา', 'import');
     add(p.empty === 0, 'error', 'กำหนดกะครบทุกวัน', p.empty ? `ยังไม่ได้กำหนดกะ ${U.num(p.empty)} ช่อง` : 'ครบทุกคนทุกวัน', 'schedule');
     add(p.published && !p.rosterDirty, p.published ? 'warn' : 'error', 'ประกาศกะแล้ว', !p.published ? 'ยังไม่ได้ประกาศกะ' : p.rosterDirty ? 'มีการแก้ไขตารางกะหลังประกาศ' : 'ประกาศแล้ว', 'schedule');
     add(!p.mapStale, 'error', 'โอนบันทึกเวลาเทียบกะเป็นปัจจุบัน', p.mapStale ? 'มีข้อมูลเปลี่ยนแปลงหลังการโอน' : 'เป็นปัจจุบัน', 'mapping');
-    add(p.pending === 0, 'warn', 'ไม่มีคำขอค้างอนุมัติ', p.pending ? `รออนุมัติ ${p.pending} รายการ` : 'อนุมัติครบแล้ว', 'requests');
+    add(p.pending === 0, 'warn', 'ไม่มีคำขอค้างอนุมัติ', p.pending ? `รออนุมัติ ${p.pending} รายการ` : 'อนุมัติครบแล้ว', 'requests', true);
     add(p.hasCalc && !p.calcStale, 'error', 'คำนวณบันทึกเวลาเป็นปัจจุบัน', !p.hasCalc ? 'ยังไม่ได้คำนวณ' : p.calcStale ? 'มีข้อมูลเปลี่ยนแปลงหลังการคำนวณ' : 'เป็นปัจจุบัน', 'calc');
-    add(p.inc === 0, 'warn', 'ไม่มีบันทึกเวลาไม่สมบูรณ์', p.inc ? `ไม่ครบเข้า-ออก ${p.inc} รายการ` : 'ครบถ้วนทุกรายการ', 'incomplete');
+    add(p.inc === 0, 'warn', 'ไม่มีบันทึกเวลาไม่สมบูรณ์', p.inc ? `ไม่ครบเข้า-ออก ${p.inc} รายการ` : 'ครบถ้วนทุกรายการ', 'incomplete', true);
     add(p.unknown === 0, 'warn', 'ไม่มีรหัสพนักงานที่ไม่รู้จัก', p.unknown ? `${p.unknown} รหัส` : 'ตรงกับทะเบียนพนักงานทั้งหมด', 'import');
     const errors = c.filter((x) => !x.ok && x.level === 'error').length;
     const warns = c.filter((x) => !x.ok && x.level === 'warn').length;
-    return { checks: c, errors, warns, pipe: p };
+    return { checks: c, errors, warns, must: c.filter((x) => !x.ok && x.must), pipe: p };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

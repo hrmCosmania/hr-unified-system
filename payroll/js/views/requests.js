@@ -107,7 +107,7 @@
               txt = `วันทำงาน → OT <b>1.5 เท่า</b> ${U.dur(net)} ชม.${net < len ? ' (ไม่นับช่วงที่ทับเวลากะ)' : ''}`;
             } else {
               const inS = pl ? U.overlap(a, b, pl.ps, pl.pe) - (pl.bs != null ? U.overlap(a, b, pl.bs, pl.be) : 0) : 0;
-              txt = `${esc(E.DAY_TYPE[o.di.type])} → ทำงานวันหยุด <b>${o.emp.payType === 'D' ? '2' : '1'} เท่า</b> ${U.dur(Math.max(0, inS))} ชม. + OT วันหยุด <b>3 เท่า</b> ${U.dur(len - (pl ? U.overlap(a, b, pl.ps, pl.pe) : len))} ชม.`;
+              txt = `${esc(E.DAY_TYPE[o.di.type])} → ทำงานวันหยุด <b>${o.emp.payType === 'D' && !(o.di.type === 'HOLIDAY' && +s.settings.holidayDailyRate === 1) ? '2' : '1'} เท่า</b> ${U.dur(Math.max(0, inS))} ชม. + OT วันหยุด <b>3 เท่า</b> ${U.dur(len - (pl ? U.overlap(a, b, pl.ps, pl.pe) : len))} ชม.`;
             }
             info.innerHTML = UI.banner('info', `${txt}<br><span class="muted">ระบบนับ OT ตามเวลาสแกนจริงที่ทับกับช่วงที่ขอ ปัดลงทุก ${s.settings.otRoundBlock} นาที ขั้นต่ำ ${s.settings.otMinMinutes} นาที</span>`);
           } else info.innerHTML = '';

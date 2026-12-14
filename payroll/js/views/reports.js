@@ -104,13 +104,13 @@
             { key: 'late', label: 'สาย', align: 'r', render: (r) => r.late || '' },
             { key: 'early', label: 'กลับก่อน', align: 'r', render: (r) => r.early || '' },
             { key: 'ot', label: 'OT', align: 'r', sv: ot, render: (r) => U.dur(ot(r)) },
-            { key: 'leave', label: 'ลา', render: (r) => (r.leave ? esc((lt[r.lt] || {}).name || r.lt) + (r.leave < 1 ? ' ½' : '') : '') },
+            { key: 'leave', label: 'ลา', render: (r) => esc(UI.leaveText(r, lt)) },
             { key: 'st', label: 'สถานะ', render: (r) => UI.status(r.st) },
             { key: 'notes', label: 'หมายเหตุ', sort: false, render: (r) => `<span class="notes">${r.notes.map(esc).join('<br>')}</span>` },
           ]);
           csvCols = csvBase.concat([
             { label: 'ชั่วโมงทำงาน', get: (r) => U.r2(r.work / 60) }, { label: 'สาย(นาที)', get: (r) => r.late }, { label: 'กลับก่อน(นาที)', get: (r) => r.early },
-            { label: 'OT รวม(ชม.)', get: (r) => U.r2(ot(r) / 60) }, { label: 'ลา', get: (r) => (r.leave ? `${(lt[r.lt] || {}).name || r.lt} ${r.leave}` : '') },
+            { label: 'OT รวม(ชม.)', get: (r) => U.r2(ot(r) / 60) }, { label: 'ลา', get: (r) => E.leaveParts(r).map(([c, v]) => `${(lt[c] || {}).name || c} ${v}`).join(' + ') },
             { label: 'ขาด(วัน)', get: (r) => r.absent }, { label: 'สถานะ', get: (r) => E.STATUS[r.st].label }, { label: 'หมายเหตุ', get: (r) => r.notes.join('; ') },
           ]);
         }
@@ -405,7 +405,7 @@
             if (r.absent) ev.push({ r, e, type: 'ABSENT', label: 'ขาดงาน', cls: 'bad', detail: r.absent < 1 ? 'ครึ่งวัน' : 'เต็มวัน', v: r.absent });
             if (r.late) ev.push({ r, e, type: 'LATE', label: 'มาสาย', cls: 'warn', detail: `${r.late} นาที (เข้า ${U.clock(r.in)})`, v: r.late });
             if (r.early) ev.push({ r, e, type: 'EARLY', label: 'กลับก่อน', cls: 'warn', detail: `${r.early} นาที (ออก ${U.clock(r.out)})`, v: r.early });
-            if (r.leave) ev.push({ r, e, type: 'LEAVE', label: (ix.leaveTypes[r.lt] || {}).name || 'ลา', cls: 'info', detail: E.LEAVE_PART[r.lpart] || '', v: r.leave });
+            for (const [c, v, part] of E.leaveParts(r)) ev.push({ r, e, type: 'LEAVE', label: (ix.leaveTypes[c] || {}).name || 'ลา', cls: 'info', detail: E.LEAVE_PART[part] || '', v });
           }
           const rows = ev.filter((x) => !s8.type || x.type === s8.type);
           table = new UI.DataTable({

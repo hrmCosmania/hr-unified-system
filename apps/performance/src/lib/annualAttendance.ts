@@ -57,10 +57,12 @@ export function payrollAttendanceFromDocs(docs: PlDoc[] | null | undefined, hrCo
       const base = { employeeCode: code, date: r.d as string, source: 'payroll', note: '' }
       const id = 'pl:' + pk + ':' + code + ':' + r.d + ':'
       if (+r.absent > 0) rows.push(Object.assign({ id: id + 'absent', type: 'absent' as const, days: +r.absent }, base))
-      if (+r.leave > 0) {
-        rows.push(Object.assign({ id: id + 'leave', type: 'leave' as const, leaveType: leaveNameOf(ltName, r.lt), days: +r.leave }, base,
-          { note: r.lt && ltName[r.lt] && leaveNameOf(ltName, r.lt) === 'อื่นๆ' ? ltName[r.lt] : '' }))
-      }
+      // ลาสองประเภทในวันเดียว (lt = ครึ่งเช้า, lt2 = ครึ่งบ่าย) นับประเภทละครึ่งวัน
+      const leaves: [string, number, string][] = !(+r.leave > 0) ? [] : r.lt2 ? [[r.lt, 0.5, 'leave'], [r.lt2, 0.5, 'leave2']] : [[r.lt, +r.leave, 'leave']]
+      leaves.forEach(([lt, days, key]) => {
+        rows.push(Object.assign({ id: id + key, type: 'leave' as const, leaveType: leaveNameOf(ltName, lt), days }, base,
+          { note: lt && ltName[lt] && leaveNameOf(ltName, lt) === 'อื่นๆ' ? ltName[lt] : '' }))
+      })
       if (+r.late > 0) rows.push(Object.assign({ id: id + 'late', type: 'late' as const, lateMinutes: +r.late }, base))
     })
   })

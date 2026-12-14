@@ -301,6 +301,8 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
       { e: 'E9999', d: '2026-10-01', absent: 1 },
     ] } },
   ];
+  const two = sandbox.window.payrollAttendanceFromDocs([docs[0], docs[1], { key: 'period:2026-11', data: { calc: [{ e: 'E0001', d: '2026-11-02', leave: 1, lt: 'SICK', lt2: 'PERSONAL' }] } }], ['T001']);
+  eq('ลาสองประเภทในวันเดียวนับประเภทละครึ่งวัน', two.rows.map((x) => [x.leaveType, x.days]), [['ลาป่วย', 0.5], ['ลากิจ', 0.5]]);
   const r = sandbox.window.payrollAttendanceFromDocs(docs, ['T001', 'T002']);
   const pick = (x) => [x.employeeCode, x.date, x.type, x.lateMinutes || x.leaveType || '', x.days || 0];
   eq('แปลงแถวเป็นบันทึก', r.rows.map(pick), [
@@ -311,7 +313,7 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   eq('วันที่คำนวณแล้วถูกนับว่าครอบคลุม (กันซ้ำกับที่กรอกใน HR)', [!!r.covered['T001|2026-10-03'], !!r.covered['T001|2026-10-04']], [true, false]);
   eq('ทุกแถวมาจากระบบเงินเดือน', r.rows.every((x) => x.source === 'payroll'), true);
   eq('งวดที่อ่าน', r.periods, ['2026-10']);
-  if (!fails) ok('ขาด ลา มาสาย จากระบบเงินเดือน: ผ่านการทดสอบ 6 ข้อ');
+  if (!fails) ok('ขาด ลา มาสาย จากระบบเงินเดือน: ผ่านการทดสอบ 7 ข้อ');
 })();
 
 /* ---------- 4) functions declared more than once (information) ---------- */

@@ -61,6 +61,8 @@
         ? UI.banner('ok', `ส่งข้อมูลรอบ ${U.fmtPeriod(pk)} ให้ฝ่ายเงินเดือนแล้วเมื่อ ${U.fmtStamp(p.last && p.last.at)} โดย ${esc((p.last && p.last.by) || '')} — ข้อมูลรอบนี้ถูกล็อก`, `<a class="btn sm primary" href="#/payroll">${UI.icon('banknote', 15)} ไปคำนวณเงินเดือน</a><button class="btn sm" data-act="unlock">${UI.icon('unlock', 15)} ปลดล็อกรอบ</button>`)
         : v.errors
           ? UI.banner('bad', `ยังส่งไม่ได้ — มีรายการที่ต้องแก้ไข ${v.errors} ข้อ`)
+          : v.must.length
+            ? UI.banner('warn', `ยังมีเรื่องค้าง: ${v.must.map((c) => esc(c.detail)).join(' · ')} — ควรเคลียร์ก่อน ถ้าจำเป็นต้องส่ง ระบบจะให้ระบุเหตุผล`)
           : v.warns
             ? UI.banner('warn', `ส่งได้ แต่มีข้อควรตรวจสอบ ${v.warns} ข้อ`)
             : UI.banner('ok', 'ผ่านการตรวจสอบครบทุกข้อ — พร้อมส่งข้อมูลเพื่อคำนวณเงินเดือน');
@@ -85,7 +87,7 @@
           <p class="muted" style="font-size:12.5px;margin:0">* ประมาณการจากอัตราค่าจ้าง: รายเดือน = เงินเดือน ÷ ${s.settings.monthDivisor} ÷ ${s.settings.hoursPerDay} ชม., รายวัน = ค่าแรง ÷ ${s.settings.hoursPerDay} ชม. — ระบบเงินเดือนจะคำนวณยอดจริงรวมภาษีและประกันสังคม</p>
           ${P.transfers.length ? `<h4 style="margin:16px 0 8px;font-size:13.5px">ประวัติการส่ง</h4>
           <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>เมื่อ</th><th>โดย</th><th class="r">พนักงาน</th><th class="r">OT (ชม.)</th><th class="r">ค่า OT*</th><th>ไฟล์</th></tr></thead><tbody>
-          ${P.transfers.slice().reverse().map((t) => `<tr><td class="nowrap">${U.fmtStamp(t.at)}</td><td>${esc(t.by)}</td><td class="r">${t.rows}</td><td class="r">${U.num(t.otHours, 1)}</td><td class="r">${U.money(t.otPay)}</td><td class="mono">${esc(t.file)}</td></tr>`).join('')}
+          ${P.transfers.slice().reverse().map((t) => `<tr><td class="nowrap">${U.fmtStamp(t.at)}</td><td>${esc(t.by)}${t.ack ? `<div class="emp-code">ส่งทั้งที่ค้าง: ${esc(t.ack.items.join(' · '))} — เหตุผล: ${esc(t.ack.reason)}</div>` : ''}</td><td class="r">${t.rows}</td><td class="r">${U.num(t.otHours, 1)}</td><td class="r">${U.money(t.otPay)}</td><td class="mono">${esc(t.file)}</td></tr>`).join('')}
           </tbody></table></div>` : ''}
         </div>
       </div>
@@ -154,7 +156,7 @@
         { label: 'ประเภทวัน', get: (r) => E.DAY_TYPE[r.type] }, { label: 'กะ', get: (r) => r.code },
         { label: 'เวลาเข้า', get: (r) => (r.in != null ? U.tstr(r.in) : '') }, { label: 'เวลาออก', get: (r) => (r.out != null ? U.tstr(r.out) : '') },
         { label: 'ชั่วโมงทำงาน', get: (r) => U.r2(r.work / 60) }, { label: 'สาย(นาที)', get: (r) => r.late }, { label: 'กลับก่อน(นาที)', get: (r) => r.early },
-        { label: 'ขาด(วัน)', get: (r) => r.absent }, { label: 'ลา(วัน)', get: (r) => r.leave }, { label: 'ประเภทลา', get: (r) => r.lt },
+        { label: 'ขาด(วัน)', get: (r) => r.absent }, { label: 'ลา(วัน)', get: (r) => r.leave }, { label: 'ประเภทลา', get: (r) => E.leaveParts(r).map((p) => p[0]).join('+') },
         { label: 'OT1', get: (r) => U.r2(r.ot1 / 60) }, { label: 'OT1.5', get: (r) => U.r2(r.ot15 / 60) }, { label: 'OT2', get: (r) => U.r2(r.ot2 / 60) }, { label: 'OT3', get: (r) => U.r2(r.ot3 / 60) },
         { label: 'สถานะ', get: (r) => E.STATUS[r.st].label }, { label: 'หมายเหตุ', get: (r) => r.notes.join('; ') },
       ], PL.Co ? PL.Co.rows(P.calc || []) : P.calc || []);
@@ -163,6 +165,11 @@
       const s = Store.s, pk = Store.pk;
       const v = E.validate(s, pk);
       if (v.errors) return UI.toast('ยังมีรายการที่ต้องแก้ไขก่อนส่ง', 'bad');
+      let ack = null;
+      if (v.must.length) {
+        ack = await this.ackForm(v);
+        if (!ack) return;
+      }
       const warns = v.checks.filter((c) => !c.ok);
       const rows = E.payroll(s, pk);
       const msg = `ส่งผลบันทึกเวลารอบ <b>${U.fmtPeriod(pk)}</b> ของพนักงาน <b>${rows.length}</b> คน ไปคำนวณเงินเดือน?
@@ -176,12 +183,45 @@
       P.transfers.push({
         at: U.nowISO(), by: s.user.name, seq: P.calcSeq, rows: rows.length,
         otHours: U.r2(U.sum(rows, (r) => r.x.ot) / 60), otPay: U.r2(U.sum(rows, (r) => r.otPay)), deduct: U.r2(U.sum(rows, (r) => r.deduct)),
-        file: this.fileName(pk), warnings: warns.length,
+        file: this.fileName(pk), warnings: warns.length, ...(ack ? { ack } : {}),
       });
       P.locked = true;
-      Store.commit('ส่งข้อมูลให้ฝ่ายเงินเดือน', `รอบ ${U.fmtPeriodShort(pk)}: ${rows.length} คน`);
+      Store.commit('ส่งข้อมูลให้ฝ่ายเงินเดือน', `รอบ ${U.fmtPeriodShort(pk)}: ${rows.length} คน${ack ? ` · ส่งทั้งที่ค้าง ${ack.items.join(', ')} · เหตุผล: ${ack.reason}` : ''}`);
       UI.toast(`ส่งผลบันทึกเวลารอบ ${U.fmtPeriod(pk)} แล้ว — ต่อไป: คำนวณเงินเดือน`, 'ok', 5000);
       PL.App.go('payroll');
+    },
+    // ยังมีคำขอรออนุมัติ / เวลาไม่ครบ: แสดงผลกระทบต่อค่าจ้าง แล้วให้ HR ระบุเหตุผลก่อนส่ง
+    ackForm(v) {
+      const s = Store.s, ix = Store.ix(), P = Store.P();
+      const who = (ids) => {
+        const codes = [...new Set(ids)].map((id) => (ix.emps[id] || {}).code || id);
+        return `${codes.slice(0, 8).map(esc).join(', ')}${codes.length > 8 ? ` และอีก ${codes.length - 8} คน` : ''}`;
+      };
+      const pend = v.pipe.pendingList, inc = (P.calc || []).filter((r) => r.inc);
+      const by = (k) => pend.filter((r) => r.kind === k);
+      const li = [];
+      if (by('LEAVE').length) li.push(`<li><b>คำขอลารออนุมัติ ${by('LEAVE').length} รายการ</b> — ถ้าไม่มีเวลาสแกน ระบบจะหักเป็น<b>ขาดงาน</b> (${who(by('LEAVE').map((r) => r.e))}) <a href="#/requests?kind=LEAVE" data-go>ไปอนุมัติ</a></li>`);
+      if (by('OT').length) li.push(`<li><b>คำขอ OT รออนุมัติ ${by('OT').length} รายการ</b> — <b>ไม่ได้ค่า OT</b> รอบนี้ (${who(by('OT').map((r) => r.e))}) <a href="#/requests?kind=OT" data-go>ไปอนุมัติ</a></li>`);
+      if (by('ADJ').length) li.push(`<li><b>คำขอแก้ไขเวลารออนุมัติ ${by('ADJ').length} รายการ</b> — ใช้เวลาสแกนเดิม (${who(by('ADJ').map((r) => r.e))}) <a href="#/requests?kind=ADJ" data-go>ไปอนุมัติ</a></li>`);
+      if (inc.length) li.push(`<li><b>เวลาไม่ครบเข้า-ออก ${inc.length} รายการ</b> — วันนั้น<b>ได้ค่าจ้างเต็มวัน</b> แต่ไม่ได้ค่า OT (${who(inc.map((r) => r.e))}) <a href="#/incomplete" data-go>ไปแก้ไข</a></li>`);
+      return new Promise((done) => {
+        let out = null;
+        const m = UI.modal({
+          title: 'ยังมีเรื่องค้างก่อนส่งเงินเดือน',
+          body: `<ul class="ack-list">${li.join('')}</ul>
+            <label class="field" style="margin-top:14px"><span class="lbl req">เหตุผลที่ต้องส่งทั้งที่ยังค้าง</span><textarea class="input" name="reason" rows="3" maxlength="300" placeholder="เช่น ตรวจกับหัวหน้าแล้ว จะปรับให้งวดหน้า"></textarea><span class="hint">บันทึกชื่อผู้ส่งและเหตุผลไว้ในประวัติการส่ง</span></label>`,
+          footer: `<button class="btn primary" data-close>กลับไปเคลียร์ก่อน</button><button class="btn" data-ok>ยืนยัน ส่งทั้งที่ยังค้าง</button>`,
+          onClose: () => done(out),
+        });
+        m.el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-go]')) m.close();
+          if (!e.target.closest('[data-ok]')) return;
+          const reason = m.$('[name="reason"]').value.trim();
+          if (reason.length < 5) return UI.toast('กรุณาระบุเหตุผล', 'warn');
+          out = { reason, items: v.must.map((c) => c.detail), by: s.user.name };
+          m.close();
+        });
+      });
     },
     async unlock() {
       const run = Store.s.pay.runs[Store.pk];

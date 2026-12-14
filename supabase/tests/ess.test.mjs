@@ -52,6 +52,7 @@ await pg.exec(`create schema storage;
   alter table storage.objects enable row level security;`);
 await pg.exec(read('supabase/migrations/20261210000200_ess_attachments.sql'));
 await pg.exec(read('supabase/migrations/20261214000100_ess_payslip.sql'));
+await pg.exec(read('supabase/migrations/20261214000200_ess_adj_overnight.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -120,6 +121,25 @@ ok((await fails('select public.ess_request($1,$2::jsonb)', ['LEAVE', JSON.string
 r = await req('OT', { date: today, start: '18:00', end: '01:00', reason: 'ปิดงบ' });
 ok(r.request.id === 'OT-0001' && r.request.otStart === today + ' 18:00' && r.request.otEnd === shift(today, 1) + ' 01:00', 'overnight OT: ' + JSON.stringify(r.request));
 ok((await fails('select public.ess_request($1,$2::jsonb)', ['ADJ', JSON.stringify({ date: today, inT: '08:30' })])).includes('เหตุผล'), 'adjust needs reason');
+{
+  // กะข้ามเที่ยงคืน: เวลาหลังเที่ยงคืนเป็นวันถัดไป แม้กรอกแค่เวลาออก
+  const conf0 = (await doc('config')).data, d2 = shift(today, -2), d3 = shift(today, -1);
+  const meta0 = (await doc('meta')).data, reqs0 = (await doc('requests')).data;
+  await put('config', { ...conf0, shifts: [...conf0.shifts, { code: 'N', type: 'WORK', start: '20:00', end: '05:00' }] });
+  await put('roster', { ['E1|' + d2]: 'N' });
+  const adj = async (o) => { const q = (await req('ADJ', { date: d2, reason: 'ลืมสแกน', ...o })).request; return [q.adjIn, q.adjOut]; };
+  const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ' ได้ ' + JSON.stringify(a));
+  eq(await adj({ outT: '05:00' }), ['', d3 + ' 05:00'], 'night shift: out only → next day');
+  eq(await adj({ outT: '23:00' }), ['', d2 + ' 23:00'], 'night shift: left before midnight stays');
+  eq(await adj({ inT: '19:55', outT: '05:00' }), [d2 + ' 19:55', d3 + ' 05:00'], 'night shift: in and out');
+  eq(await adj({ inT: '00:30', outT: '05:00' }), [d3 + ' 00:30', d3 + ' 05:00'], 'night shift: both after midnight');
+  await put('roster', { ['E1|' + d2]: 'O' });
+  eq(await adj({ outT: '17:30' }), ['', d2 + ' 17:30'], 'day shift: out only same day');
+  eq(await adj({ outT: '02:00' }), ['', d3 + ' 02:00'], 'day shift: out after midnight (OT) → next day');
+  await put('roster', { ['E1|' + d2]: 'OFF' });
+  eq(await adj({ inT: '08:30' }), [d2 + ' 08:30', ''], 'off day uses regular shift');
+  await put('config', conf0); await put('roster', {}); await put('meta', meta0); await put('requests', reqs0);
+}
 r = await req('ADJ', { date: today, inT: '08:30', outT: '17:30', reason: 'ลืมสแกน' });
 ok(r.request.id === 'AJ-0001' && r.request.adjIn === today + ' 08:30' && r.request.adjOut === today + ' 17:30', 'adjust: ' + JSON.stringify(r.request));
 const reqs = (await doc('requests')).data;
