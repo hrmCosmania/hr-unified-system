@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, ClipboardEdit, Inbox, Plus, Timer } from "lucide-react";
+import { CalendarDays, ClipboardEdit, Inbox, Plus, Repeat, Timer } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
-import { addDays, balances, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
+import { addDays, balances, dayCode, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
 import { Empty, Header, Label, Pill, Sheet, useToast } from "../ui";
 import { PhotoGallery, PhotoPicker, type Shot } from "../photos";
 
@@ -10,6 +10,7 @@ const KINDS: { k: ReqKind; label: string; icon: typeof Plus }[] = [
   { k: "LEAVE", label: "ลา", icon: CalendarDays },
   { k: "OT", label: "OT", icon: Timer },
   { k: "ADJ", label: "แก้เวลา", icon: ClipboardEdit },
+  { k: "SHIFT", label: "เปลี่ยนกะ", icon: Repeat },
 ];
 const COLORS = [
   "bg-gradient-to-br from-cyan-50 to-sky-50 border-cyan-100",
@@ -25,7 +26,7 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
   const toast = useToast();
   const [kind, setKind] = useState<ReqKind>(k0);
   const firstType = me.leaveTypes[0]?.code || "";
-  const [f, setF] = useState({ leaveType: firstType, date: k0 === "LEAVE" ? addDays(me.today, 1) : me.today, dateTo: "", part: "FULL", start: "", end: "", inT: "", outT: "", reason: "" });
+  const [f, setF] = useState({ leaveType: firstType, date: k0 === "LEAVE" ? addDays(me.today, 1) : me.today, dateTo: "", part: "FULL", start: "", end: "", inT: "", outT: "", reason: "", date2: "", shift: "", mode: "swap" });
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -33,6 +34,12 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
   const days = kind === "LEAVE" && f.date ? leaveDays(me, { date: f.date, dateTo: to, part: f.part as Req["part"] }) : 0;
   const bal = balances(me).find((b) => b.type.code === f.leaveType);
   const min = addDays(me.today, -90);
+  /* เปลี่ยนกะ: swap = หยุดวัน date แล้วมาทำงานวัน date2 แทน · change = เปลี่ยนกะของวันเดียว */
+  const choices = me.shifts.filter((s) => (s.type || "WORK") !== "HOLIDAY");
+  const offCode = me.shifts.find((s) => s.type === "OFF")?.code || "";
+  const workCode = me.shifts.some((s) => s.code === me.emp?.shift) ? me.emp!.shift! : choices.find((s) => (s.type || "WORK") === "WORK")?.code || "";
+  const nameOf = (c: string) => choices.find((s) => s.code === c)?.name || c || "-";
+  const current = (d: string) => (d ? nameOf(dayCode(me, d)) : "-");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,13 +47,21 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
     if (lockedOn(me, f.date)) return setErr("รอบเงินเดือนของวันที่นี้ปิดแล้ว ยื่นผ่านแอพไม่ได้ — ติดต่อฝ่ายบุคคล");
     if (kind === "LEAVE" && !days) return setErr("ช่วงวันที่เลือกไม่มีวันทำงาน");
     if (kind === "ADJ" && !f.inT && !f.outT) return setErr("ใส่เวลาเข้าหรือเวลาออกอย่างน้อย 1 ช่อง");
+    if (kind === "SHIFT") {
+      if (f.mode === "swap" && !offCode) return setErr("ฝ่ายบุคคลยังไม่ได้ตั้งรหัสวันหยุด — แจ้ง HR");
+      if (f.mode === "swap" && (!f.date2 || f.date2 === f.date)) return setErr("เลือกวันที่จะมาทำงานแทน (คนละวันกับวันที่หยุด)");
+      if (f.mode === "change" && !f.shift) return setErr("เลือกกะใหม่");
+      if (f.date2 && lockedOn(me, f.date2)) return setErr("รอบเงินเดือนของวันที่สลับปิดแล้ว — ติดต่อฝ่ายบุคคล");
+    }
     if (kind !== "LEAVE" && !f.reason.trim()) return setErr("กรุณาระบุเหตุผล");
     setBusy(true);
     try {
       const files = shots.map((x) => x.path);
       const data = kind === "LEAVE" ? { date: f.date, dateTo: to, leaveType: f.leaveType, part: f.date === to ? f.part : "FULL", reason: f.reason, files }
         : kind === "OT" ? { date: f.date, start: f.start, end: f.end, reason: f.reason, files }
-        : { date: f.date, inT: f.inT, outT: f.outT, reason: f.reason, files };
+        : kind === "ADJ" ? { date: f.date, inT: f.inT, outT: f.outT, reason: f.reason, files }
+        : f.mode === "swap" ? { date: f.date, shift: offCode, date2: f.date2, shift2: workCode, reason: f.reason, files }
+        : { date: f.date, shift: f.shift, reason: f.reason, files };
       const r = await api.request(kind, data);
       toast(`ส่งคำขอ ${r.id} แล้ว — รอ${me.manager ? " " + me.manager.name + " " : "หัวหน้า"}อนุมัติ`);
       await ctx.reload();
@@ -57,9 +72,9 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
 
   return (
     <Sheet title="ยื่นคำขอ" onClose={onClose}>
-      <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-canvas p-1">
+      <div className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-canvas p-1">
         {KINDS.map(({ k, label, icon: I }) => (
-          <button key={k} type="button" onClick={() => { setKind(k); setErr(""); }} className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold ${kind === k ? "bg-white text-brand-600 shadow-sm" : "text-ink-3"}`}><I size={16} />{label}</button>
+          <button key={k} type="button" onClick={() => { setKind(k); setErr(""); }} className={`flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl py-2 text-xs font-semibold ${kind === k ? "bg-white text-brand-600 shadow-sm" : "text-ink-3"}`}><I size={16} />{label}</button>
         ))}
       </div>
       <form onSubmit={submit} className="space-y-4 pb-4">
@@ -105,8 +120,34 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
             </div>
           </>
         )}
+        {kind === "SHIFT" && (
+          <>
+            <div className="grid grid-cols-2 gap-1 rounded-2xl bg-canvas p-1 text-sm">
+              {[["swap", "สลับวันหยุด"], ["change", "เปลี่ยนกะ 1 วัน"]].map(([v, l]) => (
+                <button key={v} type="button" onClick={() => { setF({ ...f, mode: v }); setErr(""); }} className={`rounded-xl py-1.5 font-medium ${f.mode === v ? "bg-white text-brand-600 shadow-sm" : "text-ink-3"}`}>{l}</button>
+              ))}
+            </div>
+            {f.mode === "swap" ? (
+              <>
+                <label className="block"><Label hint={`(ตอนนี้: ${current(f.date)})`}>วันที่ขอหยุด</Label><input type="date" className="field" min={min} value={f.date} onChange={set("date")} required /></label>
+                <label className="block"><Label hint={f.date2 ? `(ตอนนี้: ${current(f.date2)})` : ""}>วันที่จะมาทำงานแทน</Label><input type="date" className="field" min={min} value={f.date2} onChange={set("date2")} /></label>
+                <div className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-600">เมื่ออนุมัติ: วันแรกเป็นวันหยุด · วันที่สองเป็น {nameOf(workCode)}</div>
+              </>
+            ) : (
+              <>
+                <label className="block"><Label hint={`(ตอนนี้: ${current(f.date)})`}>วันที่</Label><input type="date" className="field" min={min} value={f.date} onChange={set("date")} required /></label>
+                <label className="block"><Label>กะใหม่</Label>
+                  <select className="field" value={f.shift} onChange={set("shift")}>
+                    <option value="">— เลือกกะ —</option>
+                    {choices.map((s) => <option key={s.code} value={s.code}>{s.name || s.code}{s.start ? ` (${s.start}–${s.end})` : ""}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
+          </>
+        )}
         <label className="block"><Label hint={kind === "LEAVE" ? "(ไม่บังคับ)" : ""}>เหตุผล</Label>
-          <textarea className="field min-h-20" maxLength={500} value={f.reason} onChange={set("reason")} placeholder={kind === "ADJ" ? "เช่น ลืมสแกน / GPS ไม่ขึ้น" : ""} /></label>
+          <textarea className="field min-h-20" maxLength={500} value={f.reason} onChange={set("reason")} placeholder={kind === "ADJ" ? "เช่น ลืมสแกน / GPS ไม่ขึ้น" : kind === "SHIFT" ? "เช่น สลับวันหยุดกับเพื่อน / ห้างมีโปรโมชั่น" : ""} /></label>
         <div><Label hint="(ไม่บังคับ)">แนบรูปประกอบ</Label><PhotoPicker code={me.code} value={shots} onChange={setShots} disabled={busy} /></div>
         {err && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "กำลังส่ง…" : `ส่งคำขอ${me.manager ? " ให้ " + me.manager.name : ""}`}</button>
@@ -117,7 +158,7 @@ function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose:
 }
 
 export function RequestRow({ r, ctx, onOpen }: { r: Req; ctx: Ctx; onOpen?: () => void }) {
-  const I = r.kind === "LEAVE" ? CalendarDays : r.kind === "OT" ? Timer : ClipboardEdit;
+  const I = r.kind === "LEAVE" ? CalendarDays : r.kind === "OT" ? Timer : r.kind === "SHIFT" ? Repeat : ClipboardEdit;
   return (
     <button onClick={onOpen} className="flex w-full items-center gap-3 py-3 text-left">
       <span className={`rounded-xl p-2 ${r.kind === "LEAVE" ? "bg-sky-50 text-sky-600" : r.kind === "OT" ? "bg-violet-50 text-violet-600" : "bg-amber-50 text-amber-600"}`}><I size={18} /></span>
@@ -164,7 +205,7 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; setCompose: (k: ReqK
           {!bal.length && <div className="card w-full p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
         </section>
 
-        <button className="btn btn-primary w-full rounded-[1.2rem] py-4 text-base" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา</button>
+        <button className="btn btn-primary w-full rounded-[1.2rem] py-4 text-base" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา / เปลี่ยนกะ</button>
 
         <section className="card p-5">
           <div className="mb-2 flex items-center justify-between"><h2 className="font-display font-semibold">คำขอของฉัน</h2><span className="text-xs text-ink-3">{me.requests.length} รายการ</span></div>

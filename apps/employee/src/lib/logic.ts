@@ -4,11 +4,12 @@
 export interface Shift { code: string; name?: string; type?: string; start?: string; end?: string; brS?: string; brE?: string; grace?: number; color?: string }
 export interface LeaveType { code: string; name: string; quota?: number; paid?: boolean }
 export interface Punch { c: string; t: string; dv?: string; src?: string; geo?: { lat: number; lng: number; acc: number; d: number } }
-export type ReqKind = "LEAVE" | "OT" | "ADJ";
+export type ReqKind = "LEAVE" | "OT" | "ADJ" | "SHIFT";
 export type ReqStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 export interface Req {
   id: string; kind: ReqKind; e: string; date: string; dateTo?: string; leaveType?: string; part?: "FULL" | "AM" | "PM";
-  otStart?: string; otEnd?: string; adjIn?: string; adjOut?: string; reason?: string; status: ReqStatus;
+  otStart?: string; otEnd?: string; adjIn?: string; adjOut?: string;
+  shift?: string; shiftName?: string; date2?: string; shift2?: string; shift2Name?: string; reason?: string; status: ReqStatus;
   createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string; files?: string[];
   /* ฝั่งหัวหน้า */ code?: string; name?: string; nick?: string; position?: string; dept?: string;
 }
@@ -60,6 +61,7 @@ export function dayCode(me: Pick<Me, "roster" | "shifts" | "holidays" | "emp">, 
   const emp = me.emp ?? { shift: "", pattern: "SIX", team: "A" };
   const w = dow(d), p = emp.pattern || "SIX";
   const work = emp.shift && shifts.has(emp.shift) ? emp.shift : me.shifts.find((s) => (s.type || "WORK") === "WORK")?.code || "";
+  if (p === "PC") return work; // วันหยุดไม่ตายตัว — ใช้ตารางกะที่ HR จัด
   if (p === "OFFICE5") return w === 0 || w === 6 ? "OFF" : work;
   if (p === "ROTATE") {
     if (w === 0) return "OFF";
@@ -162,7 +164,7 @@ export const STATUS: Record<ReqStatus, { label: string; cls: string }> = {
   REJECTED: { label: "ไม่อนุมัติ", cls: "bg-rose-100 text-rose-700" },
   CANCELLED: { label: "ยกเลิก", cls: "bg-slate-200 text-slate-600" },
 };
-export const KIND_LABEL: Record<ReqKind, string> = { LEAVE: "ลา", OT: "ทำงานล่วงเวลา (OT)", ADJ: "ขอแก้ไขเวลา" };
+export const KIND_LABEL: Record<ReqKind, string> = { LEAVE: "ลา", OT: "ทำงานล่วงเวลา (OT)", ADJ: "ขอแก้ไขเวลา", SHIFT: "ขอเปลี่ยนกะ" };
 export function reqTitle(r: Req, types: LeaveType[]) {
   if (r.kind === "LEAVE") return types.find((t) => t.code === r.leaveType)?.name || "ลา";
   return KIND_LABEL[r.kind];
@@ -173,6 +175,10 @@ export function reqWhen(r: Req, me?: Pick<Me, "roster" | "shifts">) {
     return `${thRange(r.date, r.dateTo)}${r.part && r.part !== "FULL" ? (r.part === "AM" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)") : ""}${n ? ` · ${n % 1 ? n.toFixed(1) : n} วัน` : ""}`;
   }
   if (r.kind === "OT") return `${thDate(r.date)} · ${r.otStart?.slice(11)} – ${r.otEnd?.slice(11)} น.`;
+  if (r.kind === "SHIFT") {
+    const one = (d: string, n?: string) => `${thDate(d)} → ${n || ""}`;
+    return r.date2 ? `${one(r.date, r.shiftName || r.shift)} · ${one(r.date2, r.shift2Name || r.shift2)}` : one(r.date, r.shiftName || r.shift);
+  }
   return `${thDate(r.date)} · เข้า ${r.adjIn ? r.adjIn.slice(11) : "–"} / ออก ${r.adjOut ? r.adjOut.slice(11) : "–"}`;
 }
 /** รอบที่ล็อกแล้ว ยื่นคำขอวันที่อยู่ในรอบนั้นไม่ได้ */

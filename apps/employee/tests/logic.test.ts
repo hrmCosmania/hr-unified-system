@@ -33,6 +33,8 @@ for (const pattern of ["SIX", "OFFICE5", "ROTATE"]) for (const team of ["A", "B"
   }
   ok(same, `pattern ${pattern}/${team} matches payroll`);
 }
+ok(L.dayCode({ roster: {}, shifts, holidays, emp: { id: "E1", shift: "O", pattern: "PC" } }, "2026-12-13") === "O", "PC works Sunday unless rostered off");
+ok(L.reqWhen({ id: "SC-1", kind: "SHIFT", e: "E1", date: "2026-12-15", shift: "OFF", shiftName: "วันหยุด", date2: "2026-12-20", shift2: "O", shift2Name: "กะสำนักงาน", status: "PENDING" }) === "15 ธ.ค. 2569 → วันหยุด · 20 ธ.ค. 2569 → กะสำนักงาน", "shift request text");
 ok(L.dayCode({ roster: { "2026-12-10": "N" }, shifts, holidays, emp: { id: "E1", shift: "O", pattern: "SIX" } }, "2026-12-10") === "N", "roster wins");
 
 // วันลา = E.leaveDays

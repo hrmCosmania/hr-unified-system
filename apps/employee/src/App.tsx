@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CheckCheck, Clock, Home as HomeIcon, UserRound } from "lucide-react";
 import { api, DEMO, friendly, isAuthError } from "./lib/api";
-import type { Me } from "./lib/logic";
+import type { ReqKind, Me } from "./lib/logic";
 import { Spinner, ToastHost } from "./ui";
 import { ChangePassword, Login } from "./screens/Login";
 import { Home } from "./screens/Home";
@@ -12,14 +12,14 @@ import { Profile } from "./screens/Profile";
 import { Payslip } from "./screens/Payslip";
 
 export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "me";
-export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: "LEAVE" | "OT" | "ADJ" }) => void; logout: () => void }
+export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: ReqKind }) => void; logout: () => void }
 
 type Stage = { s: "boot" } | { s: "login" } | { s: "change"; name: string } | { s: "app"; me: Me } | { s: "error"; msg: string };
 
 export default function App() {
   const [stage, setStage] = useState<Stage>({ s: "boot" });
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || "home");
-  const [compose, setCompose] = useState<"LEAVE" | "OT" | "ADJ" | null>(null);
+  const [compose, setCompose] = useState<ReqKind | null>(null);
 
   const load = useCallback(async () => {
     try {

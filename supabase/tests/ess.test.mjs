@@ -53,6 +53,7 @@ await pg.exec(`create schema storage;
 await pg.exec(read('supabase/migrations/20261210000200_ess_attachments.sql'));
 await pg.exec(read('supabase/migrations/20261214000100_ess_payslip.sql'));
 await pg.exec(read('supabase/migrations/20261214000200_ess_adj_overnight.sql'));
+await pg.exec(read('supabase/migrations/20261214000300_ess_shift_change.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -245,5 +246,34 @@ await as(UN);
 ok((await fails('select public.ess_payslips()')).includes('เปลี่ยนรหัสผ่าน'), 'must change password first');
 await as('');
 ok((await fails('select public.ess_payslips()')).length > 0, 'not signed in is refused');
+/* ---------- คำขอเปลี่ยนกะ / สลับวันหยุด ---------- */
+{
+  const d1 = shift(today, 14), d2 = shift(today, 15);
+  await put('config', { ...(await doc('config')).data, shifts: [{ code: 'O', name: 'กะสำนักงาน', type: 'WORK', start: '08:30', end: '17:30' }, { code: 'OFF', name: 'วันหยุด', type: 'OFF' }, { code: 'HOL', type: 'HOLIDAY' }] });
+  await put('roster', { ['E1|' + d1]: 'O', ['E1|' + d2]: 'OFF' });
+  await as(U1);
+  const sreq = (d) => j('select public.ess_request($1,$2::jsonb)', ['SHIFT', JSON.stringify(d)]);
+  const bad = (d) => fails('select public.ess_request($1,$2::jsonb)', ['SHIFT', JSON.stringify(d)]);
+  ok((await bad({ date: d1, shift: 'HOL', reason: 'x' })).includes('เลือกกะ'), 'holiday code refused');
+  ok((await bad({ date: d1, shift: 'OFF', date2: d1, shift2: 'O', reason: 'x' })).includes('วันเดียวกัน'), 'same day swap refused');
+  ok((await bad({ date: d1, shift: 'OFF' })).includes('เหตุผล'), 'shift change needs reason');
+  const q = (await sreq({ date: d1, shift: 'OFF', date2: d2, shift2: 'O', reason: 'สลับวันหยุด' })).request;
+  ok(q.id.startsWith('SC-') && q.shiftName === 'วันหยุด' && q.shift2Name === 'กะสำนักงาน', 'shift request: ' + JSON.stringify(q));
+  ok((await bad({ date: d2, shift: 'O', reason: 'x' })).includes('รออนุมัติอยู่แล้ว'), 'duplicate pending refused');
+  ok((await doc('roster')).data['E1|' + d1] === 'O', 'pending does not change roster');
+  await as(UM);
+  const dr = await j(`select public.ess_decide('${q.id}', true, 'ok')`);
+  const ro = (await doc('roster')).data;
+  ok(dr.ok && ro['E1|' + d1] === 'OFF' && ro['E1|' + d2] === 'O', 'approval swaps roster: ' + JSON.stringify(ro));
+  ok(dr.request.applied === true && dr.request.prev[d1] === 'O' && dr.request.prev[d2] === 'OFF', 'keeps previous codes');
+  // ระบบเงินเดือนย้อนกลับได้จากข้อมูลที่ฐานข้อมูลเขียน
+  const st0 = { roster: { ...ro } };
+  E.revertShift(st0, JSON.parse(JSON.stringify(dr.request)));
+  ok(st0.roster['E1|' + d1] === 'O' && st0.roster['E1|' + d2] === 'OFF', 'payroll can revert');
+  await as(U1);
+  const q2 = (await sreq({ date: shift(today, 20), shift: 'OFF', reason: 'x' })).request;
+  ok((await j(`select public.ess_cancel('${q2.id}')`)).ok, 'cancel shift request');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

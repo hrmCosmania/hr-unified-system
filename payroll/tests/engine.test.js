@@ -131,6 +131,35 @@ t('ก่อนส่ง: คำขอค้างและเวลาไม่
   rq.status = 'APPROVED'; z.punches.push({ c: 'A1', t: '2026-10-05 17:00' }); E.touch(z, 'punches'); E._cache = {}; E.calcPeriod(z, '2026-10');
   assert.deepStrictEqual(E.validate(z, '2026-10').must, []);
 });
+t('พนักงาน PC: จัดกะทุกวันทำงาน ไม่ทับวันหยุดที่กำหนด · เตือนสัปดาห์ที่หยุดไม่ครบ', () => {
+  const z = Seed.base();
+  z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'PC', active: true });
+  const days = E.range(z, '2026-10').days;
+  z.roster['E1|2026-10-07'] = 'OFF';
+  E.applyPattern(z, ['E1'], days, null);
+  assert.strictEqual(z.roster['E1|2026-10-07'], 'OFF');
+  assert.strictEqual(z.roster['E1|2026-10-11'], 'D'); // อาทิตย์ก็เป็นวันทำงาน
+  const w = E.offWeekIssues(z, '2026-10').map((x) => [x.week, x.off.length]);
+  assert.ok(w.some((x) => x[0] === '2026-10-12' && x[1] === 0));
+  assert.ok(!w.some((x) => x[0] === '2026-10-05'));
+  // เสนอจากเวลาสแกน: สัปดาห์ 12–18 ต.ค. ไม่สแกนวันที่ 14 (13 เป็นวันหยุดบริษัท)
+  for (const d of days) if (d !== '2026-10-14' && d !== '2026-10-07') z.punches.push({ c: 'A1', t: d + ' 08:00' }, { c: 'A1', t: d + ' 17:00' });
+  const sg = E.suggestOffDays(z, '2026-10', '2026-11-01').find((x) => x.week === '2026-10-12');
+  assert.deepStrictEqual(sg.changes, [{ d: '2026-10-14', code: 'OFF' }]);
+});
+t('คำขอเปลี่ยนกะ: อนุมัติแก้ตารางกะ ย้อนแล้วคืนค่าเดิม ไม่ทับที่ HR แก้ทีหลัง', () => {
+  const z = Seed.base();
+  z.roster['E1|2026-10-06'] = 'D';
+  z.roster['E1|2026-10-11'] = 'OFF';
+  const r = { kind: 'SHIFT', e: 'E1', date: '2026-10-06', shift: 'OFF', date2: '2026-10-11', shift2: 'D' };
+  assert.deepStrictEqual(E.reqDates(r), ['2026-10-06', '2026-10-11']);
+  E.applyShift(z, r);
+  assert.deepStrictEqual([z.roster['E1|2026-10-06'], z.roster['E1|2026-10-11']], ['OFF', 'D']);
+  E.applyShift(z, r); // ซ้ำไม่ทับ prev
+  z.roster['E1|2026-10-11'] = 'N';
+  E.revertShift(z, r);
+  assert.deepStrictEqual([z.roster['E1|2026-10-06'], z.roster['E1|2026-10-11'], r.applied], ['D', 'N', false]);
+});
 t('payroll OT pay', () => {
   const row = E.payroll(s, '2026-10').find((r) => r.emp.id === 'E1');
   // hourly = 30000/30/8 = 125 ; OT1.5 2h = 375 ; OT1 8h = 1000

@@ -204,6 +204,7 @@
       if (by('LEAVE').length) li.push(`<li><b>คำขอลารออนุมัติ ${by('LEAVE').length} รายการ</b> — ถ้าไม่มีเวลาสแกน ระบบจะหักเป็น<b>ขาดงาน</b> (${who(by('LEAVE').map((r) => r.e))}) <a href="#/requests?kind=LEAVE" data-go>ไปอนุมัติ</a></li>`);
       if (by('OT').length) li.push(`<li><b>คำขอ OT รออนุมัติ ${by('OT').length} รายการ</b> — <b>ไม่ได้ค่า OT</b> รอบนี้ (${who(by('OT').map((r) => r.e))}) <a href="#/requests?kind=OT" data-go>ไปอนุมัติ</a></li>`);
       if (by('ADJ').length) li.push(`<li><b>คำขอแก้ไขเวลารออนุมัติ ${by('ADJ').length} รายการ</b> — ใช้เวลาสแกนเดิม (${who(by('ADJ').map((r) => r.e))}) <a href="#/requests?kind=ADJ" data-go>ไปอนุมัติ</a></li>`);
+      if (by('SHIFT').length) li.push(`<li><b>คำขอเปลี่ยนกะรออนุมัติ ${by('SHIFT').length} รายการ</b> — ใช้กะเดิม อาจถูกหักขาดงานในวันที่ขอหยุด (${who(by('SHIFT').map((r) => r.e))}) <a href="#/requests?kind=SHIFT" data-go>ไปอนุมัติ</a></li>`);
       if (inc.length) li.push(`<li><b>เวลาไม่ครบเข้า-ออก ${inc.length} รายการ</b> — วันนั้น<b>ได้ค่าจ้างเต็มวัน</b> แต่ไม่ได้ค่า OT (${who(inc.map((r) => r.e))}) <a href="#/incomplete" data-go>ไปแก้ไข</a></li>`);
       return new Promise((done) => {
         let out = null;

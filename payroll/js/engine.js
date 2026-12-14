@@ -37,6 +37,7 @@
     OFFICE5: 'จันทร์–ศุกร์ (หยุด เสาร์–อาทิตย์)',
     SIX: 'จันทร์–เสาร์ (หยุด อาทิตย์)',
     ROTATE: 'หมุนเวียนกะเช้า/กะดึก รายสัปดาห์ (หยุด อาทิตย์)',
+    PC: 'วันหยุดไม่ตายตัว (พนักงานขาย PC)',
   };
   const LEAVE_PART = { FULL: 'เต็มวัน', AM: 'ครึ่งวันเช้า', PM: 'ครึ่งวันบ่าย' };
   const REQ_STATUS = {
@@ -45,8 +46,8 @@
     REJECTED: { label: 'ไม่อนุมัติ', cls: 'bad' },
     CANCELLED: { label: 'ยกเลิก', cls: 'off' }, // พนักงานยกเลิกเองจากแอพพนักงาน
   };
-  const KIND = { LEAVE: 'คำขอลา', OT: 'คำขอล่วงเวลา (OT)', ADJ: 'คำขอแก้ไขเวลา' };
-  const KIND_PREFIX = { LEAVE: 'LV', OT: 'OT', ADJ: 'AJ' };
+  const KIND = { LEAVE: 'คำขอลา', OT: 'คำขอล่วงเวลา (OT)', ADJ: 'คำขอแก้ไขเวลา', SHIFT: 'คำขอเปลี่ยนกะ' };
+  const KIND_PREFIX = { LEAVE: 'LV', OT: 'OT', ADJ: 'AJ', SHIFT: 'SC' };
   const DAY_TYPE = { WORK: 'วันทำงาน', OFF: 'วันหยุดประจำสัปดาห์', HOLIDAY: 'วันหยุดนักขัตฤกษ์', NONE: 'ไม่มีกะ' };
 
   const E = (PL.Engine = { STATUS, MAP_STATUS, PATTERNS, LEAVE_PART, REQ_STATUS, KIND, KIND_PREFIX, DAY_TYPE, _cache: {} });
@@ -151,6 +152,7 @@
     const dw = U.dow(d);
     const p = pattern || emp.pattern || 'SIX';
     const work = ix.shifts[emp.shift] ? emp.shift : Object.keys(ix.shifts).find((c) => (ix.shifts[c].type || 'WORK') === 'WORK');
+    if (p === 'PC') return work; // วันหยุดกำหนดรายสัปดาห์ (HR ระบายเอง / พนักงานขอสลับ)
     if (p === 'OFFICE5') return dw === 0 || dw === 6 ? 'OFF' : work;
     if (p === 'ROTATE') {
       if (dw === 0) return 'OFF';
@@ -161,6 +163,54 @@
     }
     return dw === 0 ? 'OFF' : work; // SIX
   };
+  E.isOffCode = (ix, code) => !!(ix.shifts[code] && ix.shifts[code].type === 'OFF');
+
+  /* ---------------- วันหยุดรายสัปดาห์ของพนักงาน PC ---------------- */
+  const weekStart = (d) => U.addDays(d, -((U.dow(d) + 6) % 7)); // วันจันทร์
+  E.offQuota = (s) => (s.settings.flexOffPerWeek == null ? 1 : +s.settings.flexOffPerWeek);
+  // สัปดาห์ (จ.–อา.) ที่คาบเกี่ยวรอบ ซึ่งจัดกะครบ 7 วันและอยู่ในสภาพการจ้างครบ
+  E.flexWeeks = (s, pk) => {
+    const ix = E.idx(s), R = E.range(s, pk), out = [];
+    const starts = [...new Set(R.days.map(weekStart))];
+    for (const emp of s.employees) {
+      if (emp.pattern !== 'PC' || !E.activeIn(emp, R)) continue;
+      for (const w of starts) {
+        const days = U.daysBetween(w, U.addDays(w, 6));
+        if (!days.every((d) => E.employed(emp, d) && s.roster[emp.id + '|' + d])) continue;
+        out.push({ emp, week: w, days, off: days.filter((d) => E.isOffCode(ix, s.roster[emp.id + '|' + d])) });
+      }
+    }
+    return out;
+  };
+  E.offWeekIssues = (s, pk) => E.flexWeeks(s, pk).filter((w) => w.off.length !== E.offQuota(s));
+  // เสนอวันหยุดจากเวลาสแกน: วันไม่มีสแกนและไม่มีใบลา → หยุด · วันหยุดเดิมที่มาทำงาน → วันทำงาน (ให้ HR ยืนยัน)
+  E.suggestOffDays = (s, pk, today) => {
+    const ix = E.idx(s), R = E.range(s, pk), quota = E.offQuota(s);
+    today = today || U.todayStr();
+    const punched = new Set();
+    for (const p of s.punches) {
+      const id = E.resolveCode(ix, p.c);
+      if (id) punched.add(id + '|' + p.t.slice(0, 10));
+    }
+    const leave = E.reqIndex(s).LEAVE;
+    const out = [];
+    for (const w of E.flexWeeks(s, pk)) {
+      const id = w.emp.id, inR = (d) => d >= R.start && d <= R.end && d < today;
+      const worked = w.off.filter((d) => inR(d) && punched.has(id + '|' + d));
+      const need = quota - (w.off.length - worked.length);
+      if (need <= 0 && !worked.length) continue;
+      const free = w.days.filter((d) => {
+        const sh = ix.shifts[s.roster[id + '|' + d]];
+        return inR(d) && sh && (sh.type || 'WORK') === 'WORK' && !punched.has(id + '|' + d) && !leave[id + '|' + d];
+      }).slice(0, Math.max(0, need));
+      if (!free.length) continue;
+      const work = ix.shifts[w.emp.shift] ? w.emp.shift : (s.shifts.find((x) => (x.type || 'WORK') === 'WORK') || {}).code;
+      const off = (s.shifts.find((x) => x.type === 'OFF') || {}).code || 'OFF';
+      out.push({ emp: w.emp, week: w.week, changes: free.map((d) => ({ d, code: off })).concat(worked.slice(0, free.length).map((d) => ({ d, code: work }))) });
+    }
+    return out;
+  };
+
   E.applyPattern = (s, empIds, days, pattern, overwrite = true) => {
     const ix = E.idx(s);
     let n = 0;
@@ -170,6 +220,8 @@
       for (const d of days) {
         const k = id + '|' + d;
         if (!overwrite && s.roster[k]) continue;
+        // PC: ไม่เขียนทับวันหยุดที่กำหนดไว้แล้ว
+        if ((pattern || emp.pattern) === 'PC' && E.isOffCode(ix, s.roster[k])) continue;
         s.roster[k] = E.patternCode(ix, emp, d, pattern);
         n++;
       }
@@ -345,9 +397,32 @@
   };
 
   /* ---------------- คำขอ ---------------- */
-  E.reqDates = (r) => (r.kind === 'LEAVE' ? U.daysBetween(r.date, r.dateTo && r.dateTo >= r.date ? r.dateTo : r.date) : [r.date]);
+  E.reqDates = (r) => (r.kind === 'LEAVE' ? U.daysBetween(r.date, r.dateTo && r.dateTo >= r.date ? r.dateTo : r.date) : r.kind === 'SHIFT' && r.date2 ? [r.date, r.date2] : [r.date]);
+  /* คำขอเปลี่ยนกะ: อนุมัติแล้วเขียนลงตารางกะ (เก็บค่าเดิมไว้ใน prev เพื่อย้อนได้) */
+  const shiftCells = (r) => [[r.date, r.shift]].concat(r.date2 ? [[r.date2, r.shift2]] : []);
+  E.applyShift = (s, r) => {
+    if (r.kind !== 'SHIFT' || r.applied) return;
+    r.prev = {};
+    for (const [d, code] of shiftCells(r)) {
+      const k = r.e + '|' + d;
+      r.prev[d] = s.roster[k] || '';
+      s.roster[k] = code;
+    }
+    r.applied = true;
+  };
+  E.revertShift = (s, r) => {
+    if (r.kind !== 'SHIFT' || !r.applied) return;
+    for (const [d, code] of shiftCells(r)) {
+      const k = r.e + '|' + d;
+      if (s.roster[k] !== code) continue; // HR แก้ทับภายหลัง: ไม่ย้อน
+      if (r.prev && r.prev[d]) s.roster[k] = r.prev[d];
+      else delete s.roster[k];
+    }
+    delete r.prev;
+    r.applied = false;
+  };
   E.reqIndex = (s) => {
-    const I = { LEAVE: {}, OT: {}, ADJ: {}, pending: {} };
+    const I = { LEAVE: {}, OT: {}, ADJ: {}, SHIFT: {}, pending: {} };
     for (const r of s.requests) {
       if (r.status === 'REJECTED' || r.status === 'CANCELLED') continue;
       for (const d of E.reqDates(r)) {
@@ -360,6 +435,7 @@
   };
   E.reqInPeriod = (s, r, pk) => {
     const R = E.range(s, pk);
+    if (r.kind === 'SHIFT') return E.reqDates(r).some((d) => d >= R.start && d <= R.end);
     const a = r.date, b = r.kind === 'LEAVE' && r.dateTo ? r.dateTo : r.date;
     return a <= R.end && b >= R.start;
   };
@@ -758,6 +834,9 @@
     const add = (ok, level, label, detail, link, must = false) => c.push({ ok, level, label, detail, link, must });
     add(p.punches > 0, 'error', 'มีบันทึกเวลาในรอบนี้', p.punches ? `${U.num(p.punches)} รายการ` : 'ยังไม่ได้ดึงบันทึกเวลา', 'import');
     add(p.empty === 0, 'error', 'กำหนดกะครบทุกวัน', p.empty ? `ยังไม่ได้กำหนดกะ ${U.num(p.empty)} ช่อง` : 'ครบทุกคนทุกวัน', 'schedule');
+    const off = E.offWeekIssues(s, pk);
+    if (s.employees.some((e) => e.pattern === 'PC' && e.active !== false))
+      add(!off.length, 'warn', 'พนักงาน PC มีวันหยุดครบตามสัปดาห์', off.length ? `${new Set(off.map((w) => w.emp.id)).size} คน ${off.length} สัปดาห์ ไม่เท่ากับ ${E.offQuota(s)} วัน` : `สัปดาห์ละ ${E.offQuota(s)} วัน`, 'schedule');
     add(p.published && !p.rosterDirty, p.published ? 'warn' : 'error', 'ประกาศกะแล้ว', !p.published ? 'ยังไม่ได้ประกาศกะ' : p.rosterDirty ? 'มีการแก้ไขตารางกะหลังประกาศ' : 'ประกาศแล้ว', 'schedule');
     add(!p.mapStale, 'error', 'โอนบันทึกเวลาเทียบกะเป็นปัจจุบัน', p.mapStale ? 'มีข้อมูลเปลี่ยนแปลงหลังการโอน' : 'เป็นปัจจุบัน', 'mapping');
     add(p.pending === 0, 'warn', 'ไม่มีคำขอค้างอนุมัติ', p.pending ? `รออนุมัติ ${p.pending} รายการ` : 'อนุมัติครบแล้ว', 'requests', true);

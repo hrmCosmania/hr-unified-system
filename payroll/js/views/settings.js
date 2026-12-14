@@ -133,7 +133,7 @@
       const hru = body.querySelector('[data-act="hru"]');
       if (hru) hru.addEventListener('click', () => this.hruSync());
       body.querySelector('[data-act="tpl"]').addEventListener('click', () =>
-        U.download('employees-template.csv', U.csv(['code', 'card', 'name', 'dept', 'position', 'payType(M/D)', 'salary', 'shift', 'pattern(OFFICE5/SIX/ROTATE)', 'team(A/B)', 'start(YYYY-MM-DD)', 'end(YYYY-MM-DD)'], [['EMP1001', '2001', 'นายตัวอย่าง ทดสอบ', 'ผลิต', 'พนักงานฝ่ายผลิต', 'D', '420', 'D', 'ROTATE', 'A', '2026-11-16', '']]))
+        U.download('employees-template.csv', U.csv(['code', 'card', 'name', 'dept', 'position', 'payType(M/D)', 'salary', 'shift', 'pattern(OFFICE5/SIX/ROTATE/PC)', 'team(A/B)', 'start(YYYY-MM-DD)', 'end(YYYY-MM-DD)'], [['EMP1001', '2001', 'นายตัวอย่าง ทดสอบ', 'ผลิต', 'พนักงานฝ่ายผลิต', 'D', '420', 'D', 'ROTATE', 'A', '2026-11-16', '']]))
       );
       body.querySelector('[data-imp]').addEventListener('change', async (e) => {
         const f = e.target.files[0];
@@ -290,6 +290,7 @@
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('calculator', 18)} อัตราค่าจ้าง (สำหรับประมาณการ)</h3></div><div class="form-grid">
           ${num('monthDivisor', 'หารเงินเดือนเป็นรายวันด้วย', 'ตามกฎหมายแรงงานใช้ 30', 'วัน')}
           ${num('hoursPerDay', 'ชั่วโมงทำงานต่อวัน', '', 'ชม.')}
+          ${num('flexOffPerWeek', 'พนักงาน PC หยุดสัปดาห์ละ', 'ใช้เตือนเมื่อจัดกะไม่ครบ/เกิน', 'วัน')}
           <label class="field full"><span class="lbl">พนักงานรายวันทำงานวันนักขัตฤกษ์ (ในเวลากะ)</span><select class="input" name="holidayDailyRate">
             <option value="1" ${+S.holidayDailyRate === 1 ? 'selected' : ''}>ค่าจ้างวันหยุด 1 เท่า + ค่าทำงานอีก 1 เท่า (รวม 2 เท่า)</option>
             <option value="2" ${+S.holidayDailyRate !== 1 ? 'selected' : ''}>ค่าจ้างวันหยุด 1 เท่า + ค่าทำงานอีก 2 เท่า (รวม 3 เท่า)</option></select></label>

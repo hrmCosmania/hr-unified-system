@@ -158,12 +158,16 @@ function demoApi(): Api {
     },
     async request(kind, data) {
       await wait(0);
-      const p = kind === "LEAVE" ? "LV" : kind === "OT" ? "OT" : "AJ";
+      const p = kind === "LEAVE" ? "LV" : kind === "OT" ? "OT" : kind === "SHIFT" ? "SC" : "AJ";
       const d = data as Record<string, string>;
       const r: Req = { id: `${p}-${String(n++).padStart(4, "0")}`, kind, e: "E1", date: d.date, status: "PENDING", reason: d.reason, createdAt: new Date().toISOString(), src: "app" };
       if (kind === "LEAVE") Object.assign(r, { dateTo: d.dateTo || d.date, leaveType: d.leaveType, part: d.date === (d.dateTo || d.date) ? d.part || "FULL" : "FULL" });
       if (kind === "OT") Object.assign(r, { otStart: `${d.date} ${d.start}`, otEnd: `${d.end < d.start ? addDays(d.date, 1) : d.date} ${d.end}` });
       if (kind === "ADJ") Object.assign(r, { adjIn: d.inT ? `${d.date} ${d.inT}` : "", adjOut: d.outT ? `${d.date} ${d.outT}` : "" });
+      if (kind === "SHIFT") {
+        const nm = (c?: string) => me.shifts.find((s) => s.code === c)?.name || c;
+        Object.assign(r, { shift: d.shift, shiftName: nm(d.shift) }, d.date2 ? { date2: d.date2, shift2: d.shift2, shift2Name: nm(d.shift2) } : {});
+      }
       const files = (data as { files?: string[] }).files;
       if (files?.length) r.files = files;
       me.requests.unshift(r);

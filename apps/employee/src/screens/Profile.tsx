@@ -5,7 +5,7 @@ import { api, friendly } from "../lib/api";
 import { dayShift, thDate, initial, siteKinds } from "../lib/logic";
 import { Header, Label, Sheet, useToast } from "../ui";
 
-const PATTERN: Record<string, string> = { SIX: "ทำงาน 6 วัน (หยุดอาทิตย์)", OFFICE5: "ทำงาน 5 วัน (หยุดเสาร์–อาทิตย์)", ROTATE: "สลับกะ เช้า/ดึก รายสัปดาห์" };
+const PATTERN: Record<string, string> = { SIX: "ทำงาน 6 วัน (หยุดอาทิตย์)", OFFICE5: "ทำงาน 5 วัน (หยุดเสาร์–อาทิตย์)", ROTATE: "สลับกะ เช้า/ดึก รายสัปดาห์", PC: "วันหยุดไม่ตายตัว (ตามตารางกะ)" };
 
 export function Profile(ctx: Ctx) {
   const { me } = ctx;

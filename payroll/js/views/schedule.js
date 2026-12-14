@@ -100,6 +100,11 @@
             .join('')}<button class="brush ${st.brush === '' ? 'active' : ''}" data-brush="">${UI.icon('eraser', 15)} ลบกะ</button></div>
           <span class="muted" style="font-size:12.5px">คลิกหรือลากบนตารางเพื่อระบายกะ</span>
         </div>
+        ${(() => {
+          const iss = E.offWeekIssues(s, Store.pk).filter((w) => emps.includes(w.emp));
+          if (!iss.length) return '';
+          return UI.banner('warn', `<b>พนักงาน PC ที่วันหยุดไม่เท่ากับสัปดาห์ละ ${E.offQuota(s)} วัน:</b> ${iss.slice(0, 8).map((w) => `${esc(w.emp.code)} สัปดาห์ ${U.fmtDate(w.week)} (หยุด ${w.off.length})`).join(' · ')}${iss.length > 8 ? ` · อีก ${iss.length - 8}` : ''}`, `<button class="btn sm" data-act="suggest" ${locked ? 'disabled' : ''}>เสนอวันหยุดจากเวลาสแกน</button>`);
+        })()}
         ${p.empty ? UI.banner('warn', `ยังไม่ได้กำหนดกะ <b>${U.num(p.empty)}</b> ช่อง (ช่องลายแดง) — ใช้ "จัดกะตามรูปแบบ" เพื่อเติมอัตโนมัติ`) : ''}
         <div class="roster-wrap"><table class="roster">
           <thead><tr><th class="stick0"><input type="checkbox" data-all title="เลือกทั้งหมด"></th><th class="stick stick1">พนักงาน (${emps.length})</th>${head}<th>วันทำงาน</th></tr></thead>
@@ -184,6 +189,8 @@
       };
       PL.Views.schedule._stop = stop;
 
+      const sg = body.querySelector('[data-act="suggest"]');
+      if (sg) sg.addEventListener('click', () => this.suggestForm(emps));
       body.querySelector('[data-act="pattern"]').addEventListener('click', () => this.patternForm(sel.size ? [...sel] : emps.map((e) => e.id), sel.size ? 'selected' : 'filtered'));
       body.querySelector('[data-act="holfill"]').addEventListener('click', async () => {
         const hs = R.days.filter((d) => ix.hol[d]);
@@ -193,6 +200,28 @@
         s.employees.filter((e) => e.active !== false).forEach((e) => hs.forEach((d) => (s.roster[e.id + '|' + d] = 'HOL')));
         Store.touch('roster', hs);
         Store.commit('ใส่วันหยุดในตารางกะ', hs.join(', '));
+        PL.App.rerender();
+      });
+    },
+
+    suggestForm(emps) {
+      const s = Store.s, list = E.suggestOffDays(s, Store.pk).filter((x) => emps.includes(x.emp));
+      if (!list.length) return UI.toast('ไม่พบวันที่เสนอได้ — อาจยังไม่มีเวลาสแกน หรือทุกวันมีการสแกน', 'info', 5000);
+      const m = UI.modal({
+        title: 'เสนอวันหยุดพนักงาน PC จากเวลาสแกน',
+        sub: 'ตรวจกับพนักงาน/หัวหน้าก่อนยืนยัน — วันที่ไม่สแกนอาจเป็นการขาดงานจริง',
+        body: list.map((x, i) => `<label class="check full" style="margin-bottom:8px"><input type="checkbox" data-i="${i}" checked> <span><b>${esc(x.emp.code)} ${esc(x.emp.name)}</b> · ${x.changes.map((c) => `${U.fmtDate(c.d)} → ${esc(c.code)}`).join(', ')}</span></label>`).join(''),
+        footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok>แก้ตารางกะ</button>`,
+      });
+      m.$('[data-ok]').addEventListener('click', () => {
+        const pick = m.$$('[data-i]').filter((c) => c.checked).map((c) => list[+c.dataset.i]);
+        const dates = [...new Set(pick.flatMap((x) => x.changes.map((c) => c.d)))];
+        if (!pick.length || !Store.guard(dates)) return;
+        pick.forEach((x) => x.changes.forEach((c) => (s.roster[x.emp.id + '|' + c.d] = c.code)));
+        Store.touch('roster', dates);
+        Store.commit('จัดวันหยุด PC จากเวลาสแกน', `${pick.length} รายการ`);
+        m.close();
+        UI.toast('แก้ตารางกะแล้ว — คำนวณบันทึกเวลาใหม่เพื่ออัปเดต');
         PL.App.rerender();
       });
     },

@@ -29,6 +29,14 @@
           <label class="field"><span class="lbl req">เริ่ม OT</span><input class="input" type="time" name="start" value="${esc(x.otStart ? x.otStart.slice(11) : pre.start || '')}"></label>
           <label class="field"><span class="lbl req">สิ้นสุด OT</span><input class="input" type="time" name="end" value="${esc(x.otEnd ? x.otEnd.slice(11) : pre.end || '')}"><span class="hint">ถ้าน้อยกว่าเวลาเริ่ม = วันถัดไป</span></label>
           <div class="full" data-info></div>`;
+      } else if (kind === 'SHIFT') {
+        const opts = (sel) => s.shifts.filter((c) => (c.type || 'WORK') !== 'HOLIDAY').map((c) => `<option value="${esc(c.code)}" ${sel === c.code ? 'selected' : ''}>${esc(c.code)} · ${esc(c.name)}</option>`).join('');
+        fields = `
+          <label class="field"><span class="lbl req">วันที่</span><input class="input" type="date" name="date" value="${v('date', R.start)}"></label>
+          <label class="field"><span class="lbl req">เปลี่ยนเป็น</span><select class="input" name="shift">${opts(x.shift || pre.shift || 'OFF')}</select></label>
+          <label class="field"><span class="lbl">อีกวันที่สลับด้วย (ถ้ามี)</span><input class="input" type="date" name="date2" value="${v('date2')}"></label>
+          <label class="field"><span class="lbl">วันนั้นเปลี่ยนเป็น</span><select class="input" name="shift2">${opts(x.shift2)}</select></label>
+          <div class="full" data-info></div>`;
       } else {
         fields = `
           <label class="field"><span class="lbl req">วันที่ (ตามกะ)</span><input class="input" type="date" name="date" value="${v('date', R.start)}"></label>
@@ -111,6 +119,9 @@
             }
             info.innerHTML = UI.banner('info', `${txt}<br><span class="muted">ระบบนับ OT ตามเวลาสแกนจริงที่ทับกับช่วงที่ขอ ปัดลงทุก ${s.settings.otRoundBlock} นาที ขั้นต่ำ ${s.settings.otMinMinutes} นาที</span>`);
           } else info.innerHTML = '';
+        } else if (kind === 'SHIFT') {
+          const now = (d) => (o && d ? s.roster[o.emp.id + '|' + d] || 'ยังไม่จัดกะ' : '-');
+          info.innerHTML = o ? UI.banner('info', `กะตอนนี้: ${U.fmtDate(o.d)} = <b>${esc(now(o.d))}</b>${$('date2').value ? ` · ${U.fmtDate($('date2').value)} = <b>${esc(now($('date2').value))}</b>` : ''}<br><span class="muted">เมื่ออนุมัติ ระบบจะแก้ตารางกะให้ทันที</span>`) : '';
         } else {
           const mr = o && mapRow(o.emp.id, o.d);
           if (o && sh && !existing && !$('inT').value && !$('outT').value && mr) {
@@ -142,6 +153,9 @@
           let b = `${f.date} ${f.end}`;
           if (U.tmin(b) <= U.tmin(a)) b = `${U.addDays(f.date, 1)} ${f.end}`;
           Object.assign(upd, { otStart: a, otEnd: b });
+        } else if (kind === 'SHIFT') {
+          if (f.date2 === f.date) return UI.toast('สองวันที่สลับต้องไม่ใช่วันเดียวกัน', 'warn');
+          Object.assign(upd, { shift: f.shift, date2: f.date2 || '', shift2: f.date2 ? f.shift2 : '' });
         } else {
           if (!f.inT && !f.outT) return UI.toast('กรุณาระบุเวลาเข้าหรือเวลาออกอย่างน้อย 1 ช่อง', 'warn');
           if (!f.reason) return UI.toast('กรุณาระบุเหตุผลการแก้ไขเวลา', 'warn');
@@ -156,6 +170,7 @@
         if (!existing) {
           if (f.approveNow) Object.assign(r, { status: 'APPROVED', decidedAt: U.nowISO(), decidedBy: s.user.name });
           s.requests.push(r);
+          if (r.status === 'APPROVED' && kind === 'SHIFT') { E.applyShift(s, r); Store.touch('roster', newDates); }
         }
         Store.touch('requests', oldDates.concat(newDates));
         Store.commit(existing ? 'แก้ไขคำขอ' : 'สร้างคำขอ', `${r.id} ${(ix.emps[r.e] || {}).code} ${r.date}`);
@@ -174,9 +189,9 @@
       const s = Store.s, pk = Store.pk, ix = Store.ix();
       if (params.kind) st.kind = params.kind;
       const inP = (r) => st.scope === 'all' || E.reqInPeriod(s, r, pk);
-      const pendBy = { LEAVE: 0, OT: 0, ADJ: 0 };
+      const pendBy = { LEAVE: 0, OT: 0, ADJ: 0, SHIFT: 0 };
       s.requests.forEach((r) => r.status === 'PENDING' && inP(r) && pendBy[r.kind]++);
-      if (!st.status) st.status = pendBy.LEAVE + pendBy.OT + pendBy.ADJ ? 'PENDING' : 'ALL';
+      if (!st.status) st.status = pendBy.LEAVE + pendBy.OT + pendBy.ADJ + pendBy.SHIFT ? 'PENDING' : 'ALL';
       const list = s.requests.filter((r) => r.kind === st.kind && inP(r));
       const cnt = { PENDING: 0, APPROVED: 0, REJECTED: 0, CANCELLED: 0 };
       list.forEach((r) => cnt[r.status]++);
@@ -188,6 +203,7 @@
             { key: 'LEAVE', label: 'คำขอลา', icon: 'calendar', count: pendBy.LEAVE || '' },
             { key: 'OT', label: 'คำขอล่วงเวลา (OT)', icon: 'timer', count: pendBy.OT || '' },
             { key: 'ADJ', label: 'คำขอแก้ไขเวลา', icon: 'edit', count: pendBy.ADJ || '' },
+            { key: 'SHIFT', label: 'คำขอเปลี่ยนกะ', icon: 'calendarGrid', count: pendBy.SHIFT || '' },
           ],
           st.kind
         )}
@@ -209,7 +225,7 @@
           </div>
           <div data-tbl></div>
         </div>
-        ${UI.banner('info', 'คำขอที่อนุมัติจะมีผลเมื่อ <b>คำนวณบันทึกเวลา</b> (ขั้นตอนที่ 5) — คำขอแก้ไขเวลาจะแทนเวลาสแกนเดิม, คำขอ OT กำหนดช่วงเวลาที่นับเป็น OT')}
+        ${UI.banner('info', 'คำขอที่อนุมัติจะมีผลเมื่อ <b>คำนวณบันทึกเวลา</b> (ขั้นตอนที่ 5) — คำขอแก้ไขเวลาจะแทนเวลาสแกนเดิม, คำขอ OT กำหนดช่วงเวลาที่นับเป็น OT, คำขอเปลี่ยนกะจะแก้ตารางกะทันทีที่อนุมัติ')}
         ${UI.stepNav('requests')}`;
 
       const emp = (r) => ix.emps[r.e] || {};
@@ -234,6 +250,10 @@
             const di = e && E.dayInfo(s, ix, e, r.date);
             return di ? UI.pill(di.type === 'WORK' ? 'วันทำงาน' : 'วันหยุด', di.type === 'WORK' ? 'off' : 'purple') : '';
           } },
+        ],
+        SHIFT: [
+          { key: 'date', label: 'วันที่ → กะใหม่', render: (r) => `<span class="nowrap">${U.fmtDay(r.date)} → <b>${esc(r.shift)}</b></span>` },
+          { key: 'date2', label: 'สลับกับ', render: (r) => (r.date2 ? `<span class="nowrap">${U.fmtDay(r.date2)} → <b>${esc(r.shift2)}</b></span>` : '<span class="muted">–</span>') },
         ],
         ADJ: [
           { key: 'date', label: 'วันที่', render: (r) => `<span class="nowrap">${U.fmtDay(r.date)}</span>` },
@@ -273,6 +293,7 @@
           if (a === 'del') {
             if (!Store.guard(E.reqDates(r))) return;
             if (!(await UI.confirm(`ลบ${E.KIND[r.kind]} <b>${esc(r.id)}</b>?`, { danger: true, ok: 'ลบ' }))) return;
+            if (r.applied) { E.revertShift(Store.s, r); Store.touch('roster', E.reqDates(r)); }
             Store.s.requests = Store.s.requests.filter((x) => x !== r);
             Store.touch('requests', E.reqDates(r));
             Store.commit('ลบคำขอ', r.id);
@@ -342,6 +363,11 @@
       const dates = list.flatMap(E.reqDates);
       if (!Store.guard(dates)) return;
       list.forEach((r) => {
+        if (r.kind === 'SHIFT') {
+          if (status === 'APPROVED') E.applyShift(s, r);
+          else E.revertShift(s, r);
+          Store.touch('roster', E.reqDates(r));
+        }
         r.status = status;
         r.decidedAt = status === 'PENDING' ? null : U.nowISO();
         r.decidedBy = status === 'PENDING' ? null : s.user.name;

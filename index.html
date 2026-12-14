@@ -11360,7 +11360,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
   function pkTh(pk){ var m=/^(\d{4})-(\d{2})$/.exec(pk||''); return m ? MTH[+m[2]-1]+' '+(+m[1]+543) : esc(pk); }
   function maskAcct(a){ return a ? String(a).replace(/\d(?=[\d-]{4})/g,'•') : ''; }
   function maskTax(t){ t=String(t||'').replace(/\D/g,''); return t ? t.slice(0,1)+'-••••-•••••-'+t.slice(10,12)+'-'+t.slice(12) : ''; }
-  var PATTERNS={OFFICE5:'จันทร์–ศุกร์ (หยุด เสาร์–อาทิตย์)',SIX:'จันทร์–เสาร์ (หยุด อาทิตย์)',ROTATE:'หมุนเวียนกะเช้า/กะดึก รายสัปดาห์'};
+  var PATTERNS={OFFICE5:'จันทร์–ศุกร์ (หยุด เสาร์–อาทิตย์)',SIX:'จันทร์–เสาร์ (หยุด อาทิตย์)',ROTATE:'หมุนเวียนกะเช้า/กะดึก รายสัปดาห์',PC:'วันหยุดไม่ตายตัว (พนักงานขาย PC)'};
   var RUN_ST={APPROVED:['ปิดงวดแล้ว','ok'],DRAFT:['ร่าง (ยังไม่ปิดงวด)','warn']};
   var TTL=120000, cache={}, show=false, open={}, year='', last='';
   function tabNow(){ return window.epCurrentTab ? window.epCurrentTab() : ''; }
