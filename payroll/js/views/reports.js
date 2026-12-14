@@ -172,7 +172,9 @@
         if (r.status === 'PENDING') pendAdj[k] = r;
         else if (r.status === 'APPROVED' && calcAdj[k] !== r.id && (r.adjIn || r.adjOut)) doneAdj[k] = r;
       });
-      const all = P.calc.filter((r) => r.inc);
+      // ไม่สมบูรณ์ (มีแค่ขาเข้าหรือขาออก) + วันที่ประมวลผลแล้วขึ้นเป็น "ขาดงาน" (ไม่มีบันทึกเลย) เพื่อให้ตรวจสอบพร้อมกัน
+      const all = P.calc.filter((r) => r.inc || r.st === 'ABSENT');
+      const nInc = all.filter((r) => r.inc).length, nAbs = all.length - nInc;
       const ms = P.mapStats || {};
       const byDept = {};
       all.forEach((r) => {
@@ -183,10 +185,11 @@
       const withReq = all.filter((r) => pendAdj[r.e + '|' + r.d]).length;
 
       el.innerHTML = `${g0.head}
-        ${all.length ? UI.banner('warn', `พบบันทึกเวลาไม่ครบขาเข้า-ขาออก <b>${all.length}</b> รายการ (${emps} คน) — วันเหล่านี้ยังคำนวณชั่วโมงทำงาน/OT ไม่ได้ ควรสร้าง <b>คำขอแก้ไขเวลา</b> แล้วอนุมัติก่อนส่งเงินเดือน`) : UI.banner('ok', 'บันทึกเวลาครบขาเข้า-ขาออกทุกรายการ 🎉')}
+        ${all.length ? UI.banner('warn', `พบบันทึกเวลาไม่ครบขาเข้า-ขาออก <b>${nInc}</b> รายการ${nAbs ? ` และวันที่ประมวลผลแล้วขึ้น <b>ขาดงาน ${nAbs}</b> รายการ (ไม่มีบันทึกเวลาเลย)` : ''} (${emps} คน) — ${nInc ? 'วันไม่ครบเข้า-ออกยังคำนวณชั่วโมงทำงาน/OT ไม่ได้ ' : ''}ควรตรวจและสร้าง <b>คำขอแก้ไขเวลา</b> หรือคำขอลา แล้วอนุมัติก่อนส่งเงินเดือน${nAbs ? ' · วันขาดงานที่เป็นการขาดจริงไม่ต้องแก้' : ''}`) : UI.banner('ok', 'บันทึกเวลาครบขาเข้า-ขาออกทุกรายการ ไม่มีวันขาดงาน 🎉')}
         ${ms.orphanCount ? UI.banner('info', `มีเวลาสแกน ${ms.orphanCount} ครั้งที่ไม่อยู่ในช่วงกะใด — ดูได้ที่ <a href="#/mapping">ขั้นตอนที่ 3</a>`) : ''}
         <div class="mini-stats">
-          <div class="mini m-orange"><div class="m-label">รายการไม่สมบูรณ์</div><div class="m-val">${all.length}</div></div>
+          <div class="mini m-orange"><div class="m-label">รายการไม่สมบูรณ์</div><div class="m-val">${nInc}</div></div>
+          <div class="mini m-bad"><div class="m-label">ประมวลผลแล้วขึ้นขาดงาน</div><div class="m-val">${nAbs}</div></div>
           <div class="mini"><div class="m-label">พนักงาน</div><div class="m-val">${emps} คน</div></div>
           <div class="mini m-orange"><div class="m-label">ไม่มีขาเข้า</div><div class="m-val">${all.filter((r) => r.inc === 'IN').length}</div></div>
           <div class="mini m-orange"><div class="m-label">ไม่มีขาออก</div><div class="m-val">${all.filter((r) => r.inc === 'OUT').length}</div></div>
@@ -197,7 +200,7 @@
             <div class="toolbar">
               <select class="input sm" data-dept>${UI.deptOptions(s7.dept)}</select>
               <input class="input sm search-in" data-q placeholder="ค้นหาพนักงาน" value="${esc(s7.q)}">
-              ${UI.seg('side', [{ key: '', label: 'ทั้งหมด' }, { key: 'IN', label: 'ไม่มีขาเข้า' }, { key: 'OUT', label: 'ไม่มีขาออก' }], s7.side)}
+              ${UI.seg('side', [{ key: '', label: 'ทั้งหมด' }, { key: 'IN', label: 'ไม่มีขาเข้า' }, { key: 'OUT', label: 'ไม่มีขาออก' }, { key: 'ABSENT', label: 'ขาดงาน' }], s7.side)}
               <span class="spacer"></span>
               ${locked ? '' : `<button class="btn sm primary" data-act="bulk" disabled>${UI.icon('edit', 15)} สร้างคำขอแก้ไขตามเวลากะ</button>`}
             </div>
@@ -212,7 +215,7 @@
         compact: true,
         selectable: !locked,
         rowKey: (r) => r.e + '|' + r.d,
-        canSelect: (r) => !pendAdj[r.e + '|' + r.d] && !doneAdj[r.e + '|' + r.d],
+        canSelect: (r) => !!r.inc && !pendAdj[r.e + '|' + r.d] && !doneAdj[r.e + '|' + r.d],
         sortKey: 'd',
         onSelect: (sel) => {
           const b = el.querySelector('[data-act="bulk"]');
@@ -228,7 +231,7 @@
           { key: 'code', label: 'กะ', render: (r) => `<span class="nowrap">${UI.shiftChip(r.code, ix)} <span class="mono muted">${U.clock(r.ps)}–${U.clock(r.pe)}</span></span>` },
           { key: 'in', label: 'เข้า', render: (r) => (r.in != null ? `<b class="mono">${U.clock(r.in)}</b>` : '<span class="miss">--:--</span>') },
           { key: 'out', label: 'ออก', render: (r) => (r.out != null ? `<b class="mono">${U.clock(r.out)}</b>` : '<span class="miss">--:--</span>') },
-          { key: 'inc', label: 'ขาดส่วน', render: (r) => UI.pill(r.inc === 'IN' ? 'ไม่มีขาเข้า' : 'ไม่มีขาออก', 'orange') },
+          { key: 'inc', label: 'ขาดส่วน', render: (r) => (r.inc ? UI.pill(r.inc === 'IN' ? 'ไม่มีขาเข้า' : 'ไม่มีขาออก', 'orange') : UI.pill(r.absent && r.absent < 1 ? 'ขาดงาน (ครึ่งวัน)' : 'ขาดงาน · ไม่มีบันทึก', 'bad')) },
           { key: 'req', label: 'คำขอแก้ไข', sort: false, render: (r) => {
             const k = r.e + '|' + r.d, q = pendAdj[k], dn = doneAdj[k];
             if (q) return `${UI.pill('รออนุมัติ', 'warn')} <span class="mono muted">${esc(q.id)}</span>`;
@@ -253,7 +256,7 @@
         t.setRows(all.filter((r) => {
           const e = ix.emps[r.e] || {};
           if (s7.dept && e.dept !== s7.dept) return false;
-          if (s7.side && r.inc !== s7.side) return false;
+          if (s7.side === 'ABSENT' ? r.st !== 'ABSENT' : s7.side && r.inc !== s7.side) return false;
           if (q && !`${e.code} ${e.name}`.toLowerCase().includes(q)) return false;
           return true;
         }));
@@ -272,7 +275,7 @@
       const csv = [
         { label: 'วันที่', get: (r) => r.d }, { label: 'รหัสพนักงาน', get: (r) => (ix.emps[r.e] || {}).code }, { label: 'ชื่อ-สกุล', get: (r) => (ix.emps[r.e] || {}).name },
         { label: 'แผนก', get: (r) => (ix.emps[r.e] || {}).dept }, { label: 'กะ', get: (r) => r.code }, { label: 'เวลาเข้า', get: (r) => (r.in != null ? U.tstr(r.in) : '') },
-        { label: 'เวลาออก', get: (r) => (r.out != null ? U.tstr(r.out) : '') }, { label: 'ขาดส่วน', get: (r) => (r.inc === 'IN' ? 'ไม่มีขาเข้า' : 'ไม่มีขาออก') },
+        { label: 'เวลาออก', get: (r) => (r.out != null ? U.tstr(r.out) : '') }, { label: 'ขาดส่วน', get: (r) => (r.inc ? (r.inc === 'IN' ? 'ไม่มีขาเข้า' : 'ไม่มีขาออก') : 'ขาดงาน (ไม่มีบันทึก)') },
         { label: 'คำขอแก้ไขที่รออนุมัติ', get: (r) => (pendAdj[r.e + '|' + r.d] || {}).id || '' },
       ];
       el.querySelector('[data-act="csv"]').addEventListener('click', () => UI.exportCSV(`incomplete-time_${pk}.csv`, csv, t._rows));

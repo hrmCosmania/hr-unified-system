@@ -25,6 +25,7 @@
   };
   const MAP_STATUS = {
     OK: { label: 'ครบเข้า-ออก', cls: 'ok' },
+    LEAVE: { label: 'ลา (อนุมัติแล้ว)', cls: 'info' },
     MISS_IN: { label: 'ไม่มีขาเข้า', cls: 'orange' },
     MISS_OUT: { label: 'ไม่มีขาออก', cls: 'orange' },
     NO_PUNCH: { label: 'ไม่มีบันทึก', cls: 'bad' },

@@ -6,13 +6,47 @@
   const esc = U.esc;
   const st = { f: 'ISSUE', dept: '', q: '' };
 
+  // นำคำขอที่อนุมัติแล้ว (แก้ไขเวลา / ลา) มาทับผลโอนทันทีตอนแสดงผล โดยไม่ต้องโอนใหม่
+  // (การคำนวณจริงยังใช้ผลโอนเดิม + คำขอ ตอนกดคำนวณ)
+  function overlay(s, rows) {
+    const S = s.settings, RI = E.reqIndex(s);
+    return rows.map((m) => {
+      const k = m.e + '|' + m.d;
+      const v = Object.assign({}, m, { raw: m, adjs: [], leaves: [], fix: false });
+      if (m.type !== 'WORK') return v;
+      const rr = { in: m.in, out: m.out, notes: [] }, set = {};
+      for (const a of RI.ADJ[k] || []) {
+        if (a.adjIn) { rr.in = U.tmin(a.adjIn); set.in = true; }
+        if (a.adjOut) { rr.out = U.tmin(a.adjOut); set.out = true; }
+        if (a.adjIn || a.adjOut) v.adjs.push(a);
+      }
+      if (v.adjs.length) {
+        E.fixOvernight(S, m, rr, set);
+        v.in = rr.in;
+        v.out = rr.out;
+        v.fix = true;
+        v.st = v.in != null && v.out != null ? 'OK' : v.in != null ? 'MISS_OUT' : v.out != null ? 'MISS_IN' : 'NO_PUNCH';
+      }
+      v.leaves = RI.LEAVE[k] || [];
+      if (v.leaves.some((x) => (x.dateTo && x.dateTo !== x.date) || !x.part || x.part === 'FULL')) v.st = 'LEAVE';
+      return v;
+    });
+  }
+
+  const reqPills = (r, ix) =>
+    r.adjs.map((a) => `<span class="nowrap">${UI.pill('แก้เวลา', 'ok')} <span class="mono muted">${esc(a.id)}</span></span>`)
+      .concat(r.leaves.map((l) => `<span class="nowrap">${UI.pill(`ลา ${esc((ix.leaveTypes[l.leaveType] || {}).name || l.leaveType)}${l.part && l.part !== 'FULL' ? ' ' + esc(E.LEAVE_PART[l.part]) : ''}`, 'info')} <span class="mono muted">${esc(l.id)}</span></span>`))
+      .join('<br>');
+
   PL.Views.mapping = {
     render(el) {
       const s = Store.s, pk = Store.pk, S = s.settings, ix = Store.ix();
       const P = Store.P(), p = E.pipeline(s, pk);
       const locked = Store.isLocked();
-      const rows = P.mapping || [];
-      const c = (P.mapStats && P.mapStats.counts) || {};
+      const rows = overlay(s, P.mapping || []);
+      const c = {};
+      rows.forEach((r) => (c[r.st] = (c[r.st] || 0) + 1));
+      const nReq = rows.filter((r) => r.adjs.length || r.leaves.length).length;
       const banner = locked
         ? UI.banner('info', 'รอบนี้ถูกล็อกแล้ว — แสดงผลการโอนครั้งสุดท้าย')
         : !P.mappedSeq
@@ -42,8 +76,11 @@
           ${chip('MISS_OUT', 'ไม่มีขาออก', c.MISS_OUT, 'm-orange')}
           ${chip('NO_PUNCH', 'ไม่มีบันทึก (วันทำงาน)', c.NO_PUNCH, 'm-bad')}
           ${chip('OFF_WORK', 'มาทำงานวันหยุด', (c.OFF_WORK || 0) + (c.OFF_PARTIAL || 0), 'm-purple')}
+          ${chip('LEAVE', 'ลา (อนุมัติแล้ว)', c.LEAVE, 'm-info')}
+          ${chip('REQ', 'มีคำขอที่อนุมัติแล้ว', nReq, 'm-ok')}
           ${chip('ALL', 'ทั้งหมด', rows.length, '')}
         </div>
+        ${nReq ? UI.banner('ok', `แสดงผลคำขอแก้ไขเวลาและคำขอลาที่อนุมัติแล้ว <b>${U.num(nReq)}</b> วัน-คน ทันที (ไม่ต้องโอนใหม่) — เวลาที่ถูกแก้มีเครื่องหมาย ✎ · ตัวเลขทางการเงินจะอัปเดตเมื่อกด <a href="#/calc">คำนวณ</a>`) : ''}
         ${ms.orphanCount ? UI.banner('warn', `มีเวลาสแกน <b>${U.num(ms.orphanCount)}</b> ครั้งที่อยู่นอกช่วงเวลาของกะใดๆ จึงไม่ถูกนำไปใช้ (เช่น ${ms.orphans.slice(0, 3).map((o) => `${esc((ix.emps[o.e] || {}).code || o.e)} ${U.fmtDT(o.t)}`).join(', ')})`) : ''}
         ${ms.unknownCount ? UI.banner('bad', `พบรหัสที่ไม่มีในทะเบียนพนักงาน ${ms.unknownCount} รหัส: ${esc(Object.keys(ms.unknown).join(', '))} — เพิ่มพนักงาน/เลขบัตรที่หน้าตั้งค่า แล้วโอนใหม่`) : ''}
         <div class="card">
@@ -68,10 +105,11 @@
             { key: 'dept', label: 'แผนก', sv: (r) => (ix.emps[r.e] || {}).dept, render: (r) => esc((ix.emps[r.e] || {}).dept) },
             { key: 'code', label: 'กะ', render: (r) => UI.shiftChip(r.code, ix) },
             { key: 'ps', label: 'เวลากะ', render: (r) => (r.type === 'WORK' ? `<span class="mono">${U.clock(r.ps)}–${U.clock(r.pe)}</span>` : `<span class="muted">${esc(E.DAY_TYPE[r.type])}</span>`) },
-            { key: 'in', label: 'เข้า', render: (r) => (r.in != null ? `<b class="mono">${U.clock(r.in)}</b>${r.in < r.ps - 0 && r.type === 'WORK' ? '' : ''}` : r.type === 'WORK' && r.out != null ? '<span class="miss">--:--</span>' : '') },
-            { key: 'out', label: 'ออก', render: (r) => (r.out != null ? `<b class="mono">${U.clock(r.out)}</b>${r.out >= (U.dnum(r.d) + 1) * 1440 ? ' <small class="muted">+1</small>' : ''}` : r.type === 'WORK' && r.in != null ? '<span class="miss">--:--</span>' : '') },
+            { key: 'in', label: 'เข้า', render: (r) => (r.in != null ? `<b class="mono">${U.clock(r.in)}</b>${r.fix && r.in !== r.raw.in ? ' <span title="แก้ไขตามคำขอที่อนุมัติแล้ว" style="color:var(--brand)">✎</span>' : ''}` : r.type === 'WORK' && r.out != null ? '<span class="miss">--:--</span>' : '') },
+            { key: 'out', label: 'ออก', render: (r) => (r.out != null ? `<b class="mono">${U.clock(r.out)}</b>${r.out >= (U.dnum(r.d) + 1) * 1440 ? ' <small class="muted">+1</small>' : ''}${r.fix && r.out !== r.raw.out ? ' <span title="แก้ไขตามคำขอที่อนุมัติแล้ว" style="color:var(--brand)">✎</span>' : ''}` : r.type === 'WORK' && r.in != null ? '<span class="miss">--:--</span>' : '') },
             { key: 'n', label: 'สแกน', align: 'r', render: (r) => (r.n ? `${r.n}` : '') },
             { key: 'st', label: 'สถานะ', render: (r) => UI.mapStatus(r.st) },
+            { key: 'req', label: 'คำขอที่อนุมัติ', sort: false, render: (r) => reqPills(r, ix) },
           ],
         });
         el.querySelector('[data-tbl]').appendChild(t.el);
@@ -80,6 +118,7 @@
           const F = {
             ISSUE: (r) => ['MISS_IN', 'MISS_OUT', 'NO_PUNCH', 'NO_SHIFT', 'OFF_PARTIAL'].includes(r.st),
             OFF_WORK: (r) => r.st === 'OFF_WORK' || r.st === 'OFF_PARTIAL',
+            REQ: (r) => r.adjs.length || r.leaves.length,
             ALL: () => true,
           }[st.f] || ((r) => r.st === st.f);
           t.setRows(
@@ -128,9 +167,10 @@
         body: `<div class="kv">
           <span>ประเภทวัน</span><span>${esc(E.DAY_TYPE[r.type])}</span>
           <span>เวลาตามกะ</span><span>${r.ps != null ? `${U.fmtDT(U.tstr(r.ps))} – ${U.fmtDT(U.tstr(r.pe))}` : '-'}</span>
-          <span>เวลาเข้า (ใช้คำนวณ)</span><span>${r.in != null ? U.fmtDT(U.tstr(r.in)) : '-'}</span>
-          <span>เวลาออก (ใช้คำนวณ)</span><span>${r.out != null ? U.fmtDT(U.tstr(r.out)) : '-'}</span>
-          <span>สถานะ</span><span>${UI.mapStatus(r.st)}</span></div>
+          <span>เวลาเข้า (ใช้คำนวณ)</span><span>${r.in != null ? U.fmtDT(U.tstr(r.in)) : '-'}${r.fix && r.in !== r.raw.in ? ' <small class="muted">(สแกนจริง ' + (r.raw.in != null ? U.fmtDT(U.tstr(r.raw.in)) : 'ไม่มี') + ')</small>' : ''}</span>
+          <span>เวลาออก (ใช้คำนวณ)</span><span>${r.out != null ? U.fmtDT(U.tstr(r.out)) : '-'}${r.fix && r.out !== r.raw.out ? ' <small class="muted">(สแกนจริง ' + (r.raw.out != null ? U.fmtDT(U.tstr(r.raw.out)) : 'ไม่มี') + ')</small>' : ''}</span>
+          <span>สถานะ</span><span>${UI.mapStatus(r.st)}</span>
+          ${r.adjs.length || r.leaves.length ? `<span>คำขอที่อนุมัติแล้ว</span><span>${reqPills(r, ix)}</span>` : ''}</div>
           <h4 style="margin:16px 0 8px;font-size:13.5px">เวลาสแกนทั้งหมดในช่วงของวันนี้ (${r.p.length})</h4>
           ${r.p.length ? `<div class="row">${r.p.map((m) => UI.pill(U.fmtDT(U.tstr(m)), m === r.in || m === r.out ? 'brand' : 'off')).join('')}</div>` : '<div class="muted">ไม่มี</div>'}
           ${['MISS_IN', 'MISS_OUT'].includes(r.st) && !Store.isLocked() ? `<div style="margin-top:16px"><button class="btn primary sm" data-fix>${UI.icon('edit', 15)} สร้างคำขอแก้ไขเวลา</button></div>` : ''}`,
