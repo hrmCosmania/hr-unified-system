@@ -13,7 +13,7 @@
       const R = Store.range();
       const x = existing || {};
       const v = (k, d = '') => esc(x[k] != null ? x[k] : pre[k] != null ? pre[k] : d);
-      const approveBox = existing ? '' : `<label class="check full"><input type="checkbox" name="approveNow"> อนุมัติทันที (HR บันทึกแทนหัวหน้างาน)</label>`;
+      const approveBox = existing ? '' : `<label class="check full"><input type="checkbox" name="approveNow" ${pre.approveNow ? 'checked' : ''}> อนุมัติทันที (HR บันทึกแทนหัวหน้างาน)</label>`;
       let fields = '';
       if (kind === 'LEAVE') {
         fields = `

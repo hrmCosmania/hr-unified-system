@@ -173,13 +173,13 @@
           ${r.adjs.length || r.leaves.length ? `<span>คำขอที่อนุมัติแล้ว</span><span>${reqPills(r, ix)}</span>` : ''}</div>
           <h4 style="margin:16px 0 8px;font-size:13.5px">เวลาสแกนทั้งหมดในช่วงของวันนี้ (${r.p.length})</h4>
           ${r.p.length ? `<div class="row">${r.p.map((m) => UI.pill(U.fmtDT(U.tstr(m)), m === r.in || m === r.out ? 'brand' : 'off')).join('')}</div>` : '<div class="muted">ไม่มี</div>'}
-          ${['MISS_IN', 'MISS_OUT'].includes(r.st) && !Store.isLocked() ? `<div style="margin-top:16px"><button class="btn primary sm" data-fix>${UI.icon('edit', 15)} สร้างคำขอแก้ไขเวลา</button></div>` : ''}`,
+          ${(r.type === 'WORK' || r.in != null || r.out != null) && !Store.isLocked() ? `<div style="margin-top:16px"><button class="btn primary sm" data-fix>${UI.icon('edit', 15)} ${['MISS_IN', 'MISS_OUT'].includes(r.st) ? 'สร้างคำขอแก้ไขเวลา' : 'แก้ไขเวลาเข้า-ออก'}</button> <span class="muted" style="font-size:12.5px">HR แก้ไขและอนุมัติเองได้ในฟอร์มถัดไป</span></div>` : ''}`,
         footer: `<button class="btn" data-close>ปิด</button><button class="btn" data-tc>${UI.icon('calendar', 15)} บัตรลงเวลาทั้งเดือน</button>`,
       });
       m.el.addEventListener('click', (e) => {
         if (e.target.closest('[data-fix]')) {
           m.close();
-          PL.Forms.request('ADJ', { e: r.e, date: r.d });
+          PL.Forms.request('ADJ', { e: r.e, date: r.d, inT: r.in != null ? U.clock(r.in) : '', outT: r.out != null ? U.clock(r.out) : '', approveNow: true });
         }
         if (e.target.closest('[data-tc]')) {
           m.close();
