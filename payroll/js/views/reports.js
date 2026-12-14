@@ -77,9 +77,9 @@
           { key: 'd', label: 'วันที่', render: (r) => `<span class="nowrap">${U.fmtDay(r.d)}</span>` },
           { key: 'e', label: 'พนักงาน', sv: (r) => E_(r).code, render: (r) => `<div class="emp-name">${esc(E_(r).name)}</div><div class="emp-code">${esc(E_(r).code)}</div>` },
           { key: 'dept', label: 'แผนก', sv: (r) => E_(r).dept, render: (r) => esc(E_(r).dept) },
-          { key: 'code', label: 'กะ', render: (r) => UI.shiftChip(r.code, ix) },
-          { key: 'in', label: 'เข้า', render: (r) => (r.in != null ? `<span class="mono">${U.clock(r.in)}</span>` : r.inc === 'IN' ? '<span class="miss">--:--</span>' : '') },
-          { key: 'out', label: 'ออก', render: (r) => (r.out != null ? `<span class="mono">${U.clock(r.out)}</span>` : r.inc === 'OUT' ? '<span class="miss">--:--</span>' : '') },
+          { key: 'code', label: 'กะ / เวลากะ', render: (r) => `<span class="nowrap">${UI.shiftChip(r.code, ix)}${r.type === 'WORK' && r.ps != null ? ` <span class="mono muted">${U.clock(r.ps)}–${U.clock(r.pe)}</span>` : ''}</span>` },
+          { key: 'in', label: 'สแกนเข้า', render: (r) => (r.in != null ? `<span class="mono">${U.clock(r.in)}</span>` : r.inc === 'IN' ? '<span class="miss">--:--</span>' : '') },
+          { key: 'out', label: 'สแกนออก', render: (r) => (r.out != null ? `<span class="mono">${U.clock(r.out)}</span>` : r.inc === 'OUT' ? '<span class="miss">--:--</span>' : '') },
         ];
         const csvBase = [
           { label: 'วันที่', get: (r) => r.d }, { label: 'รหัสพนักงาน', get: (r) => E_(r).code }, { label: 'ชื่อ-สกุล', get: (r) => E_(r).name }, { label: 'แผนก', get: (r) => E_(r).dept },
@@ -100,15 +100,17 @@
         } else {
           if (s6.status) rows = rows.filter((r) => r.st === s6.status);
           cols = base.concat([
+            { key: 'late', label: 'สาย (นาที)', align: 'r', render: (r) => (r.late ? `<b style="color:var(--warn)">${r.late}</b>` : '') },
+            { key: 'early', label: 'กลับก่อน (นาที)', align: 'r', render: (r) => r.early || '' },
+            { key: 'absent', label: 'ขาดงาน (วัน)', align: 'r', render: (r) => (r.absent ? `<b style="color:var(--bad)">${U.num(r.absent, r.absent % 1 ? 1 : 0)}</b>` : '') },
             { key: 'work', label: 'ชม.ทำงาน', align: 'r', render: (r) => U.dur(r.work) },
-            { key: 'late', label: 'สาย', align: 'r', render: (r) => r.late || '' },
-            { key: 'early', label: 'กลับก่อน', align: 'r', render: (r) => r.early || '' },
-            { key: 'ot', label: 'OT', align: 'r', sv: ot, render: (r) => U.dur(ot(r)) },
-            { key: 'leave', label: 'ลา', render: (r) => esc(UI.leaveText(r, lt)) },
+            { key: 'ot', label: 'OT (ชม.)', align: 'r', sv: ot, render: (r) => U.dur(ot(r)) },
+            { key: 'leave', label: 'การลา', render: (r) => esc(UI.leaveText(r, lt)) },
             { key: 'st', label: 'สถานะ', render: (r) => UI.status(r.st) },
             { key: 'notes', label: 'หมายเหตุ', sort: false, render: (r) => `<span class="notes">${r.notes.map(esc).join('<br>')}</span>` },
           ]);
           csvCols = csvBase.concat([
+            { label: 'เวลากะ', get: (r) => (r.type === 'WORK' && r.ps != null ? `${U.clock(r.ps)}-${U.clock(r.pe)}` : '') },
             { label: 'ชั่วโมงทำงาน', get: (r) => U.r2(r.work / 60) }, { label: 'สาย(นาที)', get: (r) => r.late }, { label: 'กลับก่อน(นาที)', get: (r) => r.early },
             { label: 'OT รวม(ชม.)', get: (r) => U.r2(ot(r) / 60) }, { label: 'ลา', get: (r) => E.leaveParts(r).map(([c, v]) => `${(lt[c] || {}).name || c} ${v}`).join(' + ') },
             { label: 'ขาด(วัน)', get: (r) => r.absent }, { label: 'สถานะ', get: (r) => E.STATUS[r.st].label }, { label: 'หมายเหตุ', get: (r) => r.notes.join('; ') },
