@@ -107,7 +107,7 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
       </div>
       <div className="flex items-center gap-1.5 border-t border-line bg-[#f8fbfd] px-5 py-2.5 text-xs text-ink-3">
         <MapPin size={14} />
-        {locked ? "รอบนี้ปิดแล้ว ลงเวลาผ่านแอพไม่ได้" : me.anywhere ? "ตำแหน่งของคุณลงเวลาได้ทุกที่ (บันทึกพิกัดทุกครั้ง)" : me.sites.length ? `ลงเวลาได้ที่ ${siteKinds(me.sites).join(" · ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
+        {locked ? "รอบนี้ปิดแล้ว ลงเวลาผ่านแอพไม่ได้" : me.anywhere ? "คุณลงเวลาได้ทุกที่ (บันทึกพิกัดทุกครั้ง)" : me.sites.length ? `ลงเวลาได้ที่ ${siteKinds(me.sites).join(" · ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
       </div>
       {p.sheet}
     </div>

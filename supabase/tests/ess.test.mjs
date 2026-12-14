@@ -55,6 +55,7 @@ await pg.exec(read('supabase/migrations/20261214000100_ess_payslip.sql'));
 await pg.exec(read('supabase/migrations/20261214000200_ess_adj_overnight.sql'));
 await pg.exec(read('supabase/migrations/20261214000300_ess_shift_change.sql'));
 await pg.exec(read('supabase/migrations/20261214000400_ess_punch_anywhere.sql'));
+await pg.exec(read('supabase/migrations/20261214000600_ess_punch_anywhere_by_employee.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -276,29 +277,29 @@ ok((await fails('select public.ess_payslips()')).length > 0, 'not signed in is r
   ok((await j(`select public.ess_cancel('${q2.id}')`)).ok, 'cancel shift request');
 }
 
-/* ---------- ตำแหน่งที่ลงเวลาได้ทุกที่ ---------- */
+/* ---------- พนักงานที่ลงเวลาได้ทุกที่ (รายคน) ---------- */
 {
   const mk = 'punches:' + today.slice(0, 7);
-  const hr0 = (await pg.query(`select data from public.hr_db where id='main'`)).rows[0].data;
-  const setHr = (pos) => pg.query(`update public.hr_db set data=$1::jsonb where id='main'`, [JSON.stringify({ ...hr0, employees: hr0.employees.map((e) => (e.empCode === 'T001' ? { ...e, position: pos } : e)) })]);
   const conf0 = (await doc('config')).data;
-  const setConf = (anywhere, sites = [{ name: 'สำนักงาน', lat: 13.7563, lng: 100.5018, radius: 200 }]) => put('config', { ...conf0, settings: { ...conf0.settings, sites, punchAnywhere: anywhere } });
+  const setConf = (codes, sites = [{ name: 'สำนักงาน', lat: 13.7563, lng: 100.5018, radius: 200 }], extra = {}) => put('config', { ...conf0, settings: { ...conf0.settings, sites, punchAnywhereEmp: codes, ...extra } });
   const punchFar = () => j('select public.ess_punch(18.7880, 98.9850, 20)'); // เชียงใหม่
   await put('period:' + today.slice(0, 7), { stamps: {}, locked: false });
   await as(U1);
 
-  await setHr('Sales Representative');
-  await setConf(['Driver']);
+  await setConf(['M001']);
   await put(mk, []);
-  ok((await punchFar()).outside && (await doc(mk)).data.length === 0, 'anywhere: other position still refused outside');
+  ok((await punchFar()).outside && (await doc(mk)).data.length === 0, 'anywhere: someone not ticked is refused outside');
   ok((await j('select public.ess_me()')).anywhere === false, 'anywhere: me flag off');
 
-  await setConf(['Driver', ' sales representative ']);
+  await setConf([], undefined, { punchAnywhere: ['บัญชี'] });
+  ok((await punchFar()).outside, 'anywhere: the old position list no longer counts');
+
+  await setConf(['M001', ' t001 ']);
   ok((await j('select public.ess_me()')).anywhere === true, 'anywhere: me flag on (case/space insensitive)');
   let p = await punchFar();
   ok(p.ok && p.anywhere && p.site === null && p.distance > 500000, 'anywhere: punch far away accepted: ' + JSON.stringify(p));
-  let rec = (await doc(mk)).data[0];
-  ok(rec.dv === 'แอพพนักงาน · นอกสถานที่' && +rec.geo.lat === 18.788 && +rec.geo.lng === 98.985 && +rec.geo.d > 500000, 'anywhere: coordinates kept: ' + JSON.stringify(rec));
+  const rec = (await doc(mk)).data[0];
+  ok(rec.c === 'T001' && rec.dv === 'แอพพนักงาน · นอกสถานที่' && +rec.geo.lat === 18.788 && +rec.geo.lng === 98.985 && +rec.geo.d > 500000, 'anywhere: coordinates kept: ' + JSON.stringify(rec));
   ok((await fails('select public.ess_punch(null, null, 0)')).includes('พิกัด'), 'anywhere: GPS still required');
 
   await put(mk, []);
@@ -306,19 +307,13 @@ ok((await fails('select public.ess_payslips()')).length > 0, 'not signed in is r
   ok(p.ok && !p.anywhere && p.site === 'สำนักงาน' && (await doc(mk)).data[0].dv === 'แอพพนักงาน · สำนักงาน', 'anywhere: inside a site is recorded as the site');
 
   await put(mk, []);
-  await setConf(['Sales Representative'], []);
+  await setConf(['T001'], []);
   p = await punchFar();
   ok(p.ok && p.anywhere && p.distance === null && (await doc(mk)).data[0].geo.d === null, 'anywhere: works with no sites: ' + JSON.stringify(p));
-  await setHr('บัญชี');
+  await setConf([''], []);
   ok((await fails('select public.ess_punch(13.7570, 100.5020, 15)')).includes('ยังไม่ได้ตั้งจุด'), 'anywhere: others still need sites');
 
-  await setHr('');
-  await setConf(['']);
-  await put(mk, []);
-  ok((await punchFar()).outside, 'anywhere: blank position never exempt');
-
-  await setHr('Sales Representative');
-  await setConf(['Sales Representative']);
+  await setConf(['T001']);
   await put('period:' + today.slice(0, 7), { stamps: {}, locked: true });
   ok((await fails('select public.ess_punch(18.7880, 98.9850, 20)')).includes('ส่งให้ฝ่ายเงินเดือนแล้ว'), 'anywhere: locked period still refused');
 

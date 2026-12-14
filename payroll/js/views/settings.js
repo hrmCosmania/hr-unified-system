@@ -505,9 +505,9 @@
           เวลาที่ลงจากแอพเข้า "ดึงบันทึกเวลา" ของรอบนั้นทันที (แหล่งที่มา = แอพพนักงาน) คำขอเข้า "คำขอ" พร้อมป้าย 📱 · รอบที่ล็อกแล้วพนักงานลงเวลา/ยื่นย้อนหลังไม่ได้</p></div>
         <div class="card span-12"><div class="card-head"><h3>${UI.icon('home', 18)} จุดลงเวลา (GPS)</h3><span class="spacer"></span><button class="btn sm" data-add>${UI.icon('plus', 15)} เพิ่มจุด</button></div>
           <div data-sites></div>
-          <p class="muted" style="font-size:12.5px;margin:10px 0 0">พนักงานกด Check In/Out ได้เมื่ออยู่ในรัศมีของจุดใดจุดหนึ่ง (ตรวจที่ฐานข้อมูล) · ยังไม่มีจุด = ลงเวลาไม่ได้ (ยกเว้นตำแหน่งที่เลือกไว้ด้านล่าง) · หาพิกัดได้จาก Google Maps (คลิกขวาที่ตำแหน่ง → คัดลอกตัวเลข) หรือกด "ใช้ตำแหน่งปัจจุบัน" ขณะอยู่ที่นั่น · แนะนำรัศมี 150–300 ม. (GPS มือถือคลาดได้ 20–50 ม.)</p></div>
-        <div class="card span-12"><div class="card-head"><h3>${UI.icon('user', 18)} ตำแหน่งที่ลงเวลาได้ทุกที่</h3><span class="spacer"></span><span class="muted" data-anycount></span></div>
-          <p class="muted" style="font-size:12.5px;margin:0 0 8px">ติ๊กตำแหน่งที่ไม่ต้องอยู่ในรัศมีจุดลงเวลา (เช่น เซลส์ หรือพนักงานที่ออกนอกสถานที่) · ยังต้องเปิด GPS และระบบเก็บพิกัดทุกครั้ง — ดูได้ที่ขั้นตอน "ดึงบันทึกเวลา" › ข้อมูลดิบจากแอพพนักงาน (ลงนอกรัศมีขึ้นว่า "นอกสถานที่") · บันทึกทันทีที่ติ๊ก ชื่อตำแหน่งตรงกับฐานข้อมูลพนักงาน ถ้าเปลี่ยนชื่อตำแหน่งต้องมาติ๊กใหม่</p>
+          <p class="muted" style="font-size:12.5px;margin:10px 0 0">พนักงานกด Check In/Out ได้เมื่ออยู่ในรัศมีของจุดใดจุดหนึ่ง (ตรวจที่ฐานข้อมูล) · ยังไม่มีจุด = ลงเวลาไม่ได้ (ยกเว้นคนที่เลือกไว้ด้านล่าง) · หาพิกัดได้จาก Google Maps (คลิกขวาที่ตำแหน่ง → คัดลอกตัวเลข) หรือกด "ใช้ตำแหน่งปัจจุบัน" ขณะอยู่ที่นั่น · แนะนำรัศมี 150–300 ม. (GPS มือถือคลาดได้ 20–50 ม.)</p></div>
+        <div class="card span-12"><div class="card-head"><h3>${UI.icon('user', 18)} พนักงานที่ลงเวลาได้ทุกที่</h3><span class="spacer"></span><span class="muted" data-anycount></span></div>
+          <p class="muted" style="font-size:12.5px;margin:0 0 8px">ติ๊กพนักงานที่ไม่ต้องอยู่ในรัศมีจุดลงเวลา (เช่น เซลส์ หรือคนที่ออกนอกสถานที่) · ยังต้องเปิด GPS และระบบเก็บพิกัดทุกครั้ง — ดูได้ที่ขั้นตอน "ดึงบันทึกเวลา" › ข้อมูลดิบจากแอพพนักงาน (ลงนอกรัศมีขึ้นว่า "นอกสถานที่") · บันทึกทันทีที่ติ๊ก</p>
           <div data-anywhere><div class="muted">กำลังโหลด…</div></div></div>
         <div class="card span-12"><div class="card-head"><h3>${UI.icon('lock', 18)} บัญชีพนักงาน</h3><span class="spacer"></span><button class="btn primary sm" data-create disabled>สร้างบัญชีที่ยังไม่มี</button></div><div data-acc><div class="muted">กำลังโหลด…</div></div></div></div>`;
 
@@ -563,46 +563,38 @@
         }
       });
 
-      /* ตำแหน่งที่ลงเวลาได้ทุกที่: config.settings.punchAnywhere (ฐานข้อมูลตรวจใน ess_punch กับตำแหน่งใน hr_db) */
+      /* พนักงานที่ลงเวลาได้ทุกที่: config.settings.punchAnywhereEmp = รหัสพนักงาน (ฐานข้อมูลตรวจใน ess_punch) */
       const anyEl = body.querySelector('[data-anywhere]');
-      const posKey = (v) => String(v || '').trim().toLowerCase();
+      const codeKey = (v) => String(v || '').trim().toUpperCase();
       const drawAnywhere = (employees) => {
-        S.punchAnywhere = Array.isArray(S.punchAnywhere) ? S.punchAnywhere : [];
+        S.punchAnywhereEmp = Array.isArray(S.punchAnywhereEmp) ? S.punchAnywhereEmp : [];
+        const chosen = new Set(S.punchAnywhereEmp.map(codeKey));
         const map = new Map();
-        const add = (name, n) => {
-          const k = posKey(name);
-          if (!k) return;
-          const it = map.get(k) || { name: String(name).trim(), n: 0 };
-          it.n += n;
-          map.set(k, it);
-        };
-        employees.filter((r) => r.active !== false).forEach((r) => add(r.position, 1));
-        S.punchAnywhere.forEach((p) => add(p, 0)); // ตำแหน่งที่เคยเลือกไว้แต่ไม่มีคนแล้ว ยังต้องเอาออกได้
-        const list = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'th'));
-        const chosen = new Set(S.punchAnywhere.map(posKey));
-        const count = () => {
-          const picked = list.filter((x) => chosen.has(posKey(x.name)));
-          body.querySelector('[data-anycount]').textContent = picked.length ? `เลือกแล้ว ${picked.length} ตำแหน่ง · ${picked.reduce((a, x) => a + x.n, 0)} คน` : 'ยังไม่ได้เลือก — ทุกคนต้องอยู่ในรัศมี';
-        };
+        employees.filter((r) => r.active !== false && r.emp_code && r.name)
+          .forEach((r) => map.set(codeKey(r.emp_code), { code: codeKey(r.emp_code), name: r.name, info: [r.position, r.department].filter(Boolean).join(' · ') }));
+        chosen.forEach((c) => { if (!map.has(c)) map.set(c, { code: c, name: c, info: 'ไม่อยู่ในรายชื่อที่ทำงานอยู่' }); }); // ยังต้องเอาออกได้
+        // คนที่เลือกแล้วอยู่บนสุด (จัดตอนเปิดหน้า ไม่สลับที่ระหว่างติ๊ก)
+        const list = [...map.values()].sort((a, b) => chosen.has(b.code) - chosen.has(a.code) || a.code.localeCompare(b.code));
+        const count = () => { body.querySelector('[data-anycount]').textContent = chosen.size ? `เลือกแล้ว ${chosen.size} คน` : 'ยังไม่ได้เลือก — ทุกคนต้องอยู่ในรัศมี'; };
         anyEl.innerHTML = list.length
-          ? `<input class="input sm search-in" data-anyq placeholder="ค้นหาตำแหน่ง" style="margin-bottom:8px">
-            <div style="max-height:280px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 14px">${list.map((x, i) => `<label class="check" data-pos="${esc(posKey(x.name))}"><input type="checkbox" data-i="${i}" ${chosen.has(posKey(x.name)) ? 'checked' : ''}> ${esc(x.name)} <span class="muted">(${x.n} คน)</span></label>`).join('')}</div>`
-          : '<div class="muted">ยังไม่มีตำแหน่งในฐานข้อมูลพนักงาน</div>';
+          ? `<input class="input sm search-in" data-anyq placeholder="ค้นหารหัส / ชื่อ / ตำแหน่ง / แผนก" style="margin-bottom:8px">
+            <div style="max-height:320px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px 14px">${list.map((x, i) => `<label class="check" data-find="${esc(`${x.code} ${x.name} ${x.info}`.toLowerCase())}"><input type="checkbox" data-i="${i}" ${chosen.has(x.code) ? 'checked' : ''}> <span>${esc(x.name)}<br><span class="muted" style="font-size:12px">${esc(x.code)} · ${esc(x.info)}</span></span></label>`).join('')}</div>`
+          : '<div class="muted">ยังไม่มีรายชื่อพนักงาน</div>';
         count();
         const q = anyEl.querySelector('[data-anyq]');
-        if (q) q.addEventListener('input', () => anyEl.querySelectorAll('[data-pos]').forEach((el) => (el.style.display = el.dataset.pos.includes(posKey(q.value)) ? '' : 'none')));
+        if (q) q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); anyEl.querySelectorAll('[data-find]').forEach((el) => (el.style.display = el.dataset.find.includes(v) ? '' : 'none')); });
         anyEl.onchange = (e) => {
           const x = e.target.dataset.i !== undefined && list[+e.target.dataset.i];
           if (!x) return;
-          if (e.target.checked) chosen.add(posKey(x.name)); else chosen.delete(posKey(x.name));
-          S.punchAnywhere = list.filter((p) => chosen.has(posKey(p.name))).map((p) => p.name);
-          Store.commit('แก้ไขตำแหน่งที่ลงเวลาได้ทุกที่', `${e.target.checked ? 'เพิ่ม' : 'เอาออก'} ${x.name}`);
+          if (e.target.checked) chosen.add(x.code); else chosen.delete(x.code);
+          S.punchAnywhereEmp = [...chosen].sort();
+          Store.commit('แก้ไขพนักงานที่ลงเวลาได้ทุกที่', `${e.target.checked ? 'เพิ่ม' : 'เอาออก'} ${x.code} ${x.name}`);
           count();
           UI.toast(`${esc(x.name)}: ${e.target.checked ? 'ลงเวลาได้ทุกที่' : 'ต้องอยู่ในรัศมีจุดลงเวลา'}`);
         };
       };
       C.hruDirectory().then((dir) => drawAnywhere(dir.employees || []))
-        .catch((err) => { anyEl.innerHTML = UI.banner('bad', 'โหลดรายชื่อตำแหน่งไม่สำเร็จ: ' + esc(err.message || err)); });
+        .catch((err) => { anyEl.innerHTML = UI.banner('bad', 'โหลดรายชื่อพนักงานไม่สำเร็จ: ' + esc(err.message || err)); });
 
       /* บัญชีพนักงาน: ใช้ Edge Function appr-accounts เดิม (รหัสผ่านเริ่มต้นอยู่ใน secret ของ Supabase) */
       const accEl = body.querySelector('[data-acc]'), btn = body.querySelector('[data-create]');
