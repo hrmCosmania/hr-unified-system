@@ -18,6 +18,32 @@
     Store.commit(msg, detail);
   };
 
+  // ไลบรารีอ่าน Excel โหลดเฉพาะตอนใช้ (รุ่นเดียวกับหน้าหลักของระบบ HR)
+  let xlsxLoading = null;
+  const loadXlsx = () =>
+    g.XLSX ? Promise.resolve(g.XLSX) : (xlsxLoading = xlsxLoading || new Promise((res, rej) => {
+      const el = document.createElement('script');
+      el.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      el.onload = () => res(g.XLSX);
+      el.onerror = () => { xlsxLoading = null; el.remove(); rej(new Error('โหลดตัวอ่าน Excel ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่')); };
+      document.head.appendChild(el);
+    }));
+  const readRows = async (file) => {
+    const X = await loadXlsx();
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const isExcel = (buf[0] === 0x50 && buf[1] === 0x4b) || (buf[0] === 0xd0 && buf[1] === 0xcf);
+    let wb;
+    if (isExcel) wb = X.read(buf, { type: 'array' });
+    else {
+      // CSV จาก Excel ภาษาไทยอาจเป็น UTF-8 หรือ TIS-620 · raw = เก็บเป็นข้อความ (เลข 0 ข้างหน้าไม่หาย)
+      let str;
+      try { str = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { str = new TextDecoder('windows-874').decode(buf); }
+      wb = X.read(str.replace(/^\uFEFF/, ''), { type: 'string', raw: true });
+    }
+    const sheets = wb.SheetNames.map((n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true }));
+    return sheets.find((r) => !PL.SalaryImport.plan(PL.Store.s, r).error) || sheets[0] || [];
+  };
+
   PL.Views.paysetup = {
     render(el, params) {
       if (params.tab) st.tab = params.tab;
@@ -55,7 +81,7 @@
           <select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
           <input class="input sm search-in" data-q placeholder="ค้นหาพนักงาน" value="${esc(st.q)}">
           <label class="check"><input type="checkbox" data-missing ${st.missing ? 'checked' : ''}> เฉพาะข้อมูลไม่ครบ</label>
-          <span class="spacer"></span><span class="muted" style="font-size:12.5px">คลิกแถวเพื่อแก้ไข</span></div><div data-tbl></div></div>`;
+          <span class="spacer"></span><span class="muted" style="font-size:12.5px">คลิกแถวเพื่อแก้ไข</span><button class="btn sm" data-import>${UI.icon('upload', 15)} นำเข้าจาก Excel</button></div><div data-tbl></div></div>`;
       const t = new UI.DataTable({
         pageSize: 50,
         compact: true,
@@ -82,6 +108,84 @@
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));
       body.querySelector('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), apply()), 150));
       body.querySelector('[data-missing]').addEventListener('change', (e) => ((st.missing = e.target.checked), apply()));
+      body.querySelector('[data-import]').addEventListener('click', () => this.importForm());
+    },
+
+    /* ---------- นำเข้าเงินเดือน/บัญชีจาก Excel (ตรวจก่อน แล้วจึงบันทึก) ---------- */
+    importForm() {
+      const I = PL.SalaryImport;
+      let rows = null;
+      const m = UI.modal({
+        title: 'นำเข้าเงินเดือนและบัญชีธนาคาร',
+        sub: 'ไฟล์ถูกอ่านในเครื่องนี้ ยังไม่บันทึกจนกว่าจะกด "นำเข้า"',
+        size: 'lg',
+        body: `<div class="form-sec">1. ดาวน์โหลดแบบฟอร์ม แล้วกรอกใน Excel</div>
+          <p class="muted" style="font-size:13px;margin:0 0 8px">มีรายชื่อพนักงานของบริษัทที่เลือกอยู่ให้แล้ว · ช่องที่เว้นว่าง = ไม่แก้ค่าเดิม · ไฟล์นี้มีข้อมูลเงินเดือน ห้ามส่งต่อหรือวางในโฟลเดอร์โค้ด</p>
+          <button class="btn sm" data-template>${UI.icon('download', 15)} ดาวน์โหลดแบบฟอร์ม</button>
+          <div class="form-sec">2. เลือกไฟล์ที่กรอกแล้ว (.xlsx, .xls, .csv)</div>
+          <input class="input" type="file" accept=".xlsx,.xls,.csv" data-file>
+          <div class="form-grid g3" style="margin-top:10px"><label class="field"><span class="lbl">อัตราใหม่มีผลตั้งแต่</span><input class="input" type="date" data-from value="${esc(Store.range().start)}"><span class="hint">ใช้เฉพาะคนที่มีอัตราเดิมอยู่แล้ว</span></label></div>
+          <div data-preview></div>`,
+        footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok disabled>นำเข้า</button>`,
+      });
+      const ok = m.$('[data-ok]'), out = m.$('[data-preview]');
+      const show = (v) => (typeof v === 'number' ? U.num(v, v % 1 ? 2 : 0) : esc(v || '–'));
+      const preview = () => {
+        const r = I.plan(Store.s, rows);
+        ok.disabled = !r.changes.length;
+        ok.textContent = r.changes.length ? `นำเข้า ${r.changes.length} คน` : 'นำเข้า';
+        if (r.error) return (out.innerHTML = UI.banner('warn', esc(r.error)));
+        const skipped = r.problems.filter((x) => x.skip).length;
+        out.innerHTML = `<div class="form-sec">3. ตรวจก่อนนำเข้า</div>
+          <p style="margin:0 0 8px">ในไฟล์ ${r.total} แถว · <b>จะแก้ ${r.changes.length} คน</b> · ไม่เปลี่ยน ${r.unchanged} คน · ข้ามทั้งแถว ${skipped}</p>
+          ${r.ignored.length ? `<p class="muted" style="font-size:12.5px">คอลัมน์ที่ระบบไม่รู้จัก (ไม่นำเข้า): ${esc(r.ignored.join(', '))}</p>` : ''}
+          ${r.problems.length ? `<div class="tbl-wrap" style="max-height:28vh;margin-bottom:10px"><table class="tbl compact"><thead><tr><th>แถว</th><th>รหัส</th><th>ปัญหา</th></tr></thead><tbody>${r.problems.map((x) => `<tr><td>${x.line}</td><td class="mono">${esc(x.code)}</td><td>${x.skip ? UI.pill('ข้ามทั้งแถว', 'bad') : UI.pill('ตรวจสอบ', 'warn')} ${esc(x.msg)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${r.changes.length ? `<div class="tbl-wrap" style="max-height:36vh"><table class="tbl compact"><thead><tr><th>พนักงาน</th><th>สิ่งที่จะเปลี่ยน</th></tr></thead><tbody>${r.changes.map((c) => `<tr><td><div class="emp-name nowrap">${esc(c.name)}</div><div class="emp-code">${esc(c.code)}</div></td><td style="font-size:12.5px">${c.diff.map((d) => `${esc(d.label)}: <span class="muted">${show(d.from)}</span> → <b>${show(d.to)}</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+      };
+      m.$('[data-template]').addEventListener('click', async () => {
+        try {
+          const X = await loadXlsx();
+          const list = PL.Co.employees().filter((e) => e.active !== false).sort((a, b) => a.code.localeCompare(b.code));
+          const head = I.headers(Store.s), data = I.templateRows(Store.s, list);
+          const ws = X.utils.aoa_to_sheet([head, ...data]);
+          // ช่องเลขบัญชี/เลขผู้เสียภาษีเป็น "ข้อความ" เพื่อไม่ให้เลข 0 ข้างหน้าหาย
+          const textCols = ['acct', 'taxId'].map((k) => I.FIELDS.findIndex((f) => f.key === k));
+          data.forEach((row, i) => textCols.forEach((c) => (ws[X.utils.encode_cell({ r: i + 1, c })] = { t: 's', v: String(row[c] || ''), z: '@' })));
+          ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 28 : Math.max(14, h.length + 2) }));
+          const wb = X.utils.book_new();
+          X.utils.book_append_sheet(wb, ws, 'เงินเดือน');
+          X.writeFile(wb, `salary-form_${U.todayStr()}.xlsx`);
+        } catch (e) {
+          UI.toast(e.message, 'warn');
+        }
+      });
+      m.$('[data-file]').addEventListener('change', async (ev) => {
+        const file = ev.target.files[0];
+        rows = null;
+        ok.disabled = true;
+        ok.textContent = 'นำเข้า';
+        out.innerHTML = '';
+        if (!file) return;
+        try {
+          rows = await readRows(file);
+          preview();
+        } catch (e) {
+          rows = null;
+          out.innerHTML = UI.banner('warn', 'อ่านไฟล์ไม่ได้: ' + esc(e.message));
+        }
+      });
+      ok.addEventListener('click', () => {
+        if (!rows) return;
+        const r = I.plan(Store.s, rows); // คำนวณใหม่จากข้อมูลล่าสุด
+        const from = m.$('[data-from]').value;
+        if (I.needsDate(Store.s, r.changes) && !from) return UI.toast('กรุณาระบุวันที่อัตราใหม่มีผล', 'warn');
+        const n = I.apply(Store.s, r.changes, from, 'นำเข้าจากไฟล์');
+        if (!n) return UI.toast('ไม่มีรายการให้นำเข้า', 'warn');
+        changed('นำเข้าข้อมูลเงินเดือนจากไฟล์', `${n} คน`);
+        m.close();
+        UI.toast(`นำเข้าแล้ว ${n} คน — งวดที่ยังไม่ปิดต้องคำนวณเงินเดือนใหม่`);
+        PL.App.rerender();
+      });
     },
     empForm(emp) {
       const s = Store.s, p = Object.assign(Pay.profile(), emp.pay);

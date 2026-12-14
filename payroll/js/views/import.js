@@ -7,7 +7,7 @@
   const st = { q: '', src: '', only: '' };
   let pending = null; // ผลการอ่านไฟล์ที่รอยืนยัน
 
-  const SRC = { import: ['นำเข้า', 'brand'], manual: ['เพิ่มเอง', 'purple'], demo: ['ตัวอย่าง', 'off'] };
+  const SRC = { app: ['แอพพนักงาน', 'ok'], import: ['นำเข้า', 'brand'], manual: ['เพิ่มเอง', 'purple'], demo: ['ตัวอย่าง', 'off'] };
 
   PL.Views.import = {
     render(el) {
