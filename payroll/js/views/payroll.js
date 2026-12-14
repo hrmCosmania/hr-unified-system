@@ -133,6 +133,7 @@
         'payroll',
         `${UI.pill(ps.label, ps.cls)}
          ${run && !ps.approved ? `<label class="row" style="gap:6px;font-size:13px">วันที่จ่าย <input class="input sm" type="date" data-paydate value="${run.payDate}"></label>` : ''}
+         ${run && !ps.approved ? `<label class="row" style="gap:6px;font-size:13px" title="พนักงานเห็นสลิปร่างของงวดนี้ในแอพพนักงาน พร้อมป้าย 'ตัวอย่างก่อนปิดงวด'"><input type="checkbox" data-essprev ${run.essPreview ? 'checked' : ''}> เปิดให้พนักงานตรวจสลิป</label>` : ''}
          <button class="btn ${run ? '' : 'primary'}" data-act="run" ${canRun ? '' : 'disabled'}>${UI.icon('calculator', 16)} ${run ? 'คำนวณใหม่' : 'คำนวณเงินเดือน'}</button>
          ${ps.approved ? `<button class="btn" data-act="unapprove">${UI.icon('unlock', 16)} ยกเลิกการปิดงวด</button>` : `<button class="btn primary" data-act="approve" ${run && !ps.stale && !c.errors ? '' : 'disabled'}>${UI.icon('lock', 16)} อนุมัติและปิดงวด</button>`}`
       )}
@@ -181,6 +182,14 @@
         if (b.dataset.act === 'approve') this.approve();
         if (b.dataset.act === 'unapprove') this.unapprove();
       });
+      const ep = el.querySelector('[data-essprev]');
+      if (ep)
+        ep.addEventListener('change', () => {
+          run.essPreview = ep.checked;
+          if (s.pay.runs[pk]) s.pay.runs[pk].essPreview = ep.checked;
+          Store.commit(ep.checked ? 'เปิดให้พนักงานตรวจสลิปก่อนปิดงวด' : 'ปิดการดูสลิปก่อนปิดงวด', pk);
+          UI.toast(ep.checked ? 'พนักงานเห็นสลิปร่างงวดนี้ในแอพพนักงานแล้ว (หลังระบบบันทึกขึ้นคลาวด์)' : 'ซ่อนสลิปร่างจากพนักงานแล้ว');
+        });
       const pd = el.querySelector('[data-paydate]');
       if (pd)
         pd.addEventListener('change', () => {

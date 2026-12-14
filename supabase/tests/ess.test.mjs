@@ -56,6 +56,7 @@ await pg.exec(read('supabase/migrations/20261214000200_ess_adj_overnight.sql'));
 await pg.exec(read('supabase/migrations/20261214000300_ess_shift_change.sql'));
 await pg.exec(read('supabase/migrations/20261214000400_ess_punch_anywhere.sql'));
 await pg.exec(read('supabase/migrations/20261214000600_ess_punch_anywhere_by_employee.sql'));
+await pg.exec(read('supabase/migrations/20261214000700_ess_payslip_preview.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -248,6 +249,22 @@ await as(UN);
 ok((await fails('select public.ess_payslips()')).includes('เปลี่ยนรหัสผ่าน'), 'must change password first');
 await as('');
 ok((await fails('select public.ess_payslips()')).length > 0, 'not signed in is refused');
+/* ---------- สลิปร่างก่อนปิดงวด (HR เปิดเป็นรายงวด) ---------- */
+await as(U1);
+await put('pay_run:2026-12', { pk: '2026-12', status: 'DRAFT', payDate: shift(today, 20), essPreview: true, rows: [slipRow(eidT, 'พนักงาน ทดสอบ', 14000), slipRow(eidX, 'คนอื่น', 28000)] });
+const lp = await j('select public.ess_payslips()');
+ok(lp.length === 3 && lp[0].pk === '2026-12' && lp[0].preview === true && lp[1].preview === false, 'preview run listed, flagged preview, approved runs are not: ' + JSON.stringify(lp.map((x) => [x.pk, x.preview])));
+ok(!lp.some((x) => x.pk === '2026-11'), 'draft without the HR switch stays hidden');
+const sp = await j(`select public.ess_payslip('2026-12')`);
+ok(sp.preview === true && +sp.net === 14000 && sp.name === 'พนักงาน ทดสอบ', 'preview slip is mine and flagged');
+ok(+sp.ytd.months === 3 && +sp.ytd.net === 33000, 'year-to-date counts approved runs only, not the preview: ' + JSON.stringify(sp.ytd));
+ok(!JSON.stringify(sp).includes('คนอื่น') && !JSON.stringify(lp).includes('28000'), 'no other employee data in the preview');
+ok((await j(`select public.ess_payslip('2026-09')`)).preview === false, 'approved slip is not a preview');
+await put('pay_run:2026-12', { pk: '2026-12', status: 'DRAFT', payDate: shift(today, 20), essPreview: false, rows: [slipRow(eidT, 'พนักงาน ทดสอบ', 14000)] });
+ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ยังไม่มีสลิป'), 'switching it off hides the preview again');
+await as(UX);
+await put('pay_run:2026-12', { pk: '2026-12', status: 'DRAFT', payDate: shift(today, 20), essPreview: true, rows: [slipRow(eidT, 'พนักงาน ทดสอบ', 14000)] });
+ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ไม่พบสลิป'), 'employee not in the run cannot see it');
 /* ---------- คำขอเปลี่ยนกะ / สลับวันหยุด ---------- */
 {
   const d1 = shift(today, 14), d2 = shift(today, 15);

@@ -31,7 +31,7 @@ export function Payslip(_ctx: Ctx) {
           <button key={s.pk} onClick={() => show(s.pk)} disabled={!!busy} className="card flex w-full items-center gap-3 p-4 text-left">
             <span className="rounded-2xl bg-orange-50 p-3 text-amber-500"><HandCoins size={22} /></span>
             <span className="min-w-0 flex-1">
-              <span className="block font-display font-semibold">{thMonth(s.pk)}</span>
+              <span className="block font-display font-semibold">{thMonth(s.pk)}{s.preview && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[10px] font-medium text-amber-800">ตัวอย่างก่อนปิดงวด</span>}</span>
               <span className="block text-xs text-ink-3">จ่ายวันที่ {thDate(s.payDate)}</span>
             </span>
             <span className="text-right">
@@ -45,6 +45,7 @@ export function Payslip(_ctx: Ctx) {
       {open && (
         <Sheet title={`สลิปเงินเดือน ${thMonth(open.pk)}`} onClose={() => setOpen(null)}>
           <div className="space-y-4 pb-4 text-sm">
+            {open.preview && <div className="rounded-2xl bg-amber-50 p-3 text-xs text-amber-900"><b>ตัวอย่างก่อนปิดงวด</b> — ตัวเลขอาจเปลี่ยนแปลงก่อน HR อนุมัติปิดงวด หากพบรายการไม่ถูกต้อง โปรดติดต่อ HR</div>}
             <div className="rounded-2xl bg-canvas p-3 text-xs text-ink-2">
               <div className="font-semibold text-ink">{open.name} · {open.code}</div>
               <div>{[open.position, open.dept].filter(Boolean).join(" · ")}</div>
@@ -58,7 +59,7 @@ export function Payslip(_ctx: Ctx) {
               <span className="font-display text-2xl font-bold">{mask(shown, "฿" + baht(open.net))}</span>
             </div>
             {open.time && <p className="text-xs text-ink-3">วันทำงาน {open.time.sched} · มาทำงาน {open.time.present} · ขาด {open.time.absent} · ลา {open.time.leaveDays}</p>}
-            <div className="rounded-2xl border border-line p-3 text-xs">
+            {!open.preview && <div className="rounded-2xl border border-line p-3 text-xs">
               <div className="mb-1.5 font-semibold text-ink">สะสมทั้งปี {+open.pk.slice(0, 4) + 543} (ถึงงวดนี้ {open.ytd.months} งวด)</div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
                 <dt className="text-ink-3">เงินได้</dt><dd className="text-right">{mask(shown, baht(open.ytd.gross))}</dd>
@@ -66,7 +67,7 @@ export function Payslip(_ctx: Ctx) {
                 <dt className="text-ink-3">ประกันสังคม</dt><dd className="text-right">{mask(shown, baht(open.ytd.sso))}</dd>
                 {+open.ytd.pvd > 0 && <><dt className="text-ink-3">กองทุนสำรองเลี้ยงชีพ</dt><dd className="text-right">{mask(shown, baht(open.ytd.pvd))}</dd></>}
               </dl>
-            </div>
+            </div>}
             <p className="text-[11px] text-ink-3">ข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ · สงสัยรายการใด สอบถามฝ่ายบุคคล/เงินเดือน</p>
           </div>
         </Sheet>

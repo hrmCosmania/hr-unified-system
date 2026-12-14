@@ -420,6 +420,7 @@
     const run = {
       pk, seq: E.bump(s), at: U.nowISO(), by: s.user.name, timeSeq: P ? P.calcSeq : 0, status: 'DRAFT',
       payDate: (prev && prev.payDate) || Pay.payDate(s, pk), rows, totals: Pay.totals(rows),
+      essPreview: !!(prev && prev.essPreview), // HR เปิดให้พนักงานดูสลิปร่างในแอพพนักงานก่อนปิดงวด
     };
     s.pay.runs[pk] = run;
     return run;
