@@ -56,7 +56,8 @@
   const Pay = (PL.Payroll = { ITEMS, DEFAULTS, BANKS, STATUS });
 
   /* ---------------- state ---------------- */
-  Pay.base = () => ({ settings: JSON.parse(JSON.stringify(DEFAULTS)), items: ITEMS.map((x) => ({ ...x })), runs: {}, inputs: {}, stamps: {}, configSeq: 0 });
+  // extra[pk] = คนที่ดึงกลับเข้ารอบจ่าย (ลาออก/ปิดใช้งานก่อนเริ่มงวด แต่ยังมีเงินค้างจ่าย)
+  Pay.base = () => ({ settings: JSON.parse(JSON.stringify(DEFAULTS)), items: ITEMS.map((x) => ({ ...x })), runs: {}, inputs: {}, extra: {}, stamps: {}, configSeq: 0 });
   Pay.profile = () => ({ recur: {}, sso: true, pvd: 0, dilig: false, taxId: '', bank: '', acct: '', spouse: false, children: 0, parents: 0, life: 0, health: 0, otherDed: 0,
     address: '', // ที่อยู่ผู้ถูกหักภาษี (50 ทวิ / ภ.ง.ด.1ก)
     // เงินได้จากนายจ้างเดิมในปีเดียวกัน (เข้างานระหว่างปี) ใช้กับวิธีสะสมและการปรับปลายปี
@@ -66,7 +67,7 @@
     p.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), p.settings);
     p.items = p.items && p.items.length ? p.items : ITEMS.map((x) => ({ ...x }));
     ITEMS.filter((x) => x.sys && !p.items.some((y) => y.code === x.code)).forEach((x) => p.items.unshift({ ...x }));
-    ['runs', 'inputs', 'stamps'].forEach((k) => (p[k] = p[k] || {}));
+    ['runs', 'inputs', 'extra', 'stamps'].forEach((k) => (p[k] = p[k] || {}));
     p.configSeq = p.configSeq || 0;
     s.employees.forEach((e) => (e.pay = Object.assign(Pay.profile(), e.pay)));
     return p;
@@ -202,9 +203,10 @@
     if (nights && +S.nightRate) add(earn, 'SHIFT', nights * S.nightRate, `ค่ากะดึก ${nights} คืน × ${U.num(S.nightRate)}`);
     const allowLeave = new Set(S.diligAllowLeave || []);
     const breakingLeave = Object.entries(x.leave).reduce((t, [lt, v]) => t + (allowLeave.has(lt) ? 0 : v), 0);
-    const dilig = !!prof.dilig && !x.lateCnt && !x.earlyCnt && !x.absent && !x.inc && !breakingLeave;
+    const off = !!tp.offCycle; // จ่ายเฉพาะเงินค้าง: ไม่มีเบี้ยขยันและรายการประจำเดือน
+    const dilig = !off && !!prof.dilig && !x.lateCnt && !x.earlyCnt && !x.absent && !x.inc && !breakingLeave;
     if (dilig && +S.diligAmount) add(earn, 'DILIG', S.diligAmount);
-    for (const [code, amt] of Object.entries(prof.recur || {})) {
+    for (const [code, amt] of Object.entries(off ? {} : prof.recur || {})) {
       const it = items[code];
       if (it && !it.sys && +amt) add(it.kind === 'DED' ? ded : earn, code, amt, undefined, { recur: true });
     }
@@ -255,10 +257,11 @@
     const taxDed = U.r2(taxDedRecur + taxDedOnce);
     const month = +pk.slice(5, 7);
     const final = !!emp.end && emp.end <= E.range(s, pk).end; // งวดสุดท้ายของคนที่พ้นสภาพ
-    const trueUp = S.trueUp !== false && (month === 12 || final);
+    const trueUp = S.trueUp !== false && (month === 12 || final || off);
     const prior = Pay.prior(s, pk, emp);
-    const w = S.taxMethod === 'YTD' || trueUp
-      ? Pay.withholdingYTD(S, prof, { left: trueUp ? 0 : 12 - month, prior, regular, irregular, sso, pvd })
+    // จ่ายเฉพาะเงินค้าง: ไม่มีเงินเดือนงวดต่อไปแล้ว จึงคิดจากเงินได้รวมทั้งปีเสมอ (ไม่คูณ 12)
+    const w = S.taxMethod === 'YTD' || trueUp || off
+      ? Pay.withholdingYTD(S, prof, { left: trueUp || off ? 0 : 12 - month, prior, regular, irregular, sso, pvd })
       : Pay.withholding(S, prof, regular, irregular, sso, pvd);
     let tax = w.tax;
     if (tax < 0) tax = trueUp && S.trueUpRefund !== false ? Math.max(tax, -prior.ownTax) : 0;
@@ -286,7 +289,55 @@
       },
       time: { sched: x.sched, present: x.present, absent: x.absent, lateCnt: x.lateCnt, lateMin: x.lateMin, earlyMin: x.earlyMin, leaveDays: x.leaveDays, ot: x.ot },
       bank: prof.bank, acct: prof.acct, taxId: prof.taxId,
+      ...(off ? { offCycle: true, priorMonths: prior.months + (prior.prevIncome ? 1 : 0) } : {}),
     };
+  };
+
+  /* ---------------- รายชื่อรอบจ่าย ---------------- */
+  // ในงวดตามปกติ = ยังทำงาน เข้าใหม่ หรือออกระหว่าง/หลังงวด (E.activeIn) · extra = ดึงกลับมาจ่ายเงินค้าง
+  Pay.members = (s, pk) => {
+    const R = E.range(s, pk);
+    const out = [];
+    const seen = new Set();
+    for (const emp of s.employees) {
+      if (!E.activeIn(emp, R)) continue;
+      seen.add(emp.id);
+      const type = emp.end && emp.end <= R.end ? 'LEAVER' : emp.start && emp.start > R.start ? 'NEW' : 'NORMAL';
+      out.push({ emp, type });
+    }
+    for (const x of (s.pay.extra || {})[pk] || []) {
+      const emp = s.employees.find((e) => e.id === x.e);
+      if (!emp || seen.has(emp.id)) continue;
+      seen.add(emp.id);
+      out.push({ emp, type: 'EXTRA', extra: x });
+    }
+    return out;
+  };
+  // ดึงกลับได้: ไม่อยู่ในงวดตามปกติ และเริ่มงานมาแล้วก่อนสิ้นงวด
+  Pay.canAddExtra = (s, pk, emp) => {
+    const R = E.range(s, pk);
+    return !E.activeIn(emp, R) && !(emp.start && emp.start > R.end);
+  };
+  Pay.addExtra = (s, pk, empId, reason, by) => {
+    const emp = s.employees.find((e) => e.id === empId);
+    if (!emp || !Pay.canAddExtra(s, pk, emp)) return false;
+    const list = (s.pay.extra[pk] = s.pay.extra[pk] || []);
+    if (!list.some((x) => x.e === empId)) {
+      list.push({ e: empId, reason: reason || '', by: by || '', at: U.nowISO() });
+      Pay.touch(s, pk);
+    }
+    return true;
+  };
+  // เอาออกจากรอบจ่าย พร้อมรายการประจำงวดของคนนั้น (ไม่ให้เหลือเงินค้างที่ไม่มีคนรับ)
+  Pay.removeExtra = (s, pk, empId) => {
+    s.pay.extra[pk] = (s.pay.extra[pk] || []).filter((x) => x.e !== empId);
+    s.pay.inputs[pk] = (s.pay.inputs[pk] || []).filter((x) => x.e !== empId);
+    Pay.touch(s, pk);
+  };
+  // รายการประจำงวดของคนที่ไม่อยู่ในรายชื่อ (ids = รายชื่อที่จ่ายจริง)
+  Pay.unpaidInputs = (s, pk, ids) => {
+    const set = ids || new Set(Pay.members(s, pk).map((m) => m.emp.id));
+    return (s.pay.inputs[pk] || []).filter((i) => !set.has(i.e));
   };
 
   Pay.baseLabel = (emp, tp) => {
@@ -357,6 +408,14 @@
     const rows = E.payroll(s, pk)
       .filter((tp) => E.activeIn(tp.emp, R))
       .map((tp) => Pay.calcEmployee(s, pk, Object.assign(tp, { retro: Pay.retro(s, pk, tp.emp) }), inputs.filter((i) => i.e === tp.emp.id), items));
+    // คนที่ดึงกลับ: ไม่มีผลเวลา จ่ายเฉพาะรายการประจำงวดและตกเบิก
+    for (const { emp, type } of Pay.members(s, pk)) {
+      if (type !== 'EXTRA') continue;
+      const tp = { emp, x: E.zeroSummary(emp.id), offCycle: true, base: 0, hourly: 0, perDay: 0, payDays: emp.payType === 'D' ? 0 : null,
+        dAbsent: 0, dUnpaid: 0, dLate: 0, dEarly: 0, unpaid: 0, retro: Pay.retro(s, pk, emp) };
+      const row = Pay.calcEmployee(s, pk, tp, inputs.filter((i) => i.e === emp.id), items);
+      if (row.earn.length || row.deductions.length) rows.push(row);
+    }
     const prev = s.pay.runs[pk];
     const run = {
       pk, seq: E.bump(s), at: U.nowISO(), by: s.user.name, timeSeq: P ? P.calcSeq : 0, status: 'DRAFT',
@@ -505,13 +564,17 @@
     if (run) {
       const neg = run.rows.filter((r) => r.net < 0);
       add(!neg.length, 'error', 'ไม่มีเงินได้สุทธิติดลบ', neg.length ? `${neg.length} คน: ${neg.slice(0, 3).map((r) => r.code).join(', ')}` : 'ทุกคนสุทธิ ≥ 0', 'payroll');
-      // เงินเพิ่ม/เงินหักของคนที่ไม่อยู่ในงวด (เช่น ลาออกก่อนเริ่มงวด) จะไม่ถูกจ่าย — ต้องไม่หายไปเงียบๆ
-      const inRun = new Set((s.pay.runs[pk] || run).rows.map((r) => r.e));
-      const lost = (s.pay.inputs[pk] || []).filter((i) => !inRun.has(i.e));
-      if (lost.length) {
-        const codes = [...new Set(lost.map((i) => (s.employees.find((e) => e.id === i.e) || {}).code || i.e))];
-        add(false, 'warn', 'รายการประจำงวดของคนที่ไม่อยู่ในงวดนี้', `${lost.length} รายการจะไม่ถูกจ่าย: ${codes.slice(0, 5).join(', ')}${codes.length > 5 ? ' …' : ''} — ตรวจวันทำงานวันสุดท้ายของพนักงาน`, 'payroll');
-      }
+      // เงินของคนที่ไม่อยู่ในทะเบียนจะไม่ถูกจ่าย — ต้องแก้ก่อนปิดงวด
+      const whole = s.pay.runs[pk] || run; // run อาจเป็นมุมมองเฉพาะบริษัท
+      const inRun = new Set(whole.rows.map((r) => r.e));
+      const codeOf = (id) => (s.employees.find((e) => e.id === id) || {}).code || id;
+      const some = (ids) => `${ids.slice(0, 5).map(codeOf).join(', ')}${ids.length > 5 ? ' …' : ''}`;
+      const lost = [...new Set(Pay.unpaidInputs(s, pk, inRun).map((i) => i.e))];
+      add(!lost.length, 'error', 'รายการประจำงวดถูกจ่ายครบทุกคน', lost.length ? `${lost.length} คนมีรายการแต่ไม่อยู่ในทะเบียน จะไม่ได้รับเงิน: ${some(lost)} — เพิ่มเข้ารอบที่ "รายชื่อรอบจ่าย" แล้วคำนวณใหม่ หรือลบรายการ` : 'ครบ', 'roster');
+      const noTime = Pay.members(s, pk).filter((m) => m.type !== 'EXTRA' && !inRun.has(m.emp.id)).map((m) => m.emp.id);
+      if (noTime.length) add(false, 'warn', 'พนักงานในงวดแต่ไม่มีผลเวลา จึงไม่อยู่ในทะเบียน', `${noTime.length} คน: ${some(noTime)}`, 'roster');
+      const noYtd = whole.rows.filter((r) => r.offCycle && !r.priorMonths && (s.employees.find((e) => e.id === r.e) || {}).end >= `${pk.slice(0, 4)}-01-01`);
+      if (noYtd.length) add(false, 'warn', 'คนที่ดึงกลับไม่มียอดสะสมของปีนี้ในระบบ', `ภาษีคิดจากเงินก้อนนี้อย่างเดียว ควรตรวจก่อนจ่าย: ${some(noYtd.map((r) => r.e))}`, 'payroll');
       const noBank = run.rows.filter((r) => r.net > 0 && (!r.bank || !r.acct));
       add(!noBank.length, 'warn', 'มีบัญชีธนาคารครบ', noBank.length ? `ไม่มีบัญชี ${noBank.length} คน` : 'ครบทุกคน', 'paysetup');
       const noTax = run.rows.filter((r) => (r.tax > 0 || r.sso > 0) && !r.taxId);

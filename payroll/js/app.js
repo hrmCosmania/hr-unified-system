@@ -8,6 +8,7 @@
   const NAV = [
     { key: 'dashboard', th: 'หน้าหลัก', en: 'Dashboard', icon: 'home' },
     { key: 'employees', th: 'ฐานข้อมูลพนักงาน', en: 'Employee Database', icon: 'users', desc: 'รายชื่อพนักงานชุดเดียวกับระบบ HR — ตรวจให้ครบก่อนเริ่มบันทึกเวลา และกำหนดเลขบัตรตอกบัตร กะ รูปแบบวันทำงาน' },
+    { key: 'roster', pay: true, th: 'รายชื่อรอบจ่าย', en: 'Pay Run Employees', icon: 'userClock', desc: 'พนักงานที่อยู่ในรอบคำนวณเงินเดือน — ดึงคนที่ลาออกแล้วแต่ยังมีเงินค้างกลับเข้ามาได้' },
     { key: 'import', step: 1, th: 'ดึงบันทึกเวลา', en: 'Time Data Import', icon: 'import', short: 'ดึงบันทึกเวลา', desc: 'นำเข้าข้อมูลการสแกนนิ้ว/บัตรจากเครื่องบันทึกเวลา' },
     { key: 'schedule', step: 2, th: 'ประกาศกะ', en: 'Shift Schedule', icon: 'calendarGrid', short: 'ประกาศกะ', desc: 'จัดตารางกะของพนักงานแต่ละวัน แล้วประกาศให้มีผล' },
     { key: 'mapping', step: 3, th: 'โอนบันทึกเวลาเทียบกะ', en: 'Time Mapping', icon: 'refresh', short: 'โอนบันทึกเวลา<br>เทียบกะ', desc: 'จับคู่เวลาสแกนกับกะของแต่ละวัน เพื่อหาเวลาเข้า-ออกจริง' },
@@ -84,7 +85,7 @@
         Store.save();
       }
       let k = PL.Views[key] ? key : 'dashboard';
-      if (NAV_PAY.some((n) => n.key === k) && !Store.can('pay')) {
+      if (NAV_PAY.concat(NAV.filter((n) => n.pay)).some((n) => n.key === k) && !Store.can('pay')) {
         UI.toast('บทบาทของคุณไม่มีสิทธิ์ดูข้อมูลเงินเดือน', 'warn');
         k = 'dashboard';
       }
@@ -158,7 +159,7 @@
           <span class="ni-text"><span class="ni-th">${esc(n.th)}</span><span class="ni-en">(${esc(n.en)})</span></span>${badge}</a>`;
       };
       document.getElementById('nav').innerHTML =
-        NAV.map(item).join('') +
+        NAV.filter((n) => !n.pay || Store.can('pay')).map(item).join('') +
         (Store.can('pay') ? '<div class="nav-sep"></div><div class="nav-group">เงินเดือน · Payroll</div>' + NAV_PAY.map(item).join('') : '') +
         '<div class="nav-sep"></div>' + NAV2.map(item).join('');
       const Cloud = Store.cloud ? PL.Cloud : null;

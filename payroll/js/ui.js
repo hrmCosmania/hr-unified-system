@@ -195,10 +195,10 @@
     leaveText: (r, lt) => E.leaveParts(r).map(([c, v]) => ((lt[c] || {}).name || c) + (v < 1 ? ' ½' : '')).join(' + '),
 
     /* ---------- form helpers ---------- */
-    empOptions(selected, { all = false, onlyActive = true } = {}) {
+    empOptions(selected, { all = false, onlyActive = true, include = null } = {}) {
       const s = PL.Store.s;
       const byDept = {};
-      s.employees.filter((e) => !onlyActive || e.active !== false || e.id === selected).forEach((e) => (byDept[e.dept] = byDept[e.dept] || []).push(e));
+      s.employees.filter((e) => !onlyActive || e.active !== false || e.id === selected || (include && include.has(e.id))).forEach((e) => (byDept[e.dept] = byDept[e.dept] || []).push(e));
       let html = all ? '<option value="">พนักงานทั้งหมด</option>' : '<option value="">— เลือกพนักงาน —</option>';
       for (const [d, list] of Object.entries(byDept)) {
         html += `<optgroup label="${esc(d)}">${list.map((e) => `<option value="${e.id}" ${e.id === selected ? 'selected' : ''}>${esc(e.code)} · ${esc(e.name)}</option>`).join('')}</optgroup>`;

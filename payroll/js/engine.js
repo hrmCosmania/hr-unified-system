@@ -557,6 +557,7 @@
     e, sched: 0, attended: 0, complete: 0, present: 0, absent: 0, lateCnt: 0, lateMin: 0, earlyCnt: 0, earlyMin: 0,
     inc: 0, leave: {}, leaveDays: 0, ot1: 0, ot15: 0, ot2: 0, ot3: 0, ot: 0, work: 0, holidays: 0, holWork: 0, noShift: 0,
   });
+  E.zeroSummary = zero;
   E.summary = (s, pk) => {
     const P = s.periods[pk];
     if (!P || !P.calc) return null;

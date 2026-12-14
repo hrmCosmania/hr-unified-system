@@ -84,6 +84,7 @@
             <div class="mini"><div class="m-label">ค่าล่วงเวลา*</div><div class="m-val">${U.num(tot.otPay)}</div><div class="m-sub">บาท</div></div>
             <div class="mini m-bad"><div class="m-label">รายการหัก*</div><div class="m-val">${U.num(tot.deduct)}</div><div class="m-sub">ขาด/ลาไม่รับค่าจ้าง/สาย/กลับก่อน</div></div>
           </div>
+          ${((s.pay.extra || {})[pk] || []).length ? `<p style="font-size:13px;margin:0 0 8px">นอกจากนี้มี <b>${((s.pay.extra || {})[pk] || []).length} คน</b> ที่ดึงกลับมาจ่ายเงินค้าง (ไม่มีผลเวลา) — <a href="#/roster">ดูรายชื่อรอบจ่าย</a></p>` : ''}
           <p class="muted" style="font-size:12.5px;margin:0">* ประมาณการจากอัตราค่าจ้าง: รายเดือน = เงินเดือน ÷ ${s.settings.monthDivisor} ÷ ${s.settings.hoursPerDay} ชม., รายวัน = ค่าแรง ÷ ${s.settings.hoursPerDay} ชม. — ระบบเงินเดือนจะคำนวณยอดจริงรวมภาษีและประกันสังคม</p>
           ${P.transfers.length ? `<h4 style="margin:16px 0 8px;font-size:13.5px">ประวัติการส่ง</h4>
           <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th>เมื่อ</th><th>โดย</th><th class="r">พนักงาน</th><th class="r">OT (ชม.)</th><th class="r">ค่า OT*</th><th>ไฟล์</th></tr></thead><tbody>

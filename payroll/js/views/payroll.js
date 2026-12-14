@@ -30,6 +30,7 @@
           <div><span>แผนก / ตำแหน่ง</span><b>${esc(r.dept)}${r.position ? ' · ' + esc(r.position) : ''}</b></div>
           <div><span>งวด</span><b>${U.fmtPeriod(run.pk)} (${U.fmtDate(R.start)} – ${U.fmtDate(R.end)})</b></div>
           <div><span>วันที่จ่าย</span><b>${U.fmtDate(run.payDate)}</b></div>
+          ${r.offCycle ? '<div><span>ประเภทการจ่าย</span><b>จ่ายเฉพาะรายการค้างจ่าย</b></div>' : ''}
           <div><span>โอนเข้าบัญชี</span><b>${r.acct ? `${esc(r.bank)} ${esc(Pay.maskAcct(r.acct))}` : '–'}</b></div>
         </div>
         <table class="slip-tbl"><thead><tr><th>รายได้ (Earnings)</th><th class="r">จำนวนเงิน</th><th>รายการหัก (Deductions)</th><th class="r">จำนวนเงิน</th></tr></thead>
@@ -209,7 +210,7 @@
         columns: [
           { key: 'code', label: 'พนักงาน', render: (r) => `<div class="emp-name nowrap">${esc(r.name)}</div><div class="emp-code">${esc(r.code)}</div>` },
           { key: 'dept', label: 'แผนก', render: (r) => esc(r.dept) },
-          { key: 'payType', label: 'จ้าง', render: (r) => UI.pill(r.payType === 'D' ? 'รายวัน' : 'รายเดือน', r.payType === 'D' ? 'info' : 'off') },
+          { key: 'payType', label: 'จ้าง', render: (r) => (r.offCycle ? UI.pill('จ่ายเงินค้าง', 'purple') : UI.pill(r.payType === 'D' ? 'รายวัน' : 'รายเดือน', r.payType === 'D' ? 'info' : 'off')) },
           { key: 'base', label: 'เงินเดือน/ค่าแรง', align: 'r', sv: base, render: (r) => m2(base(r)) },
           { key: 'otPay', label: 'ค่าล่วงเวลา', align: 'r', render: (r) => dash(r.otPay) },
           { key: 'otherEarn', label: 'เงินได้อื่น', align: 'r', sv: (r) => r.gross - base(r) - r.otPay, render: (r) => dash(U.r2(r.gross - base(r) - r.otPay)) },
@@ -258,7 +259,7 @@
       };
       body.innerHTML = `<div class="card">
         ${ro ? UI.banner('info', 'งวดนี้ปิดแล้ว — ยกเลิกการปิดงวดก่อนจึงจะแก้ไขรายการได้') : `<div class="toolbar" style="align-items:flex-end">
-          <label class="field" style="min-width:240px;flex:2"><span class="lbl">พนักงาน</span><select class="input" data-f="e">${UI.empOptions()}</select></label>
+          <label class="field" style="min-width:240px;flex:2"><span class="lbl">พนักงาน</span><select class="input" data-f="e">${UI.empOptions(undefined, { include: new Set(((s.pay.extra || {})[pk] || []).map((x) => x.e)) })}</select></label>
           <label class="field" style="min-width:180px;flex:1"><span class="lbl">รายการ</span><select class="input" data-f="code">
             <optgroup label="เงินได้">${choosable.filter((x) => x.kind === 'EARN').map((x) => `<option value="${x.code}">${esc(x.name)}</option>`).join('')}</optgroup>
             <optgroup label="เงินหัก">${choosable.filter((x) => x.kind === 'DED').map((x) => `<option value="${x.code}">${esc(x.name)}</option>`).join('')}</optgroup></select></label>

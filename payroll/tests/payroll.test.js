@@ -152,8 +152,77 @@ t('check digit', () => {
 });
 t('demo data tax IDs are valid', () => assert.ok(s.employees.every((e) => U.taxIdValid(e.pay.taxId))));
 
+console.log('รายชื่อรอบจ่าย');
+// พนักงาน 1 คนลาออกสิ้น ส.ค. · งวด ต.ค. ส่งผลเวลาแล้ว
+const leaverCase = () => {
+  const st = Seed.build(), pk = '2026-10';
+  const e = st.employees.find((x) => x.payType === 'M' && x.active !== false);
+  e.end = '2026-08-31';
+  e.active = false;
+  e.pay.dilig = true;
+  e.pay.recur = { POS: 3000, LOAN: 500 };
+  const P = E.P(st, pk);
+  E._cache = {};
+  E.touch(st, 'config');
+  E.calcPeriod(st, pk);
+  P.locked = true;
+  P.transfers.push({ seq: P.calcSeq });
+  const comm = (amount) => {
+    st.pay.inputs[pk] = (st.pay.inputs[pk] || []).concat({ id: 'PI-T', e: e.id, code: 'COMM', amount });
+    Pay.touch(st, pk);
+  };
+  const lostCheck = () => Pay.checks(st, pk).checks.find((c) => c.label === 'รายการประจำงวดถูกจ่ายครบทุกคน');
+  return { st, pk, e, comm, lostCheck };
+};
+t('คนลาออกก่อนงวดไม่อยู่ในรายชื่อ · มีค่าคอมค้างแล้วยังไม่ดึงกลับ → ปิดงวดไม่ได้', () => {
+  const { st, pk, e, comm, lostCheck } = leaverCase();
+  assert.ok(!Pay.members(st, pk).some((m) => m.emp.id === e.id));
+  comm(8000);
+  Pay.run(st, pk);
+  assert.ok(!st.pay.runs[pk].rows.some((r) => r.e === e.id));
+  assert.deepStrictEqual([lostCheck().ok, lostCheck().level, lostCheck().link], [false, 'error', 'roster']);
+});
+t('ดึงกลับ → จ่ายเฉพาะค่าคอม ไม่มีเงินเดือน เบี้ยขยัน รายการประจำเดือน หรือหักขาด', () => {
+  const { st, pk, e, comm, lostCheck } = leaverCase();
+  comm(8000);
+  assert.ok(Pay.addExtra(st, pk, e.id, 'ค่าคอมค้าง', 'HR'));
+  assert.deepStrictEqual(Pay.members(st, pk).filter((m) => m.type === 'EXTRA').map((m) => m.emp.id), [e.id]);
+  Pay.run(st, pk);
+  const r = st.pay.runs[pk].rows.find((x) => x.e === e.id);
+  assert.deepStrictEqual(r.earn.map((x) => [x.code, x.amount]), [['COMM', 8000]]);
+  assert.deepStrictEqual([r.offCycle, r.base || 0, r.timeDed, r.sso, r.pvd, r.other, r.net], [true, 0, 0, 0, 0, 0, U.r2(8000 - r.tax)]);
+  assert.strictEqual(lostCheck().ok, true);
+});
+t('ภาษีของเงินค้าง = ภาษีส่วนเพิ่มจากเงินได้รวมทั้งปี (ไม่ใช่คิดเฉพาะก้อนนี้)', () => {
+  const { st, pk, e, comm } = leaverCase();
+  // ปีนี้เคยได้รับแล้ว 1,200,000 หักภาษีไป 90,000
+  st.pay.runs = { '2026-08': { pk: '2026-08', status: 'APPROVED', rows: [{ e: e.id, taxIncome: 1200000, tax: 90000, sso: 7000, pvd: 0, earn: [], deductions: [] }] } };
+  comm(10000);
+  Pay.addExtra(st, pk, e.id, 'x', 'HR');
+  Pay.run(st, pk);
+  const r = st.pay.runs[pk].rows.find((x) => x.e === e.id);
+  assert.strictEqual(r.taxCalc.annualIncome, 1210000);
+  const full = (inc) => Pay.pit(Pay.netIncome(st.pay.settings, inc, Pay.allowances(st.pay.settings, e.pay, 7000, 0, inc)), st.pay.settings.brackets);
+  assert.strictEqual(r.tax, U.r2(full(1210000) - 90000));
+  assert.strictEqual(r.priorMonths, 1);
+});
+t('ดึงกลับแต่ไม่มีรายการ → ไม่ออกสลิปเปล่า · เอาออกแล้วรายการถูกลบด้วย · คนที่ยังทำงานดึงกลับไม่ได้', () => {
+  const { st, pk, e, comm } = leaverCase();
+  Pay.addExtra(st, pk, e.id, 'x', 'HR');
+  Pay.run(st, pk);
+  assert.ok(!st.pay.runs[pk].rows.some((r) => r.e === e.id));
+  comm(500);
+  Pay.removeExtra(st, pk, e.id);
+  assert.deepStrictEqual([st.pay.extra[pk], st.pay.inputs[pk].filter((i) => i.e === e.id)], [[], []]);
+  const active = st.employees.find((x) => x.active !== false);
+  assert.strictEqual(Pay.addExtra(st, pk, active.id, 'x', 'HR'), false);
+  const future = st.employees.find((x) => x.active !== false && x.id !== active.id);
+  future.start = '2027-05-01';
+  assert.strictEqual(Pay.canAddExtra(st, pk, future), false);
+});
+
 console.log('เข้า/ออกระหว่างงวด และปรับอัตรา');
-const fresh = () => Seed.build();
+const fresh = () => ((E._cache = {}), Seed.build()); // แคชสรุปผลใช้คีย์ซ้ำได้ข้ามชุดข้อมูลทดสอบ
 const monthly = (st) => st.employees.find((e) => e.payType === 'M' && e.active !== false);
 const daily = (st) => st.employees.find((e) => e.payType === 'D' && e.active !== false);
 t('rateOn follows history', () => {
