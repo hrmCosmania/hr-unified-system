@@ -460,8 +460,14 @@
   };
 
   // คอลัมน์ของรายงานรายละเอียด: เฉพาะรายการที่มีในงวด เรียงตามลำดับในตั้งค่า
-  Pay.detailColumns = (s, run) => {
+  // all = true: แสดงทุกรายการที่ตั้งไว้ในระบบ (รายงานรายละเอียด) แม้งวดนี้ไม่มีตัวเลข
+  Pay.detailColumns = (s, run, all) => {
     const items = s.pay.items, seen = { EARN: new Set(), DED: new Set(), TIME: new Set(), STAT: new Set() };
+    if (all) {
+      items.forEach((x) => (x.kind === 'DED' ? seen.DED : seen.EARN).add(x.code));
+      Object.keys(TIME_DED).forEach((c) => seen.TIME.add(c));
+      Object.keys(STAT).forEach((c) => seen.STAT.add(c));
+    }
     for (const r of run.rows) {
       r.earn.forEach((e) => seen.EARN.add(e.code));
       r.deductions.forEach((d) => (d.time ? seen.TIME : STAT[d.code] ? seen.STAT : seen.DED).add(d.code));

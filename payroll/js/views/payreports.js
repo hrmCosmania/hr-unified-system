@@ -150,7 +150,7 @@
     /* ---------- รายละเอียดเงินเดือน (ทุกรายการรายคน แยกแผนก) ---------- */
     detail(body, run) {
       const s = Store.s;
-      const C = Pay.detailColumns(s, run);
+      const C = Pay.detailColumns(s, run, true);
       const cols = [
         ...C.earn.map((c) => ({ ...c, k: 'E:' + c.code, grp: 'earn' })),
         { k: 'gross', name: 'รวมเงินได้', grp: 'sum' },
