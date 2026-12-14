@@ -3,7 +3,7 @@
    เก็บ session แยก (storageKey ของตัวเอง) ไม่ทับ session ของ HR ที่ล็อกอินในเบราว์เซอร์เดียวกัน
    ?demo=1 = ข้อมูลสมมติ ไม่เชื่อมฐานข้อมูล (ทดลอง/ฝึกใช้) */
 import { createClient } from "@supabase/supabase-js";
-import { addDays, dow, type Me, type Punch, type Req, type ReqKind } from "./logic";
+import { addDays, dow, type Me, type Punch, type Req, type ReqKind, type Slip, type SlipSummary } from "./logic";
 
 const URL_ = "https://zkqewnwulnugbhndtnkr.supabase.co";
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0";
@@ -26,6 +26,8 @@ export interface Api {
   team(): Promise<Team>;
   decide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   /** รูปแนบคำขอ: อัปโหลด (คืนเส้นทางไฟล์) · ลิงก์ดูรูปชั่วคราว · ลบรูปที่ยังไม่ได้แนบกับคำขอ */
+  payslips(): Promise<SlipSummary[]>;
+  payslip(pk: string): Promise<Slip>;
   upload(code: string, blob: Blob): Promise<string>;
   photoUrl(path: string): Promise<string>;
   removePhoto(path: string): Promise<void>;
@@ -65,6 +67,8 @@ function realApi(): Api {
     request: async (kind, data) => (await rpc<{ request: Req }>("ess_request", { p_kind: kind, p_data: data })).request,
     cancel: (id) => rpc("ess_cancel", { p_id: id }),
     team: () => rpc<Team>("ess_team"),
+    payslips: () => rpc<SlipSummary[]>("ess_payslips"),
+    payslip: (pk) => rpc<Slip>("ess_payslip", { p_pk: pk }),
     decide: (id, approve, note) => rpc("ess_decide", { p_id: id, p_approve: approve, p_note: note }),
     async upload(code, blob) {
       const path = `${code.trim().toUpperCase()}/${crypto.randomUUID()}.jpg`;
@@ -82,6 +86,20 @@ function realApi(): Api {
 }
 
 /* ---------- โหมดตัวอย่าง ---------- */
+/* สลิปตัวอย่างสำหรับโหมดทดลอง (ตัวเลขสมมติ) */
+const DEMO_SLIPS: Slip[] = ["2026-11", "2026-10", "2026-09"].map((pk, i) => {
+  const base = 28000 + i * 0, ot = [1850, 0, 920][i], late = [0, 150, 0][i], sso = 750, tax = [310, 310, 305][i];
+  const gross = base + ot + 1500, totalDed = late + sso + tax;
+  const m = +pk.slice(5, 7), y = +pk.slice(0, 4);
+  return {
+    pk, payDate: `${pk}-28`, start: `${pk}-01`, end: `${pk}-${new Date(y, m, 0).getDate()}`, code: "D001", name: "สมใจ ใจดี", dept: "ทรัพยากรบุคคล", position: "เจ้าหน้าที่บุคคล", bank: "กสิกรไทย", acct: "•••-•-•••89-0",
+    earn: [{ name: "เงินเดือน", amount: base }, { name: "ค่าตำแหน่ง", amount: 1500 }, ...(ot ? [{ name: "ค่าล่วงเวลา 1.5 เท่า (8 ชม.)", amount: ot }] : [])],
+    deductions: [...(late ? [{ name: "หักมาสาย 30 นาที", amount: late }] : []), { name: "ประกันสังคม 5%", amount: sso }, { name: "ภาษีหัก ณ ที่จ่าย", amount: tax }],
+    gross, totalDed, net: gross - totalDed, time: { sched: 21, present: 21, absent: 0, leaveDays: 0 },
+    ytd: { gross: gross * m, tax: tax * m, sso: sso * m, pvd: 0, net: (gross - totalDed) * m, months: m },
+  };
+});
+
 function demoApi(): Api {
   const now = new Date(Date.now() + 7 * 3600000);
   const today = now.toISOString().slice(0, 10);
@@ -153,6 +171,8 @@ function demoApi(): Api {
     },
     async cancel(id) { const r = me.requests.find((x) => x.id === id); if (r && r.status === "PENDING") { r.status = "CANCELLED"; return wait({ ok: true }); } return wait({ conflict: true }); },
     team: () => wait(team),
+    payslips: () => wait(DEMO_SLIPS.map((x) => ({ pk: x.pk, payDate: x.payDate, net: x.net, gross: x.gross, totalDed: x.totalDed }))),
+    async payslip(pk) { const x = DEMO_SLIPS.find((y) => y.pk === pk); if (!x) throw new Error("ยังไม่มีสลิปงวดนี้"); return wait(x); },
     async upload(code, blob) { await wait(0); const p = `${code}/demo-${photos.size + 1}.jpg`; photos.set(p, URL.createObjectURL(blob)); return p; },
     async photoUrl(p) { const u = photos.get(p); if (!u) throw new Error("ไม่พบรูป (โหมดตัวอย่างเก็บรูปไว้ชั่วคราวเท่านั้น)"); return u; },
     async removePhoto(p) { photos.delete(p); },

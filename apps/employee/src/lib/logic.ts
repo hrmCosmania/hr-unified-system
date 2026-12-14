@@ -180,3 +180,16 @@ export const lockedOn = (me: Pick<Me, "locked" | "cutoff">, d: string) => me.loc
 
 /** ตัวอักษรแรกสำหรับรูปโปรไฟล์ — ชื่อไทยที่ขึ้นต้นด้วยสระหน้า (เ แ โ ใ ไ) เอา 2 ตัว */
 export const initial = (s: string) => (/^[เแโใไ]/.test(s) ? s.slice(0, 2) : s.slice(0, 1));
+
+/* ---------- สลิปเงินเดือน (ฟังก์ชัน ess_payslips / ess_payslip) ---------- */
+export interface SlipSummary { pk: string; payDate: string; net: number | string; gross: number | string; totalDed: number | string }
+export interface SlipLine { name: string; amount: number }
+export interface Slip {
+  pk: string; payDate: string; start: string; end: string; code: string; name: string; dept: string; position: string; bank: string | null; acct: string | null;
+  earn: SlipLine[]; deductions: SlipLine[]; gross: number; totalDed: number; net: number;
+  time: { sched: number; present: number; absent: number; leaveDays: number; lateCnt?: number; lateMin?: number } | null;
+  ytd: { gross: number; tax: number; sso: number; pvd: number; net: number; months: number };
+}
+export const baht = (n: number | string) => (+n || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** "2026-11" → "พฤศจิกายน 2569" */
+export const thMonth = (pk: string) => `${TH_MONTH_FULL[+pk.slice(5, 7) - 1]} ${+pk.slice(0, 4) + 543}`;

@@ -9,8 +9,9 @@ import { Attendance } from "./screens/Attendance";
 import { Leave } from "./screens/Leave";
 import { Approvals } from "./screens/Approvals";
 import { Profile } from "./screens/Profile";
+import { Payslip } from "./screens/Payslip";
 
-export type Tab = "home" | "time" | "leave" | "approve" | "me";
+export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "me";
 export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: "LEAVE" | "OT" | "ADJ" }) => void; logout: () => void }
 
 type Stage = { s: "boot" } | { s: "login" } | { s: "change"; name: string } | { s: "app"; me: Me } | { s: "error"; msg: string };
@@ -78,6 +79,7 @@ export default function App() {
         {tab === "time" && <Attendance {...ctx} />}
         {tab === "leave" && <Leave {...ctx} compose={compose} setCompose={setCompose} />}
         {tab === "approve" && <Approvals {...ctx} />}
+        {tab === "pay" && <Payslip {...ctx} />}
         {tab === "me" && <Profile {...ctx} />}
       </div>
       <nav className="app-nav safe-b fixed inset-x-0 bottom-0 z-40 px-2 pt-2" aria-label="เมนูหลัก">

@@ -51,6 +51,7 @@ await pg.exec(`create schema storage;
   create table storage.objects (bucket_id text, name text);
   alter table storage.objects enable row level security;`);
 await pg.exec(read('supabase/migrations/20261210000200_ess_attachments.sql'));
+await pg.exec(read('supabase/migrations/20261214000100_ess_payslip.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -188,5 +189,41 @@ await as(UN);
 ok(await j(`select public.ess_att_can_write('T002/new.jpg')`) === false, 'must change password first');
 await as(UX);
 ok(await j(`select public.ess_att_can_read('T001/a1.jpg')`) === false, 'unrelated employee cannot read');
+
+/* ---------- สลิปเงินเดือน ---------- */
+await as(U1);
+const eidT = (await j('select public.ess_ctx()')).eid, eidX = (await (async () => { await as(UX); return (await j('select public.ess_ctx()')).eid; })());
+const slipRow = (e, name, net) => ({ e, code: e === eidT ? 'T001' : 'X001', name, dept: 'บัญชี', position: 'เจ้าหน้าที่', bank: 'KBank', acct: '123-4-56789-0',
+  earn: [{ code: 'BASE', name: 'เงินเดือน', amount: net + 500 }], deductions: [{ code: 'SSO', name: 'ประกันสังคม', amount: 500 }],
+  gross: net + 500, totalDed: 500, net, tax: 100, sso: 500, pvd: 0, time: { sched: 22, present: 22, absent: 0, leaveDays: 0 } });
+const mkRun = (pk, status, payDate, base) => put('pay_run:' + pk, { pk, status, payDate, rows: [slipRow(eidT, 'พนักงาน ทดสอบ', base), slipRow(eidX, 'คนอื่น', base * 2)] });
+await mkRun('2026-08', 'APPROVED', shift(today, -40), 10000);
+await mkRun('2026-09', 'APPROVED', shift(today, -10), 11000);
+await mkRun('2026-10', 'APPROVED', shift(today, 5), 12000);   // ยังไม่ถึงวันจ่าย
+await mkRun('2026-11', 'DRAFT', shift(today, -1), 13000);     // ยังไม่ปิดงวด
+await as(U1);
+const lst = await j('select public.ess_payslips()');
+ok(lst.length === 2 && lst[0].pk === '2026-09' && lst[1].pk === '2026-08', 'payslip list: only approved runs already paid, newest first: ' + JSON.stringify(lst.map((x) => x.pk)));
+ok(+lst[0].net === 11000, 'payslip list shows my own net');
+const sl = await j(`select public.ess_payslip('2026-09')`);
+ok(sl.name === 'พนักงาน ทดสอบ' && +sl.net === 11000 && sl.earn.length === 1 && sl.deductions.length === 1, 'payslip detail is mine');
+ok(sl.acct === '•••-•-•••89-0', 'bank account masked the same way as Payroll: ' + sl.acct);
+ok(+sl.ytd.months === 2 && +sl.ytd.net === 21000 && +sl.ytd.tax === 200, 'year-to-date counts approved runs up to this period: ' + JSON.stringify(sl.ytd));
+ok(!JSON.stringify(sl).includes('คนอื่น') && !JSON.stringify(lst).includes('22000'), 'no other employee data in the payslip');
+ok((await fails(`select public.ess_payslip('2026-10')`)).includes('ยังไม่มีสลิป'), 'payslip hidden before pay date');
+ok((await fails(`select public.ess_payslip('2026-11')`)).includes('ยังไม่มีสลิป'), 'payslip hidden until period is approved');
+ok((await fails(`select public.ess_payslip('2026-07')`)).includes('ยังไม่มีสลิป'), 'no run = no payslip');
+ok((await fails(`select public.ess_payslip('x; drop table')`)).includes('งวดไม่ถูกต้อง'), 'bad period rejected');
+ok(/^2026-09-01/.test(sl.start) && /^2026-09-30/.test(sl.end), 'period range without cutoff: ' + sl.start + ' – ' + sl.end);
+const cfgP = (await doc('config')).data; cfgP.settings.cutoffDay = 25; await put('config', cfgP);
+const sc = await j(`select public.ess_payslip('2026-09')`);
+ok(/^2026-08-26/.test(sc.start) && /^2026-09-25/.test(sc.end), 'period range with cutoff 25: ' + sc.start + ' – ' + sc.end);
+await as(UX);
+const lx = await j('select public.ess_payslips()');
+ok(+lx[0].net === 22000 && !JSON.stringify(lx).includes('11000'), 'another employee sees only their own slip');
+await as(UN);
+ok((await fails('select public.ess_payslips()')).includes('เปลี่ยนรหัสผ่าน'), 'must change password first');
+await as('');
+ok((await fails('select public.ess_payslips()')).length > 0, 'not signed in is refused');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
