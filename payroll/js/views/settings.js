@@ -4,7 +4,7 @@
   const PL = g.PL, U = PL.U, E = PL.Engine, UI = PL.UI, Store = PL.Store;
   PL.Views = PL.Views || {};
   const esc = U.esc;
-  const st = { tab: 'general', q: '', dept: '' };
+  const st = { tab: 'general', q: '', dept: '', closed: new Set() };
 
   // ฐานข้อมูลพนักงาน: เมนูก่อนขั้นตอนบันทึกเวลา (ใช้ตารางพนักงานเดียวกับ ตั้งค่า > พนักงาน)
   PL.Views.employees = {
@@ -90,21 +90,24 @@
       body.innerHTML = `<div class="card"><div class="toolbar">
           <select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
           <input class="input sm search-in" data-q placeholder="ค้นหารหัส / ชื่อ / เลขบัตร" value="${esc(st.q)}">
+          <button class="btn sm" data-act="open-all">${UI.icon('chevronDown', 15)} กางทั้งหมด</button>
+          <button class="btn sm" data-act="close-all">${UI.icon('chevronRight', 15)} หุบทั้งหมด</button>
           <span class="spacer"></span>
           <label class="btn sm">${UI.icon('upload', 15)} นำเข้า CSV<input type="file" accept=".csv,.txt" hidden data-imp></label>
           <button class="btn sm" data-act="tpl">${UI.icon('download', 15)} ไฟล์ต้นแบบ</button>
           ${Store.cloud ? `<button class="btn sm" data-act="hru">${UI.icon('refresh', 15)} ดึงจาก HR Unified</button>` : ''}
           <button class="btn primary sm" data-act="add">${UI.icon('plus', 15)} เพิ่มพนักงาน</button></div><div data-tbl></div></div>`;
       const t = new UI.DataTable({
-        pageSize: 50,
         compact: true,
         sortKey: 'code',
+        groupBy: (r) => r.dept || '-',
+        groupLabel: (d) => (d === '-' ? 'ไม่ระบุแผนก' : d),
+        closed: st.closed,
         columns: [
           { key: 'code', label: 'รหัส', render: (r) => `<span class="mono">${esc(r.code)}</span>` },
           { key: 'card', label: 'เลขบัตร/สแกน', render: (r) => `<span class="mono">${esc(r.card || '')}</span>` },
           { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)}${r.end ? ' ' + UI.pill(`พ้นสภาพ ${U.fmtDate(U.addDays(r.end, 1))}`, 'orange') : r.active === false ? ' ' + UI.pill('ไม่ใช้งาน', 'off') : ''}` },
           { key: 'start', label: 'เริ่มงาน', render: (r) => `<span class="muted" style="font-size:12px">${r.start ? U.fmtDate(r.start) : '–'}</span>` },
-          { key: 'dept', label: 'แผนก' },
           { key: 'position', label: 'ตำแหน่ง' },
           { key: 'payType', label: 'จ้าง', render: (r) => (r.payType === 'D' ? 'รายวัน' : 'รายเดือน') },
           { key: 'salary', label: 'อัตรา', align: 'r', render: (r) => U.num(r.salary) },
@@ -118,11 +121,14 @@
       body.querySelector('[data-tbl]').appendChild(t.el);
       const apply = () => {
         const q = st.q.toLowerCase();
+        t.o.forceOpen = !!q; // กำลังค้นหา: กางทุกแผนกที่พบ
         t.setRows(s.employees.filter((e) => (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${e.card}`.toLowerCase().includes(q))));
       };
       apply();
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));
       body.querySelector('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), apply()), 150));
+      body.querySelector('[data-act="open-all"]').addEventListener('click', () => t.setAllGroups(true));
+      body.querySelector('[data-act="close-all"]').addEventListener('click', () => t.setAllGroups(false));
       body.querySelector('[data-act="add"]').addEventListener('click', () => this.empForm(null));
       const hru = body.querySelector('[data-act="hru"]');
       if (hru) hru.addEventListener('click', () => this.hruSync());

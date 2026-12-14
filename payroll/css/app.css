@@ -257,6 +257,8 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; }
 .tbl tr.row-off td { background: #fafbfc; color: var(--muted); }
 .tbl tfoot td { background: #f6f9fb; font-weight: 600; border-top: 1px solid var(--border); position: sticky; bottom: 0; }
 .tbl.compact td { padding: 6px 10px; }
+.tbl tr.grp td, .tbl tbody tr.grp:hover td { background: var(--brand-50); padding: 0; cursor: pointer; }
+.tbl .grp-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .tbl.compact th { padding: 8px 10px; }
 .tbl td.sel, .tbl th.sel { width: 36px; text-align: center; }
 .tbl input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--brand); cursor: pointer; }

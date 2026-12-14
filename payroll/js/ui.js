@@ -387,6 +387,7 @@
       this.sortKey = o.sortKey || null;
       this.sortDir = o.sortDir || 1;
       this.sel = new Set();
+      this.closed = o.closed || new Set();
       this.el = document.createElement('div');
       this.el.className = 'dt';
       this.el.addEventListener('click', (e) => this.onClick(e));
@@ -421,7 +422,15 @@
       const o = this.o;
       this._rows = this.sorted();
       const n = this._rows.length;
-      const ps = o.pageSize;
+      // จัดกลุ่ม (groupBy): เรียงตามชื่อกลุ่ม แล้วตามคอลัมน์ที่เลือกภายในกลุ่ม · แสดงครบทุกแถว ไม่แบ่งหน้า
+      const counts = new Map();
+      if (o.groupBy) {
+        const last = (g) => (g === '-' ? 1 : 0);
+        this._rows.sort((x, y) => { const gx = o.groupBy(x), gy = o.groupBy(y); return last(gx) - last(gy) || gx.localeCompare(gy, 'th'); });
+        this._rows.forEach((r) => counts.set(o.groupBy(r), (counts.get(o.groupBy(r)) || 0) + 1));
+        this.groups = [...counts.keys()];
+      }
+      const ps = o.groupBy ? Math.max(1, n) : o.pageSize;
       const pages = Math.max(1, Math.ceil(n / ps));
       if (this.page > pages) this.page = pages;
       const a = (this.page - 1) * ps, b = Math.min(n, a + ps);
@@ -435,17 +444,30 @@
           return `<th class="${c.align === 'r' ? 'r' : ''} ${c.cls || ''} ${s ? 'sortable' : ''} ${act ? 'sorted' : ''}" ${s ? `data-sort="${c.key}"` : ''} ${c.width ? `style="width:${c.width}"` : ''}>${c.label}${act ? UI.icon(this.sortDir > 0 ? 'arrowUp' : 'arrowDown', 12) : ''}</th>`;
         })
         .join('');
+      const colspan = o.columns.length + (selCol ? 1 : 0);
+      let group = null;
       const body = slice.length
         ? slice
             .map((r, i) => {
+              let head = '', hidden = false;
+              if (o.groupBy) {
+                const g = o.groupBy(r);
+                const open = o.forceOpen || !this.closed.has(g);
+                if (g !== group) {
+                  group = g;
+                  head = `<tr class="grp" data-grp="${esc(g)}"><td colspan="${colspan}"><button type="button" class="grp-btn" aria-expanded="${open}">${UI.icon(open ? 'chevronDown' : 'chevronRight', 14)}<b>${esc(o.groupLabel ? o.groupLabel(g) : g)}</b><span class="muted">${U.num(counts.get(g))} คน</span></button></td></tr>`;
+                }
+                hidden = !open;
+              }
+              if (hidden) return head;
               const k = o.rowKey(r);
               const cls = o.rowClass ? o.rowClass(r) : '';
-              return `<tr data-i="${a + i}" class="${cls} ${o.onRow ? 'clickable' : ''} ${this.sel.has(k) ? 'selected' : ''}">${selCol ? `<td class="sel"><input type="checkbox" data-sel ${this.sel.has(k) ? 'checked' : ''} ${o.canSelect && !o.canSelect(r) ? 'disabled' : ''}></td>` : ''}${o.columns
+              return head + `<tr data-i="${a + i}" class="${cls} ${o.onRow ? 'clickable' : ''} ${this.sel.has(k) ? 'selected' : ''}">${selCol ? `<td class="sel"><input type="checkbox" data-sel ${this.sel.has(k) ? 'checked' : ''} ${o.canSelect && !o.canSelect(r) ? 'disabled' : ''}></td>` : ''}${o.columns
                 .map((c) => `<td class="${c.align === 'r' ? 'r' : ''} ${c.cls || ''}">${c.render ? c.render(r) : esc(r[c.key])}</td>`)
                 .join('')}</tr>`;
             })
             .join('')
-        : `<tr><td colspan="${o.columns.length + (selCol ? 1 : 0)}" class="dt-empty">${o.empty}</td></tr>`;
+        : `<tr><td colspan="${colspan}" class="dt-empty">${o.empty}</td></tr>`;
       const foot = o.footer ? `<tfoot>${o.footer(this._rows)}</tfoot>` : '';
       const pager =
         n > ps
@@ -453,17 +475,35 @@
            <span>หน้า ${this.page} / ${pages}</span>
            <button class="btn xs" data-pg="${this.page + 1}" ${this.page >= pages ? 'disabled' : ''}>${UI.icon('chevronRight', 14)}</button></div>`
           : '';
+      const sizer = o.groupBy ? '' : `<select data-ps class="input xs">${[10, 25, 50, 100, 500].map((x) => `<option ${x === ps ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+      const summary = !n ? '' : o.groupBy ? `${U.num(counts.size)} แผนก · ${U.num(n)} คน` : `แสดง ${U.num(a + 1)}–${U.num(b)} จาก ${U.num(n)} รายการ`;
       this.el.innerHTML = `<div class="tbl-wrap"><table class="tbl ${o.compact ? 'compact' : ''}">
         <thead><tr>${selCol ? `<th class="sel"><input type="checkbox" data-selall ${allOnPage ? 'checked' : ''} title="เลือกทั้งหน้า"></th>` : ''}${th}</tr></thead>
         <tbody>${body}</tbody>${foot}</table></div>
-        <div class="dt-foot"><span class="muted">${n ? `แสดง ${U.num(a + 1)}–${U.num(b)} จาก ${U.num(n)} รายการ` : ''}${selCol && this.sel.size ? ` · <b>เลือก ${this.sel.size} รายการ</b>` : ''}</span>
-        <div class="dt-right"><select data-ps class="input xs">${[10, 25, 50, 100, 500].map((x) => `<option ${x === ps ? 'selected' : ''}>${x}</option>`).join('')}</select>${pager}</div></div>`;
+        <div class="dt-foot"><span class="muted">${summary}${selCol && this.sel.size ? ` · <b>เลือก ${this.sel.size} รายการ</b>` : ''}</span>
+        <div class="dt-right">${sizer}${pager}</div></div>`;
       return this;
     }
     rowAt(tr) {
       return this._rows[+tr.dataset.i];
     }
+    /** กาง/หุบทุกกลุ่ม */
+    setAllGroups(open) {
+      (this.groups || []).forEach((g) => (open ? this.closed.delete(g) : this.closed.add(g)));
+      this.render();
+    }
     onClick(e) {
+      const grp = e.target.closest('[data-grp]');
+      if (grp) {
+        if (this.o.forceOpen) return;
+        const g = grp.dataset.grp;
+        if (this.closed.has(g)) this.closed.delete(g);
+        else this.closed.add(g);
+        this.render();
+        const btn = [...this.el.querySelectorAll('[data-grp]')].find((x) => x.dataset.grp === g);
+        if (btn) btn.querySelector('button').focus();
+        return;
+      }
       const sort = e.target.closest('[data-sort]');
       if (sort) {
         const k = sort.dataset.sort;
