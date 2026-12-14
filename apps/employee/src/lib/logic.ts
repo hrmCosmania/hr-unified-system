@@ -21,6 +21,8 @@ export interface Me {
   clientAt?: number;
   emp: { id: string; shift?: string; pattern?: string; team?: string; payType?: string; start?: string; end?: string } | null;
   shifts: Shift[]; holidays: { date: string; name: string }[]; leaveTypes: LeaveType[]; cutoff: number; sites: Site[];
+  /** ตำแหน่งนี้ HR ให้ลงเวลาได้ทุกที่ (ฐานข้อมูลตรวจซ้ำใน ess_punch) */
+  anywhere?: boolean;
   roster: Record<string, string>; punches: Punch[]; requests: Req[]; quotaOverride: Record<string, number>; locked: string[];
   manager: { code: string; name: string } | null; teamSize: number; pendingApprovals: number;
 }

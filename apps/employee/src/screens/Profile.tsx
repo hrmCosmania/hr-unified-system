@@ -18,7 +18,7 @@ export function Profile(ctx: Ctx) {
     [UserCheck, "หัวหน้า (ผู้อนุมัติ)", me.manager ? `${me.manager.name} (${me.manager.code})` : "ยังไม่ได้กำหนด"],
     [CalendarClock, "รูปแบบการทำงาน", `${PATTERN[me.emp?.pattern || "SIX"] || me.emp?.pattern}${sh?.start ? ` · กะ ${sh.start}–${sh.end}` : ""}`],
     [CalendarClock, "วันเริ่มงาน", me.startDate ? thDate(me.startDate) : "–"],
-    [MapPin, "จุดลงเวลา", siteKinds(me.sites).join(" · ") || "–"],
+    [MapPin, "จุดลงเวลา", me.anywhere ? "ได้ทุกที่" : siteKinds(me.sites).join(" · ") || "–"],
   ];
   const change = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -11,7 +11,7 @@ const EMAIL_DOMAIN = "@appraisal.local";
 const BUCKET = "ess-attachments";
 export const DEMO = typeof location !== "undefined" && /[?&]demo=1\b/.test(location.search);
 
-export interface PunchResult { ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number }
+export interface PunchResult { ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number; anywhere?: boolean }
 export interface Team { members: { code: string; name: string; nick?: string; position?: string }[]; requests: Req[] }
 export interface Api {
   session(): Promise<boolean>;
@@ -123,6 +123,7 @@ function demoApi(): Api {
     holidays: [{ date: today.slice(0, 4) + "-12-31", name: "วันสิ้นปี" }],
     leaveTypes: [{ code: "VACATION", name: "ลาพักร้อน", quota: 6 }, { code: "PERSONAL", name: "ลากิจ", quota: 6 }, { code: "SICK", name: "ลาป่วย", quota: 30 }, { code: "UNPAID", name: "ลาไม่รับค่าจ้าง", quota: 0 }],
     cutoff: 0, sites: [{ name: "สำนักงานใหญ่", lat: 13.7563, lng: 100.5018, radius: 200 }], roster: {}, punches,
+    anywhere: /[?&]anywhere\b/.test(location.search),
     requests: [
       mk({ id: "LV-0002", leaveType: "VACATION", date: addDays(today, 12), dateTo: addDays(today, 13), reason: "พักผ่อนกับครอบครัว" }),
       mk({ id: "LV-0001", leaveType: "SICK", date: addDays(today, -6), status: "APPROVED", decidedBy: "หัวหน้า ตัวอย่าง", decidedAt: new Date(Date.now() - 4 * 86400000).toISOString(), reason: "ไข้หวัด" }),
@@ -151,10 +152,11 @@ function demoApi(): Api {
     async punch(lat, lng) {
       await wait(0);
       const near = Math.abs(lat - 13.7563) < 0.002 && Math.abs(lng - 100.5018) < 0.002;
-      if (!near && !/[?&]demo=1&inside\b/.test(location.search) && !/[?&]inside\b/.test(location.search)) return { outside: true, site: "สำนักงานใหญ่", distance: 1350, radius: 200 };
+      const inside = near || /[?&]inside\b/.test(location.search);
+      if (!inside && !me.anywhere) return { outside: true, site: "สำนักงานใหญ่", distance: 1350, radius: 200 };
       const t = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16).replace("T", " ");
-      me.punches.push({ c: me.code, t, src: "app", dv: "แอพพนักงาน · สำนักงานใหญ่" });
-      return { ok: true, t, site: "สำนักงานใหญ่", distance: 42 };
+      me.punches.push({ c: me.code, t, src: "app", dv: `แอพพนักงาน · ${inside ? "สำนักงานใหญ่" : "นอกสถานที่"}` });
+      return inside ? { ok: true, t, site: "สำนักงานใหญ่", distance: 42 } : { ok: true, t, distance: 1350, anywhere: true };
     },
     async request(kind, data) {
       await wait(0);
