@@ -24,11 +24,28 @@
       const locked = Store.isLocked();
       const imports = s.imports.slice(-6).reverse();
 
+      // ข้อมูลดิบจากแอพพนักงาน (ตามบริษัทที่เลือก) + บอกว่ามีรายการอยู่รอบอื่น/บริษัทอื่นหรือไม่
+      const mine = (eid) => !eid || !PL.Co || PL.Co.empOk(ix.emps[eid]);
+      const appRows = rows.filter((r) => r.src === 'app' && mine(r.eid));
+      const hidden = rows.filter((r) => r.src === 'app').length - appRows.length;
+      const other = {};
+      s.punches.forEach((p) => {
+        if (p.src !== 'app' || (p.t >= t0 && p.t < t1) || !mine(E.resolveCode(ix, p.c))) return;
+        const k = E.periodOf(s, p.t.slice(0, 10));
+        other[k] = (other[k] || 0) + 1;
+      });
+      const appHint = [
+        hidden ? UI.banner('info', `อีกบริษัทมีรายการจากแอพในรอบนี้ ${hidden} รายการ — กด "เปลี่ยนบริษัท" ด้านบนเพื่อดู`) : '',
+        Object.keys(other).length ? `<p style="margin:0 0 10px;font-size:13px">รอบอื่นที่มีรายการจากแอพ: ${Object.keys(other).sort().reverse().map((k) => `<button class="btn xs" data-act="goPeriod" data-pk="${k}">${U.fmtPeriodShort(k)} (${other[k]})</button>`).join(' ')}</p>` : '',
+      ].join('');
+      const geo = (r, k) => (r.geo && r.geo[k] != null ? r.geo[k] : '');
+
       el.innerHTML = `${UI.stepHeader(
         'import',
-        `<button class="btn" data-act="template">${UI.icon('download', 16)} ไฟล์ต้นแบบ</button>
+        `<button class="btn primary" data-act="pullApp">${UI.icon('import', 16)} ดึงจากแอพพนักงาน</button>
+         <button class="btn" data-act="template">${UI.icon('download', 16)} ไฟล์ต้นแบบ</button>
          <button class="btn" data-act="demo" ${locked ? 'disabled' : ''}>${UI.icon('zap', 16)} สร้างข้อมูลตัวอย่าง</button>
-         <button class="btn primary" data-act="manual" ${locked ? 'disabled' : ''}>${UI.icon('plus', 16)} เพิ่มบันทึกเวลา</button>`
+         <button class="btn" data-act="manual" ${locked ? 'disabled' : ''}>${UI.icon('plus', 16)} เพิ่มบันทึกเวลา</button>`
       )}
       ${locked ? UI.banner('info', 'รอบนี้ส่งข้อมูลให้ฝ่ายเงินเดือนแล้ว — ดูข้อมูลได้แต่แก้ไขไม่ได้') : ''}
       <div class="grid">
@@ -62,8 +79,15 @@
           }
         </div>
       </div>
+      <div class="card" data-appcard>
+        <div class="card-head"><h3>${UI.icon('database', 18)} ข้อมูลดิบจากแอพพนักงาน</h3><span class="spacer"></span>
+          ${appRows.length ? `<button class="btn sm" data-act="appCsv">${UI.icon('download', 15)} ส่งออก CSV</button>` : ''}</div>
+        <p class="muted" style="font-size:12.5px;margin:0 0 10px">ทุกครั้งที่พนักงานกดลงเวลาในแอพ เรียงจากล่าสุด · รอบ ${U.fmtPeriod(pk)} ${appRows.length} รายการ · ข้อมูลเข้าระบบเอง ปุ่ม "ดึงจากแอพพนักงาน" ใช้โหลดรายการใหม่ทันที</p>
+        ${appHint}
+        <div data-apptbl></div>
+      </div>
       <div class="card">
-        <div class="card-head"><h3>${UI.icon('list', 18)} บันทึกเวลาในรอบ</h3><span class="spacer"></span>
+        <div class="card-head"><h3>${UI.icon('list', 18)} บันทึกเวลาในรอบ (ทุกแหล่งที่มา)</h3><span class="spacer"></span>
           ${!locked && rows.length ? `<button class="btn sm danger-ghost" data-act="clear">${UI.icon('trash', 15)} ลบทั้งหมดในรอบ</button>` : ''}</div>
         <div class="toolbar">
           <input class="input search-in" placeholder="ค้นหารหัส / ชื่อ / แผนก" data-q value="${esc(st.q)}">
@@ -98,6 +122,24 @@
         },
       });
       el.querySelector('[data-tbl]').appendChild(table.el);
+
+      const appTable = new UI.DataTable({
+        pageSize: 10,
+        sortKey: 't',
+        sortDir: -1,
+        compact: true,
+        columns: [
+          { key: 't', label: 'วันเวลา', render: (r) => `<span class="nowrap">${U.fmtDay(r.t.slice(0, 10))}</span> <b class="mono">${r.t.slice(11)}</b>` },
+          { key: 'c', label: 'รหัส', render: (r) => `<span class="mono">${esc(r.c)}</span>` },
+          { key: 'name', label: 'พนักงาน', sv: (r) => (r.eid ? ix.emps[r.eid].name : ''), render: (r) => (r.eid ? esc(ix.emps[r.eid].name) : UI.pill('ไม่รู้จักรหัสนี้', 'bad')) },
+          { key: 'dv', label: 'จุดลงเวลา', render: (r) => esc(String(r.dv || '').replace(/^แอพพนักงาน · /, '')) },
+          { key: 'lat', label: 'พิกัด (ละติจูด, ลองจิจูด)', sort: false, render: (r) => `<span class="mono nowrap">${esc(geo(r, 'lat'))}, ${esc(geo(r, 'lng'))}</span>` },
+          { key: 'd', label: 'ห่างจากจุด (ม.)', align: 'r', sv: (r) => +geo(r, 'd') || 0, render: (r) => esc(geo(r, 'd')) },
+          { key: 'acc', label: 'คลาดเคลื่อน GPS (ม.)', align: 'r', sv: (r) => +geo(r, 'acc') || 0, render: (r) => esc(geo(r, 'acc')) },
+        ],
+      });
+      el.querySelector('[data-apptbl]').appendChild(appTable.el);
+      appTable.setRows(appRows);
       const apply = () => {
         const q = st.q.toLowerCase();
         table.setRows(
@@ -136,6 +178,17 @@
         if (!b) return;
         const a = b.dataset.act;
         if (a === 'template') this.template();
+        if (a === 'pullApp') this.pullApp(b);
+        if (a === 'appCsv') {
+          U.download(`app-time_${pk}.csv`, U.csv(['วันที่', 'เวลา', 'รหัสพนักงาน', 'ชื่อ', 'จุดลงเวลา', 'ละติจูด', 'ลองจิจูด', 'ห่างจากจุด (ม.)', 'คลาดเคลื่อน GPS (ม.)'],
+            appRows.slice().sort((x, y) => (x.t < y.t ? -1 : 1)).map((r) => [r.t.slice(0, 10), r.t.slice(11), r.c, r.eid ? ix.emps[r.eid].name : '', r.dv || '', geo(r, 'lat'), geo(r, 'lng'), geo(r, 'd'), geo(r, 'acc')])));
+        }
+        if (a === 'goPeriod') {
+          s.settings.period = b.dataset.pk;
+          Store.save();
+          PL.App.refreshChrome();
+          PL.App.rerender();
+        }
         if (a === 'manual') this.manualForm();
         if (a === 'demo') this.demo();
         if (a === 'onlyUnknown') {
@@ -174,6 +227,27 @@
           el.querySelector('[data-preview]').innerHTML = '';
         }
       });
+    },
+
+    // โหลดข้อมูลล่าสุดจากฐานข้อมูลกลาง (แอพพนักงานเขียนบันทึกเวลาลงที่นั่นโดยตรง)
+    async pullApp(btn) {
+      const be = Store.backend;
+      if (!be || !be.checkRemote) return UI.toast('โหมดเครื่องเดียว/ตัวอย่าง ไม่ได้เชื่อมกับแอพพนักงาน', 'warn');
+      btn.disabled = true;
+      try {
+        await be.saveNow(); // บันทึกงานที่ค้างก่อน จะได้ไม่ถูกโหลดทับ
+        if (be.dirty) return UI.toast('ยังบันทึกงานที่ค้างไม่สำเร็จ — ลองใหม่อีกครั้ง', 'warn');
+        const n = () => Store.s.punches.filter((p) => p.src === 'app').length;
+        const before = n();
+        const { error } = await be.sb.from('plfl_doc').select('key').limit(1);
+        if (error) return UI.toast('เชื่อมต่อฐานข้อมูลไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'warn');
+        await be.checkRemote(true);
+        const added = n() - before;
+        UI.toast(added > 0 ? `ดึงรายการใหม่จากแอพ ${added} รายการ` : 'ข้อมูลเป็นปัจจุบันแล้ว ไม่มีรายการใหม่จากแอพ', 'ok', 4000);
+        PL.App.rerender();
+      } finally {
+        btn.disabled = false;
+      }
     },
 
     preview(el, text, file) {
