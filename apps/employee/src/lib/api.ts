@@ -11,7 +11,7 @@ const EMAIL_DOMAIN = "@appraisal.local";
 const BUCKET = "ess-attachments";
 export const DEMO = typeof location !== "undefined" && /[?&]demo=1\b/.test(location.search);
 
-export interface PunchResult { ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number; anywhere?: boolean }
+export interface PunchResult { weak?: boolean; needPhoto?: boolean; acc?: number; max?: number; ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number; anywhere?: boolean }
 export interface Team { members: { code: string; name: string; nick?: string; position?: string }[]; requests: Req[] }
 export interface Api {
   session(): Promise<boolean>;
@@ -20,7 +20,7 @@ export interface Api {
   account(): Promise<{ code: string; name: string; must_change: boolean }>;
   changePassword(password: string): Promise<void>;
   me(): Promise<Me>;
-  punch(lat: number, lng: number, acc: number): Promise<PunchResult>;
+  punch(lat: number, lng: number, acc: number, photo?: string): Promise<PunchResult>;
   request(kind: ReqKind, data: Record<string, unknown>): Promise<Req>;
   cancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   team(): Promise<Team>;
@@ -63,7 +63,7 @@ function realApi(): Api {
       if (!(await rpc<boolean>("appr_password_changed"))) throw new Error("ระบบยังไม่พบการเปลี่ยนรหัสผ่าน กรุณาลองอีกครั้ง");
     },
     me: async () => ({ ...(await rpc<Me>("ess_me")), clientAt: Date.now() }),
-    punch: (lat, lng, acc) => rpc<PunchResult>("ess_punch", { p_lat: lat, p_lng: lng, p_acc: acc }),
+    punch: (lat, lng, acc, photo) => rpc<PunchResult>("ess_punch", photo ? { p_lat: lat, p_lng: lng, p_acc: acc, p_photo: photo } : { p_lat: lat, p_lng: lng, p_acc: acc }),
     request: async (kind, data) => (await rpc<{ request: Req }>("ess_request", { p_kind: kind, p_data: data })).request,
     cancel: (id) => rpc("ess_cancel", { p_id: id }),
     team: () => rpc<Team>("ess_team"),

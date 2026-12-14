@@ -506,6 +506,12 @@
         <div class="card span-12"><div class="card-head"><h3>${UI.icon('home', 18)} จุดลงเวลา (GPS)</h3><span class="spacer"></span><button class="btn sm" data-add>${UI.icon('plus', 15)} เพิ่มจุด</button></div>
           <div data-sites></div>
           <p class="muted" style="font-size:12.5px;margin:10px 0 0">พนักงานกด Check In/Out ได้เมื่ออยู่ในรัศมีของจุดใดจุดหนึ่ง (ตรวจที่ฐานข้อมูล) · ยังไม่มีจุด = ลงเวลาไม่ได้ (ยกเว้นคนที่เลือกไว้ด้านล่าง) · หาพิกัดได้จาก Google Maps (คลิกขวาที่ตำแหน่ง → คัดลอกตัวเลข) หรือกด "ใช้ตำแหน่งปัจจุบัน" ขณะอยู่ที่นั่น · แนะนำรัศมี 150–300 ม. (GPS มือถือคลาดได้ 20–50 ม.)</p></div>
+        <div class="card span-12"><div class="card-head"><h3>${UI.icon('lock', 18)} คุณภาพการลงเวลา (แอพพนักงาน)</h3></div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+            <label class="check">ความคลาดเคลื่อน GPS สูงสุดที่รับ (เมตร) <input class="input sm" type="number" min="0" max="2000" step="10" style="width:90px;margin-left:8px" data-maxacc></label>
+            <label class="check"><input type="checkbox" data-selfie> ต้องถ่ายรูปตัวเอง (กล้องหน้า) ทุกครั้งที่ลงเวลา</label>
+          </div>
+          <p class="muted" style="font-size:12.5px;margin:8px 0 0">ค่าเริ่มต้น 100 ม. · ใส่ 0 = ไม่ตรวจ · ถ้า GPS คลาดเคลื่อนเกินค่านี้ (หรือเครื่องไม่รายงานค่า ซึ่งมักเป็นโปรแกรมปลอมตำแหน่ง) แอพจะไม่รับและให้ลองใหม่ที่โล่ง · รูปถ่ายดูได้ที่ ดึงบันทึกเวลา › ข้อมูลดิบจากแอพพนักงาน</p></div>
         <div class="card span-12"><div class="card-head"><h3>${UI.icon('user', 18)} พนักงานที่ลงเวลาได้ทุกที่</h3><span class="spacer"></span><span class="muted" data-anycount></span></div>
           <p class="muted" style="font-size:12.5px;margin:0 0 8px">ติ๊กพนักงานที่ไม่ต้องอยู่ในรัศมีจุดลงเวลา (เช่น เซลส์ หรือคนที่ออกนอกสถานที่) · ยังต้องเปิด GPS และระบบเก็บพิกัดทุกครั้ง — ดูได้ที่ขั้นตอน "ดึงบันทึกเวลา" › ข้อมูลดิบจากแอพพนักงาน (ลงนอกรัศมีขึ้นว่า "นอกสถานที่") · บันทึกทันทีที่ติ๊ก</p>
           <div data-anywhere><div class="muted">กำลังโหลด…</div></div></div>
@@ -563,6 +569,22 @@
         }
       });
 
+      const maxEl = body.querySelector('[data-maxacc]'), selEl = body.querySelector('[data-selfie]');
+      if (maxEl && selEl) {
+        maxEl.value = S.punchMaxAcc === undefined || S.punchMaxAcc === '' ? 100 : S.punchMaxAcc;
+        selEl.checked = S.punchSelfie === true;
+        maxEl.addEventListener('change', () => {
+          const v = Math.max(0, Math.min(2000, Math.round(+maxEl.value || 0)));
+          maxEl.value = v; S.punchMaxAcc = v;
+          Store.commit('แก้ไขคุณภาพการลงเวลา', `GPS คลาดเคลื่อนไม่เกิน ${v} ม.`);
+          UI.toast(v ? `รับ GPS ที่คลาดเคลื่อนไม่เกิน ${v} ม.` : 'ปิดการตรวจความแม่นยำ GPS');
+        });
+        selEl.addEventListener('change', () => {
+          S.punchSelfie = selEl.checked;
+          Store.commit('แก้ไขคุณภาพการลงเวลา', selEl.checked ? 'ต้องถ่ายรูปตอนลงเวลา' : 'ไม่ต้องถ่ายรูปตอนลงเวลา');
+          UI.toast(selEl.checked ? 'พนักงานต้องถ่ายรูปตอนลงเวลา' : 'ไม่ต้องถ่ายรูปตอนลงเวลา');
+        });
+      }
       /* พนักงานที่ลงเวลาได้ทุกที่: config.settings.punchAnywhereEmp = รหัสพนักงาน (ฐานข้อมูลตรวจใน ess_punch) */
       const anyEl = body.querySelector('[data-anywhere]');
       const codeKey = (v) => String(v || '').trim().toUpperCase();

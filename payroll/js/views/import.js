@@ -136,7 +136,16 @@
           { key: 'lat', label: 'พิกัด (ละติจูด, ลองจิจูด)', sort: false, render: (r) => `<span class="mono nowrap">${esc(geo(r, 'lat'))}, ${esc(geo(r, 'lng'))}</span>` },
           { key: 'd', label: 'ห่างจากจุด (ม.)', align: 'r', sv: (r) => +geo(r, 'd') || 0, render: (r) => esc(geo(r, 'd')) },
           { key: 'acc', label: 'คลาดเคลื่อน GPS (ม.)', align: 'r', sv: (r) => +geo(r, 'acc') || 0, render: (r) => esc(geo(r, 'acc')) },
+          { key: 'photo', label: 'รูป', sort: false, align: 'c', render: (r) => (r.photo ? `<button class="btn xs" data-act="photo" title="ดูรูปตอนลงเวลา">📷</button>` : '<span class="muted">–</span>') },
         ],
+        onAction: async (a, r) => {
+          if (a !== 'photo' || !r.photo) return;
+          const m = UI.modal({ title: 'รูปตอนลงเวลา', sub: `${esc(r.c)} · ${U.fmtDT(r.t)}`, body: '<div class="muted" data-box>กำลังโหลดรูป…</div>', size: 'md' });
+          const box = m.$('[data-box]');
+          const { data } = await PL.Cloud.sb.storage.from('ess-attachments').createSignedUrl(r.photo, 600);
+          box.className = '';
+          box.innerHTML = data && data.signedUrl ? `<a href="${data.signedUrl}" target="_blank" rel="noopener"><img src="${data.signedUrl}" alt="รูปตอนลงเวลา" style="max-width:100%;border-radius:10px"></a>` : '<div class="muted">เปิดรูปไม่ได้</div>';
+        },
       });
       el.querySelector('[data-apptbl]').appendChild(appTable.el);
       appTable.setRows(appRows);

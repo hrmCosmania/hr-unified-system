@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { AlertTriangle, CalendarDays, ClipboardEdit, Clock, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Camera, CalendarDays, ClipboardEdit, Clock, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
 import {
   addDays, dayStatus, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, type Me,
 } from "../lib/logic";
+import { compressImage } from "../lib/photo";
 import { Header, Sheet, useToast } from "../ui";
 
 /* นาฬิกาเดินตามเวลาไทย (เทียบเวลาเซิร์ฟเวอร์ตอนโหลด เพื่อไม่ขึ้นกับนาฬิกามือถือ) */
@@ -23,45 +24,65 @@ export function today(me: Me, nowT: string) {
   return { list, io, st, worked, next: io.in ? "out" : "in" } as const;
 }
 
-type Outcome = { kind: "outside"; site: string; distance: number; radius: number } | { kind: "denied" } | { kind: "error"; msg: string };
+type Outcome = { kind: "outside"; site: string; distance: number; radius: number } | { kind: "weak"; acc: number; max: number } | { kind: "photo" } | { kind: "denied" } | { kind: "error"; msg: string };
 
 /* ปุ่มลงเวลา: อ่าน GPS → ส่งให้ฐานข้อมูลตรวจรัศมี (ตรวจซ้ำที่เซิร์ฟเวอร์ ไม่เชื่อฝั่งมือถือ) */
 export function usePunch(ctx: Ctx) {
   const toast = useToast();
   const [busy, setBusy] = useState<"" | "gps" | "save">("");
   const [problem, setProblem] = useState<Outcome | null>(null);
+  const fix = useRef<{ lat: number; lng: number; acc: number } | null>(null), shot = useRef<HTMLInputElement>(null);
+  const send = async (photo?: string) => {
+    const f = fix.current;
+    if (!f) return;
+    setBusy("save");
+    try {
+      const r = await api.punch(f.lat, f.lng, f.acc, photo);
+      if (r.needPhoto) setProblem({ kind: "photo" });
+      else if (r.weak) setProblem({ kind: "weak", acc: r.acc || 0, max: r.max || 0 });
+      else if (r.outside) setProblem({ kind: "outside", site: r.site || "", distance: r.distance || 0, radius: r.radius || 0 });
+      else if (r.duplicate) { setProblem(null); toast("บันทึกเวลานี้ไว้แล้ว", "info"); }
+      else { setProblem(null); toast(`ลงเวลา ${r.t?.slice(11)} น. สำเร็จ · ${r.anywhere ? "นอกสถานที่" : siteKind(r.site || "")}`); await ctx.reload(); }
+    } catch (e) { setProblem({ kind: "error", msg: friendly(e) }); }
+    setBusy("");
+  };
+  /* ถ่ายรูปตัวเอง (เมื่อ HR เปิดให้ต้องแนบรูปตอนลงเวลา) → อัปโหลด → ส่งพิกัดเดิมซ้ำพร้อมรูป */
+  const takeShot = async (file?: File | null) => {
+    if (!file) return;
+    setBusy("save");
+    try { const blob = await compressImage(file, 1024, 0.7); await send(await api.upload(ctx.me.code, blob)); }
+    catch (e) { setProblem({ kind: "error", msg: friendly(e) }); setBusy(""); }
+    if (shot.current) shot.current.value = "";
+  };
   const run = () => {
     if (!ctx.me.sites.length && !ctx.me.anywhere) return setProblem({ kind: "error", msg: "ฝ่ายบุคคลยังไม่ได้ตั้งจุดลงเวลา จึงลงเวลาผ่านแอพไม่ได้ — ใช้เครื่องสแกนหรือยื่นขอแก้ไขเวลา" });
     if (!navigator.geolocation) return setProblem({ kind: "error", msg: "มือถือ/เบราว์เซอร์นี้อ่านตำแหน่งไม่ได้" });
     setBusy("gps");
     navigator.geolocation.getCurrentPosition(
-      async (p) => {
-        setBusy("save");
-        try {
-          const r = await api.punch(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
-          if (r.outside) setProblem({ kind: "outside", site: r.site || "", distance: r.distance || 0, radius: r.radius || 0 });
-          else if (r.duplicate) toast("บันทึกเวลานี้ไว้แล้ว", "info");
-          else { toast(`ลงเวลา ${r.t?.slice(11)} น. สำเร็จ · ${r.anywhere ? "นอกสถานที่" : siteKind(r.site || "")}`); await ctx.reload(); }
-        } catch (e) { setProblem({ kind: "error", msg: friendly(e) }); }
-        setBusy("");
-      },
+      async (p) => { fix.current = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; await send(); },
       (e) => { setBusy(""); setProblem(e.code === e.PERMISSION_DENIED ? { kind: "denied" } : { kind: "error", msg: e.code === e.TIMEOUT ? "หาตำแหน่งไม่ทัน — ออกไปที่โล่งหรือเปิด Wi-Fi แล้วลองใหม่" : "อ่านตำแหน่งไม่ได้ ลองใหม่อีกครั้ง" }); },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   };
   const sheet = problem && (
-    <Sheet title={problem.kind === "outside" ? "อยู่นอกพื้นที่ลงเวลา" : problem.kind === "denied" ? "ยังไม่อนุญาตตำแหน่ง" : "ลงเวลาไม่สำเร็จ"} onClose={() => setProblem(null)}>
+    <Sheet title={problem.kind === "photo" ? "ถ่ายรูปยืนยันตัวตน" : problem.kind === "weak" ? "สัญญาณ GPS ไม่แม่นพอ" : problem.kind === "outside" ? "อยู่นอกพื้นที่ลงเวลา" : problem.kind === "denied" ? "ยังไม่อนุญาตตำแหน่ง" : "ลงเวลาไม่สำเร็จ"} onClose={() => setProblem(null)}>
       <div className="mb-5 flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
         <AlertTriangle className="shrink-0" size={20} />
         <div>
           {problem.kind === "outside" && <>คุณอยู่ห่างจาก <b>{siteKind(problem.site)}</b> ประมาณ <b>{problem.distance.toLocaleString()} ม.</b> (ลงเวลาได้ในรัศมี {problem.radius} ม.)<br />ถ้าอยู่ที่ทำงานจริง ลองรอให้ GPS นิ่งแล้วกดใหม่ หรือยื่นขอแก้ไขเวลาให้หัวหน้าอนุมัติ</>}
           {problem.kind === "denied" && <>{ctx.me.anywhere ? "แอพต้องบันทึกตำแหน่งทุกครั้งที่ลงเวลา" : "แอพต้องใช้ตำแหน่งเพื่อยืนยันว่าอยู่ที่ทำงาน"} — เปิดที่ การตั้งค่า › เบราว์เซอร์ (Safari/Chrome) › ตำแหน่ง › อนุญาต แล้วกดลงเวลาอีกครั้ง</>}
+          {problem.kind === "weak" && <>ตำแหน่งคลาดเคลื่อนประมาณ <b>{problem.acc.toLocaleString()} ม.</b> (ต้องไม่เกิน {problem.max} ม.) — ออกไปที่โล่ง เปิด Wi-Fi/ตำแหน่งแบบแม่นยำสูง รอ 10–20 วินาที แล้วกดใหม่</>}
+          {problem.kind === "photo" && <>บริษัทกำหนดให้ถ่ายรูปตัวเองทุกครั้งที่ลงเวลา — กดปุ่มด้านล่างเพื่อเปิดกล้องหน้า</>}
           {problem.kind === "error" && problem.msg}
         </div>
       </div>
       <div className="mb-4 grid gap-2">
-        {problem.kind !== "denied" && <button className="btn btn-primary" onClick={() => { setProblem(null); ctx.go("leave", { new: "ADJ" }); }}><ClipboardEdit size={18} />ยื่นขอแก้ไขเวลา</button>}
-        <button className="btn btn-ghost" onClick={() => { setProblem(null); run(); }}>ลองอีกครั้ง</button>
+        {problem.kind === "photo" && <>
+          <button className="btn btn-primary" disabled={!!busy} onClick={() => shot.current?.click()}><Camera size={18} />{busy ? "กำลังส่ง…" : "ถ่ายรูปแล้วลงเวลา"}</button>
+          <input ref={shot} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => takeShot(e.target.files?.[0])} />
+        </>}
+        {problem.kind !== "denied" && problem.kind !== "photo" && <button className="btn btn-primary" onClick={() => { setProblem(null); ctx.go("leave", { new: "ADJ" }); }}><ClipboardEdit size={18} />ยื่นขอแก้ไขเวลา</button>}
+        {problem.kind !== "photo" && <button className="btn btn-ghost" onClick={() => { setProblem(null); run(); }}>ลองอีกครั้ง</button>}
       </div>
     </Sheet>
   );

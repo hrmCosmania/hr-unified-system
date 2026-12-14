@@ -59,6 +59,7 @@ await pg.exec(read('supabase/migrations/20261214000600_ess_punch_anywhere_by_emp
 await pg.exec(read('supabase/migrations/20261214000700_ess_payslip_preview.sql'));
 await pg.exec(read('supabase/migrations/20261214000800_ess_payslip_tax.sql'));
 await pg.exec(read('supabase/migrations/20261214000900_ess_payslip_company.sql'));
+await pg.exec(read('supabase/migrations/20261214001000_ess_punch_quality.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -216,6 +217,30 @@ ok(await j(`select public.ess_att_can_write('T002/new.jpg')`) === false, 'must c
 await as(UX);
 ok(await j(`select public.ess_att_can_read('T001/a1.jpg')`) === false, 'unrelated employee cannot read');
 
+/* ---------- คุณภาพการลงเวลา: GPS คลาดเคลื่อน / รูปถ่าย ---------- */
+{
+  await as(U1);
+  const setS = async (o) => { const c0 = (await doc('config')).data; c0.settings = { ...c0.settings, ...o }; await put('config', c0); };
+  await setS({ sites: [{ name: 'สำนักงาน', lat: 13.7563, lng: 100.5018, radius: 200 }] });
+  const near = 'select public.ess_punch(13.7570, 100.5020, $1, $2)';
+  const w = await j(near, [250, null]);
+  ok(w.weak === true && +w.acc === 250 && +w.max === 100, 'GPS accuracy worse than default 100 m is refused: ' + JSON.stringify(w));
+  ok((await j(near, [0, null])).weak === true, 'accuracy 0 (typical of fake GPS apps) is refused');
+  await setS({ punchSelfie: true });
+  ok((await j(near, [15, null])).needPhoto === true, 'selfie required when HR turns it on');
+  ok((await fails(near, [15, 'X001/11111111-1111-1111-1111-111111111111.jpg'])).includes('รูปไม่ถูกต้อง'), "cannot use another employee's photo path");
+  const okPhoto = 'T001/11111111-1111-1111-1111-111111111111.jpg';
+  await put('punches:' + today.slice(0, 7), []);
+  const pr = await j(near, [15, okPhoto]);
+  ok(pr.ok === true, 'punch with own photo accepted');
+  const pun = (await doc('punches:' + today.slice(0, 7))).data;
+  ok(pun[pun.length - 1].photo === okPhoto, 'photo path stored on the punch');
+  await setS({ punchSelfie: false, punchMaxAcc: 0 });
+  await put('punches:' + today.slice(0, 7), []);
+  ok((await j(near, [900, null])).ok === true, 'maxAcc 0 turns the GPS accuracy check off');
+  await put('punches:' + today.slice(0, 7), []);
+  await setS({ punchMaxAcc: undefined });
+}
 /* ---------- สลิปเงินเดือน ---------- */
 await as(U1);
 const eidT = (await j('select public.ess_ctx()')).eid, eidX = (await (async () => { await as(UX); return (await j('select public.ess_ctx()')).eid; })());

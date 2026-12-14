@@ -1,0 +1,17 @@
+{
+  "name": "HR Unified · แอพพนักงาน",
+  "short_name": "HR พนักงาน",
+  "description": "ลงเวลา ลา อนุมัติ และสลิปเงินเดือน",
+  "lang": "th",
+  "start_url": "/me/",
+  "scope": "/me/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F8FC",
+  "theme_color": "#14335E",
+  "icons": [
+    { "src": "/me/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/me/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/me/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
