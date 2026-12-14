@@ -254,3 +254,39 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* สลิปเงินเดือนสำหรับพิมพ์/บันทึกเป็น PDF — หน้าตาเดียวกับสลิปฝั่ง HR (Payroll) */
+#slip-print { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+  body.printing-slip #root { display: none !important; }
+  body.printing-slip #slip-print { display: block; }
+  body.printing-slip { background: #fff !important; }
+}
+.slip { position: relative; background: #fff; border: 1px solid #bbb; border-radius: 8px; padding: 10px 14px; font-size: 11px; color: #1b2733; overflow: hidden; font-family: var(--font-sans); }
+.slip.draft::after { content: 'ฉบับร่าง'; position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-16deg); font-size: 56px; font-weight: 700; color: rgba(217, 72, 15, 0.08); white-space: nowrap; }
+.slip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2px solid #1677d2; padding-bottom: 6px; margin-bottom: 8px; }
+.slip-co { font-size: 14px; font-weight: 600; color: #0b2a4a; }
+.slip-sub { font-size: 10px; color: #6b7a89; }
+.slip-title { font-size: 16px; font-weight: 700; color: #1260ad; text-align: right; line-height: 1.15; }
+.slip-title span { display: block; font-size: 9px; letter-spacing: .2em; color: #6b7a89; font-weight: 500; }
+.slip-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; margin-bottom: 8px; }
+.slip-info span { display: block; font-size: 9.5px; color: #6b7a89; }
+.slip-info b { font-weight: 500; }
+.slip-tbl { width: 100%; border-collapse: collapse; }
+.slip-tbl th { background: #0f3a66; color: #fff; font-weight: 500; text-align: left; padding: 4px 8px; font-size: 11px; }
+.slip-tbl td { padding: 2px 8px; border-bottom: 1px dashed #d5dde5; height: 20px; }
+.slip-tbl td:nth-child(2) { border-right: 1px solid #d5dde5; }
+.slip-tbl tfoot td { font-weight: 600; background: #eaf3fc; border-bottom: 0; }
+.slip-tbl .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slip-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 10px; margin-top: 8px; }
+.slip-box { background: #f6f9fb; border-radius: 10px; padding: 6px 10px; }
+.slip-kv { display: grid; grid-template-columns: auto auto auto auto; gap: 2px 14px; font-size: 10.5px; margin-top: 4px; }
+.slip-kv span:nth-child(even) { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.slip-time { font-size: 10px; color: #6b7a89; margin-top: 4px; }
+.slip-net { background: linear-gradient(135deg, #1677d2, #0f3a66); color: #fff; border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.slip-net span { font-size: 11px; opacity: .85; }
+.slip-net b { font-size: 21px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.slip-net small { font-size: 9.5px; opacity: .85; }
+.slip-foot { margin-top: 6px; font-size: 9px; color: #6b7a89; text-align: center; }
+.slip-tbl th, .slip-tbl tfoot td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

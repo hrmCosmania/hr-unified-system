@@ -198,6 +198,7 @@ export interface Slip {
   time: { sched: number; present: number; absent: number; leaveDays: number; lateCnt?: number; lateMin?: number } | null;
   ytd: { gross: number; tax: number; sso: number; pvd: number; net: number; months: number };
   tax?: TaxInfo;
+  company?: { name?: string | null; taxId?: string | null };
 }
 export interface TaxInfo {
   tax: number; taxIncome?: number; method?: "ANNUAL12" | "YTD" | "TRUEUP"; regular?: number; irregular?: number; nonTaxEarn?: number; taxDed?: number;
@@ -207,3 +208,27 @@ export interface TaxInfo {
 export const baht = (n: number | string) => (+n || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** "2026-11" → "พฤศจิกายน 2569" */
 export const thMonth = (pk: string) => `${TH_MONTH_FULL[+pk.slice(5, 7) - 1]} ${+pk.slice(0, 4) + 543}`;
+
+/* จำนวนเงินเป็นตัวอักษรภาษาไทย (เหมือน Pay.bahtText ของระบบเงินเดือน) */
+const DIG = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+const POS = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน"];
+const readInt = (n: number, higher?: boolean): string => {
+  if (n >= 1e6) { const rest = n % 1e6; return readInt(Math.floor(n / 1e6), higher) + "ล้าน" + (rest ? readInt(rest, true) : ""); }
+  const str = String(n); let out = "";
+  for (let i = 0; i < str.length; i++) {
+    const d = +str[i], p = str.length - i - 1;
+    if (!d) continue;
+    if (p === 1 && d === 1) out += "สิบ";
+    else if (p === 1 && d === 2) out += "ยี่สิบ";
+    else if (p === 0 && d === 1 && (str.length > 1 || higher)) out += "เอ็ด";
+    else out += DIG[d] + POS[p];
+  }
+  return out;
+};
+export const bahtText = (amount: number | string): string => {
+  let a = Math.round((+amount || 0) * 100); const neg = a < 0; a = Math.abs(a);
+  const b = Math.floor(a / 100), st = a % 100;
+  let t = b ? readInt(b) + "บาท" : st ? "" : "ศูนย์บาท";
+  t += st ? readInt(st) + "สตางค์" : "ถ้วน";
+  return (neg ? "ลบ" : "") + t;
+};

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Eye, EyeOff, HandCoins, Wallet } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronDown, Download, Eye, EyeOff, HandCoins, Wallet } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
-import { baht, thDate, thMonth, type Slip, type SlipSummary, type TaxInfo } from "../lib/logic";
+import { baht, bahtText, thDate, thMonth, type Slip, type SlipSummary, type TaxInfo } from "../lib/logic";
 import { Empty, Header, Spinner, useToast } from "../ui";
 
 /* สลิปเงินเดือน: ตัวเลขถูกซ่อนไว้ก่อน (กันคนข้างๆ เห็นบนหน้าจอ) แตะรูปตาเพื่อเปิดดู
@@ -16,6 +17,19 @@ export function Payslip(_ctx: Ctx) {
   const [openPk, setOpenPk] = useState<string>("");
   const [slips, setSlips] = useState<Record<string, Slip>>({});
   const [busy, setBusy] = useState("");
+  const [pdf, setPdf] = useState<Slip | null>(null);
+
+  /* ดาวน์โหลด PDF = เปิดหน้าต่างพิมพ์ของเครื่อง แล้วเลือก "บันทึกเป็น PDF" (ชื่อไฟล์ตั้งให้อัตโนมัติ) */
+  useEffect(() => {
+    if (!pdf) return;
+    const prevTitle = document.title;
+    document.title = `สลิปเงินเดือน ${pdf.code} ${pdf.pk}`;
+    document.body.classList.add("printing-slip");
+    const done = () => { document.title = prevTitle; document.body.classList.remove("printing-slip"); setPdf(null); };
+    window.addEventListener("afterprint", done, { once: true });
+    const t = window.setTimeout(() => window.print(), 80);
+    return () => { window.clearTimeout(t); window.removeEventListener("afterprint", done); };
+  }, [pdf]);
 
   useEffect(() => { api.payslips().then(setList).catch((e) => { setList([]); toast(friendly(e), "bad"); }); }, [toast]);
 
@@ -55,18 +69,19 @@ export function Payslip(_ctx: Ctx) {
               {on && (
                 <div className="border-t border-line px-4 pb-4 pt-3 text-sm">
                   {busy === s.pk && !slip && <Spinner />}
-                  {slip && <Detail slip={slip} shown={shown} />}
+                  {slip && <Detail slip={slip} shown={shown} onPdf={() => setPdf(slip)} />}
                 </div>
               )}
             </div>
           );
         })}
       </main>
+      {pdf && createPortal(<div id="slip-print"><PrintSlip s={pdf} /></div>, document.body)}
     </>
   );
 }
 
-function Detail({ slip, shown }: { slip: Slip; shown: boolean }) {
+function Detail({ slip, shown, onPdf }: { slip: Slip; shown: boolean; onPdf: () => void }) {
   // ยอดหักประกันสังคมงวดนี้ = รายการหักที่ชื่อมีคำว่า ประกันสังคม
   const sso = slip.deductions.filter((l) => /ประกันสังคม/.test(l.name)).reduce((a, l) => a + (+l.amount || 0), 0);
   return (
@@ -101,6 +116,7 @@ function Detail({ slip, shown }: { slip: Slip; shown: boolean }) {
           </dl>
         </div>
       )}
+      <button onClick={onPdf} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-brand-500 py-2.5 text-sm font-medium text-brand-600"><Download size={16} /> ดาวน์โหลดสลิป (PDF)</button>
       <p className="text-[11px] text-ink-3">ข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ · สงสัยรายการใด สอบถามฝ่ายบุคคล/เงินเดือน</p>
     </div>
   );
@@ -138,5 +154,42 @@ function Block({ title, lines, total, totalLabel, shown }: { title: string; line
         <li className="flex justify-between bg-canvas px-3 py-2 font-semibold"><span>{totalLabel}</span><span>{mask(shown, baht(total))}</span></li>
       </ul>
     </section>
+  );
+}
+
+/* สลิปฉบับพิมพ์ — โครงเดียวกับสลิปฝั่ง HR (Payroll › สลิปเงินเดือน) */
+function PrintSlip({ s }: { s: Slip }) {
+  const n = Math.max(s.earn.length, s.deductions.length, 5);
+  const line = (x?: { name: string; amount: number }) => (x ? [x.name, baht(x.amount)] : ["", ""]);
+  const t = s.time;
+  const num = (v: number) => (v % 1 ? v.toFixed(1) : String(v));
+  return (
+    <div className={`slip ${s.preview ? "draft" : ""}`}>
+      <div className="slip-head">
+        <div><div className="slip-co">{s.company?.name || "—"}</div><div className="slip-sub">เลขประจำตัวผู้เสียภาษี {s.company?.taxId || "–"}</div></div>
+        <div className="slip-title">สลิปเงินเดือน<span>PAY SLIP</span></div>
+      </div>
+      <div className="slip-info">
+        <div><span>รหัสพนักงาน</span><b>{s.code}</b></div><div><span>ชื่อ-สกุล</span><b>{s.name}</b></div>
+        <div><span>แผนก / ตำแหน่ง</span><b>{s.dept}{s.position ? " · " + s.position : ""}</b></div>
+        <div><span>งวด</span><b>{thMonth(s.pk)} ({thDate(s.start)} – {thDate(s.end)})</b></div>
+        <div><span>วันที่จ่าย</span><b>{thDate(s.payDate)}</b></div>
+        <div><span>โอนเข้าบัญชี</span><b>{s.acct ? `${s.bank || ""} ${s.acct}` : "–"}</b></div>
+      </div>
+      <table className="slip-tbl">
+        <thead><tr><th>รายได้ (Earnings)</th><th className="r">จำนวนเงิน</th><th>รายการหัก (Deductions)</th><th className="r">จำนวนเงิน</th></tr></thead>
+        <tbody>{Array.from({ length: n }, (_, i) => { const [a, b] = line(s.earn[i]), [c, d] = line(s.deductions[i]); return <tr key={i}><td>{a}</td><td className="r">{b}</td><td>{c}</td><td className="r">{d}</td></tr>; })}</tbody>
+        <tfoot><tr><td>รวมเงินได้</td><td className="r">{baht(s.gross)}</td><td>รวมรายการหัก</td><td className="r">{baht(s.totalDed)}</td></tr></tfoot>
+      </table>
+      <div className="slip-bottom">
+        <div>
+          {!s.preview && <div className="slip-box"><b>สะสมทั้งปี {+s.pk.slice(0, 4) + 543}</b>
+            <div className="slip-kv"><span>เงินได้</span><span>{baht(s.ytd.gross)}</span><span>ภาษีหัก ณ ที่จ่าย</span><span>{baht(s.ytd.tax)}</span><span>ประกันสังคม</span><span>{baht(s.ytd.sso)}</span>{+s.ytd.pvd > 0 && <><span>กองทุนสำรองเลี้ยงชีพ</span><span>{baht(s.ytd.pvd)}</span></>}</div></div>}
+          {t && <div className="slip-time">วันทำงาน {t.sched} · มาทำงาน {num(t.present)} · ขาด {num(t.absent)} · ลา {num(t.leaveDays)}{t.lateCnt ? ` · สาย ${t.lateCnt} ครั้ง (${t.lateMin || 0} นาที)` : ""}</div>}
+        </div>
+        <div className="slip-net"><span>เงินได้สุทธิ (Net Pay)</span><b>{baht(s.net)}</b><small>({bahtText(s.net)})</small></div>
+      </div>
+      <div className="slip-foot">ออกโดยแอพพนักงาน · ข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ{s.preview ? " · ฉบับร่าง ยังไม่อนุมัติ" : ""}</div>
+    </div>
   );
 }

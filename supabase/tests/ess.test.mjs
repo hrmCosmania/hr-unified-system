@@ -58,6 +58,7 @@ await pg.exec(read('supabase/migrations/20261214000400_ess_punch_anywhere.sql'))
 await pg.exec(read('supabase/migrations/20261214000600_ess_punch_anywhere_by_employee.sql'));
 await pg.exec(read('supabase/migrations/20261214000700_ess_payslip_preview.sql'));
 await pg.exec(read('supabase/migrations/20261214000800_ess_payslip_tax.sql'));
+await pg.exec(read('supabase/migrations/20261214000900_ess_payslip_company.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -233,6 +234,7 @@ ok(+lst[0].net === 11000, 'payslip list shows my own net');
 const sl = await j(`select public.ess_payslip('2026-09')`);
 ok(sl.name === 'พนักงาน ทดสอบ' && +sl.net === 11000 && sl.earn.length === 1 && sl.deductions.length === 1, 'payslip detail is mine');
 ok(sl.tax && +sl.tax.tax === 100 && sl.tax.method === 'ANNUAL12' && +sl.tax.annualTax === 1200 && !('secret' in sl.tax) && !('pending' in sl.tax), 'tax breakdown is passed through (whitelisted keys only): ' + JSON.stringify(sl.tax));
+ok(sl.company && typeof sl.company === 'object' && 'name' in sl.company && 'taxId' in sl.company, 'payslip carries company name / tax id: ' + JSON.stringify(sl.company));
 ok(sl.acct === '•••-•-•••89-0', 'bank account masked the same way as Payroll: ' + sl.acct);
 ok(+sl.ytd.months === 2 && +sl.ytd.net === 21000 && +sl.ytd.tax === 200, 'year-to-date counts approved runs up to this period: ' + JSON.stringify(sl.ytd));
 ok(!JSON.stringify(sl).includes('คนอื่น') && !JSON.stringify(lst).includes('22000'), 'no other employee data in the payslip');
