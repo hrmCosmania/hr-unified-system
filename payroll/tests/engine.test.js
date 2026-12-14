@@ -131,21 +131,23 @@ t('ก่อนส่ง: คำขอค้างและเวลาไม่
   rq.status = 'APPROVED'; z.punches.push({ c: 'A1', t: '2026-10-05 17:00' }); E.touch(z, 'punches'); E._cache = {}; E.calcPeriod(z, '2026-10');
   assert.deepStrictEqual(E.validate(z, '2026-10').must, []);
 });
-t('พนักงาน PC: จัดกะทุกวันทำงาน ไม่ทับวันหยุดที่กำหนด · เตือนสัปดาห์ที่หยุดไม่ครบ', () => {
+t('พนักงาน PC: หยุดประจำวันจันทร์–ศุกร์ตามตัวเลือก · เตือนสัปดาห์ที่หยุดไม่ครบ', () => {
   const z = Seed.base();
-  z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'PC', active: true });
+  z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'PC3', active: true });
   const days = E.range(z, '2026-10').days;
-  z.roster['E1|2026-10-07'] = 'OFF';
+  z.roster['E1|2026-10-11'] = 'OFF'; // วันหยุดเดิม (อาทิตย์) ถูกเขียนทับ
   E.applyPattern(z, ['E1'], days, null);
-  assert.strictEqual(z.roster['E1|2026-10-07'], 'OFF');
-  assert.strictEqual(z.roster['E1|2026-10-11'], 'D'); // อาทิตย์ก็เป็นวันทำงาน
-  const w = E.offWeekIssues(z, '2026-10').map((x) => [x.week, x.off.length]);
-  assert.ok(w.some((x) => x[0] === '2026-10-12' && x[1] === 0));
-  assert.ok(!w.some((x) => x[0] === '2026-10-05'));
-  // เสนอจากเวลาสแกน: สัปดาห์ 12–18 ต.ค. ไม่สแกนวันที่ 14 (13 เป็นวันหยุดบริษัท)
-  for (const d of days) if (d !== '2026-10-14' && d !== '2026-10-07') z.punches.push({ c: 'A1', t: d + ' 08:00' }, { c: 'A1', t: d + ' 17:00' });
-  const sg = E.suggestOffDays(z, '2026-10', '2026-11-01').find((x) => x.week === '2026-10-12');
-  assert.deepStrictEqual(sg.changes, [{ d: '2026-10-14', code: 'OFF' }]);
+  assert.strictEqual(z.roster['E1|2026-10-07'], 'OFF'); // พุธ
+  assert.strictEqual(z.roster['E1|2026-10-11'], 'D');
+  const ix = E.idx(z);
+  ['PC1', 'PC2', 'PC3', 'PC4', 'PC5'].forEach((p, n) => assert.strictEqual(E.patternCode(ix, z.employees[z.employees.length - 1], '2026-10-' + String(5 + n).padStart(2, '0'), p), 'OFF'));
+  assert.ok(!E.offWeekIssues(z, '2026-10').some((x) => x.week === '2026-10-05'));
+  z.roster['E1|2026-10-07'] = 'D';
+  assert.ok(E.offWeekIssues(z, '2026-10').some((x) => x.week === '2026-10-05' && x.off.length === 0));
+  // เสนอจากเวลาสแกน: ไม่สแกนวันพฤหัสที่ 8 → เสนอเป็นวันหยุด
+  for (const d of days) if (d !== '2026-10-08') z.punches.push({ c: 'A1', t: d + ' 08:00' }, { c: 'A1', t: d + ' 17:00' });
+  const sg = E.suggestOffDays(z, '2026-10', '2026-11-01').find((x) => x.week === '2026-10-05');
+  assert.deepStrictEqual(sg.changes, [{ d: '2026-10-08', code: 'OFF' }]);
 });
 t('คำขอเปลี่ยนกะ: อนุมัติแก้ตารางกะ ย้อนแล้วคืนค่าเดิม ไม่ทับที่ HR แก้ทีหลัง', () => {
   const z = Seed.base();

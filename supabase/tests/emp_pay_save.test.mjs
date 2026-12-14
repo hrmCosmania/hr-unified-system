@@ -40,6 +40,7 @@ await pg.exec([
 await pg.exec('create table public.hr_db (id text primary key, data jsonb not null)');
 await pg.exec(read('supabase/migrations/20261208000200_plfl_emp_pay_save.sql'));
 await pg.exec(read('supabase/migrations/20261208000300_plfl_emp_setup.sql'));
+await pg.exec(read('supabase/migrations/20261214000500_pc_fixed_day_off.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };

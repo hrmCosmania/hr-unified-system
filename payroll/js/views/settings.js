@@ -133,7 +133,7 @@
       const hru = body.querySelector('[data-act="hru"]');
       if (hru) hru.addEventListener('click', () => this.hruSync());
       body.querySelector('[data-act="tpl"]').addEventListener('click', () =>
-        U.download('employees-template.csv', U.csv(['code', 'card', 'name', 'dept', 'position', 'payType(M/D)', 'salary', 'shift', 'pattern(OFFICE5/SIX/ROTATE/PC)', 'team(A/B)', 'start(YYYY-MM-DD)', 'end(YYYY-MM-DD)'], [['EMP1001', '2001', 'นายตัวอย่าง ทดสอบ', 'ผลิต', 'พนักงานฝ่ายผลิต', 'D', '420', 'D', 'ROTATE', 'A', '2026-11-16', '']]))
+        U.download('employees-template.csv', U.csv(['code', 'card', 'name', 'dept', 'position', 'payType(M/D)', 'salary', 'shift', 'pattern(OFFICE5/SIX/ROTATE/PC1-PC5=หยุดจันทร์-ศุกร์)', 'team(A/B)', 'start(YYYY-MM-DD)', 'end(YYYY-MM-DD)'], [['EMP1001', '2001', 'นายตัวอย่าง ทดสอบ', 'ผลิต', 'พนักงานฝ่ายผลิต', 'D', '420', 'D', 'ROTATE', 'A', '2026-11-16', '']]))
       );
       body.querySelector('[data-imp]').addEventListener('change', async (e) => {
         const f = e.target.files[0];

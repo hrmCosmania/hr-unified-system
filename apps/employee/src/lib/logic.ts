@@ -63,7 +63,7 @@ export function dayCode(me: Pick<Me, "roster" | "shifts" | "holidays" | "emp">, 
   const emp = me.emp ?? { shift: "", pattern: "SIX", team: "A" };
   const w = dow(d), p = emp.pattern || "SIX";
   const work = emp.shift && shifts.has(emp.shift) ? emp.shift : me.shifts.find((s) => (s.type || "WORK") === "WORK")?.code || "";
-  if (p === "PC") return work; // วันหยุดไม่ตายตัว — ใช้ตารางกะที่ HR จัด
+  if (/^PC[1-5]$/.test(p)) return w === +p[2] ? "OFF" : work; // PC หยุดทุกวันจันทร์–ศุกร์
   if (p === "OFFICE5") return w === 0 || w === 6 ? "OFF" : work;
   if (p === "ROTATE") {
     if (w === 0) return "OFF";

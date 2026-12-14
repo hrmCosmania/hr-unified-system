@@ -37,7 +37,11 @@
     OFFICE5: 'จันทร์–ศุกร์ (หยุด เสาร์–อาทิตย์)',
     SIX: 'จันทร์–เสาร์ (หยุด อาทิตย์)',
     ROTATE: 'หมุนเวียนกะเช้า/กะดึก รายสัปดาห์ (หยุด อาทิตย์)',
-    PC: 'วันหยุดไม่ตายตัว (พนักงานขาย PC)',
+    PC1: 'หยุดทุกวันจันทร์ (พนักงานขาย PC)',
+    PC2: 'หยุดทุกวันอังคาร (พนักงานขาย PC)',
+    PC3: 'หยุดทุกวันพุธ (พนักงานขาย PC)',
+    PC4: 'หยุดทุกวันพฤหัสบดี (พนักงานขาย PC)',
+    PC5: 'หยุดทุกวันศุกร์ (พนักงานขาย PC)',
   };
   const LEAVE_PART = { FULL: 'เต็มวัน', AM: 'ครึ่งวันเช้า', PM: 'ครึ่งวันบ่าย' };
   const REQ_STATUS = {
@@ -147,12 +151,13 @@
   };
 
   /* ---------------- ประกาศกะตามรูปแบบ ---------------- */
+  E.isPC = (p) => /^PC[1-5]$/.test(p || '');
   E.patternCode = (ix, emp, d, pattern) => {
     if (ix.hol[d] && ix.shifts.HOL) return 'HOL';
     const dw = U.dow(d);
     const p = pattern || emp.pattern || 'SIX';
     const work = ix.shifts[emp.shift] ? emp.shift : Object.keys(ix.shifts).find((c) => (ix.shifts[c].type || 'WORK') === 'WORK');
-    if (p === 'PC') return work; // วันหยุดกำหนดรายสัปดาห์ (HR ระบายเอง / พนักงานขอสลับ)
+    if (E.isPC(p)) return dw === +p[2] ? 'OFF' : work; // PC1–PC5 = หยุดทุกวันจันทร์–ศุกร์
     if (p === 'OFFICE5') return dw === 0 || dw === 6 ? 'OFF' : work;
     if (p === 'ROTATE') {
       if (dw === 0) return 'OFF';
@@ -173,7 +178,7 @@
     const ix = E.idx(s), R = E.range(s, pk), out = [];
     const starts = [...new Set(R.days.map(weekStart))];
     for (const emp of s.employees) {
-      if (emp.pattern !== 'PC' || !E.activeIn(emp, R)) continue;
+      if (!E.isPC(emp.pattern) || !E.activeIn(emp, R)) continue;
       for (const w of starts) {
         const days = U.daysBetween(w, U.addDays(w, 6));
         if (!days.every((d) => E.employed(emp, d) && s.roster[emp.id + '|' + d])) continue;
@@ -220,8 +225,6 @@
       for (const d of days) {
         const k = id + '|' + d;
         if (!overwrite && s.roster[k]) continue;
-        // PC: ไม่เขียนทับวันหยุดที่กำหนดไว้แล้ว
-        if ((pattern || emp.pattern) === 'PC' && E.isOffCode(ix, s.roster[k])) continue;
         s.roster[k] = E.patternCode(ix, emp, d, pattern);
         n++;
       }
@@ -835,7 +838,7 @@
     add(p.punches > 0, 'error', 'มีบันทึกเวลาในรอบนี้', p.punches ? `${U.num(p.punches)} รายการ` : 'ยังไม่ได้ดึงบันทึกเวลา', 'import');
     add(p.empty === 0, 'error', 'กำหนดกะครบทุกวัน', p.empty ? `ยังไม่ได้กำหนดกะ ${U.num(p.empty)} ช่อง` : 'ครบทุกคนทุกวัน', 'schedule');
     const off = E.offWeekIssues(s, pk);
-    if (s.employees.some((e) => e.pattern === 'PC' && e.active !== false))
+    if (s.employees.some((e) => E.isPC(e.pattern) && e.active !== false))
       add(!off.length, 'warn', 'พนักงาน PC มีวันหยุดครบตามสัปดาห์', off.length ? `${new Set(off.map((w) => w.emp.id)).size} คน ${off.length} สัปดาห์ ไม่เท่ากับ ${E.offQuota(s)} วัน` : `สัปดาห์ละ ${E.offQuota(s)} วัน`, 'schedule');
     add(p.published && !p.rosterDirty, p.published ? 'warn' : 'error', 'ประกาศกะแล้ว', !p.published ? 'ยังไม่ได้ประกาศกะ' : p.rosterDirty ? 'มีการแก้ไขตารางกะหลังประกาศ' : 'ประกาศแล้ว', 'schedule');
     add(!p.mapStale, 'error', 'โอนบันทึกเวลาเทียบกะเป็นปัจจุบัน', p.mapStale ? 'มีข้อมูลเปลี่ยนแปลงหลังการโอน' : 'เป็นปัจจุบัน', 'mapping');
