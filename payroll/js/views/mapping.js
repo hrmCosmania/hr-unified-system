@@ -59,7 +59,7 @@
 
       if (rows.length) {
         const t = new UI.DataTable({
-          pageSize: 25,
+          pageSize: 50,
           compact: true,
           onRow: (r) => this.detail(r),
           columns: [
