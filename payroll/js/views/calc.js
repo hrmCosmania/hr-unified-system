@@ -19,12 +19,13 @@
           : p.calcStale
             ? UI.banner('warn', `มีการเปลี่ยนแปลงหลังคำนวณครั้งล่าสุด (${U.fmtStamp(P.calcAt)})${p.mapStale ? ' — รวมถึงบันทึกเวลา/ตารางกะ' : ' — เช่น อนุมัติคำขอเพิ่ม'} กรุณาคำนวณใหม่`, `<button class="btn sm primary" data-act="run">${UI.icon('calculator', 15)} คำนวณใหม่</button>`)
             : UI.banner('ok', `คำนวณล่าสุดเมื่อ ${U.fmtStamp(P.calcAt)} — ผลเป็นปัจจุบัน`);
+      const partNote = P.calcPart && !locked ? UI.banner('info', `คำนวณรายพนักงานแล้ว ${U.num(P.calcPartN || 0)} คน (ล่าสุด ${U.fmtStamp(P.calcPartAt)}) — ตัวเลขของคนเหล่านั้นเป็นปัจจุบันแล้ว แต่ก่อนส่งเงินเดือนยังต้องกด <b>คำนวณบันทึกเวลา</b> ทั้งรอบอีกครั้ง`) : '';
       const graces = s.shifts.filter((x) => (x.type || 'WORK') === 'WORK').map((x) => `${x.code} ${x.grace || 0} นาที`).join(', ');
       const T = sm && sm.T;
       const mini = (label, val, sub, cls = '') => `<div class="mini ${cls}"><div class="m-label">${label}</div><div class="m-val">${val}</div>${sub ? `<div class="m-sub">${sub}</div>` : ''}</div>`;
 
       el.innerHTML = `${UI.stepHeader('calc', `<button class="btn primary" data-act="run" ${locked ? 'disabled' : ''}>${UI.icon('calculator', 16)} คำนวณบันทึกเวลา</button>`)}
-        ${banner}
+        ${banner}${partNote}
         <div class="card" style="padding:14px 18px;margin-bottom:18px"><div class="row" style="font-size:13px;color:var(--text-2)">${UI.icon('info', 16)} กฎการคำนวณ:
           ${UI.pill(`ผ่อนผันสาย: ${graces}`, 'brand')}
           ${UI.pill(S.otRequireApproval ? 'OT นับเฉพาะที่มีคำขออนุมัติ' : 'OT นับอัตโนมัติหลังเลิกกะ', 'brand')}
@@ -49,6 +50,7 @@
             <input class="input sm search-in" data-q placeholder="ค้นหาพนักงาน" value="${esc(st.q)}">
             ${UI.seg('only', [{ key: '', label: 'ทั้งหมด' }, { key: 'issue', label: 'มีขาด/สาย/ไม่สมบูรณ์' }, { key: 'ot', label: 'มี OT' }], st.only)}
             <span class="spacer"></span>
+            ${locked ? '' : `<button class="btn sm primary" data-act="runsel" disabled title="ติ๊กเลือกพนักงานในตาราง แล้วคำนวณเฉพาะคนเหล่านั้น">${UI.icon('calculator', 15)} คำนวณเฉพาะที่เลือก</button>`}
             <a class="btn sm" href="#/report">${UI.icon('chart', 15)} ดูรายงานรายวัน</a>
           </div><div data-tbl></div></div>`
             : UI.empty('ยังไม่มีผลคำนวณ', locked ? '' : `<button class="btn primary" data-act="run">${UI.icon('calculator', 16)} คำนวณบันทึกเวลา</button>`)
@@ -62,6 +64,18 @@
         const t = new UI.DataTable({
           pageSize: 50,
           compact: true,
+          selectable: !locked,
+          rowKey: (r) => r.emp.id,
+          onSelect: (sel) => {
+            const b = el.querySelector('[data-act="runsel"]');
+            if (b) {
+              b.disabled = !sel.length;
+              b.innerHTML = `${UI.icon('calculator', 15)} คำนวณเฉพาะที่เลือก${sel.length ? ` (${sel.length})` : ''}`;
+            }
+          },
+          onAction: (a, r) => {
+            if (a === 'one') this.runEmployees([r.emp.id]);
+          },
           onRow: (r) => UI.timecard(r.emp.id),
           columns: [
             { key: 'code', label: 'พนักงาน', sv: (r) => r.emp.code, render: (r) => UI.empCell(r.emp) },
@@ -78,12 +92,14 @@
             { key: 'ot2', label: 'OT 2×', align: 'r', sv: (r) => r.x.ot2, render: (r) => h(r.x.ot2) },
             { key: 'ot3', label: 'OT 3×', align: 'r', sv: (r) => r.x.ot3, render: (r) => h(r.x.ot3) },
             { key: 'inc', label: 'ไม่สมบูรณ์', align: 'r', sv: (r) => r.x.inc, render: (r) => (r.x.inc ? UI.pill(String(r.x.inc), 'orange') : n1(0)) },
+            ...(locked ? [] : [{ key: '_', label: '', sort: false, align: 'r', render: () => `<button class="btn xs" data-act="one" title="คำนวณเฉพาะคนนี้">${UI.icon('calculator', 13)} คำนวณ</button>` }]),
           ],
           footer: (rows) =>
             `<tr><td colspan="3">รวม ${rows.length} คน</td><td class="r">${U.num(U.sum(rows, (r) => r.x.sched))}</td><td class="r">${U.num(U.sum(rows, (r) => r.x.present), 1)}</td><td class="r">${U.num(U.sum(rows, (r) => r.x.absent), 1)}</td>
             <td class="r">${U.num(U.sum(rows, (r) => r.x.lateCnt))} / ${U.num(U.sum(rows, (r) => r.x.lateMin))}</td><td class="r">${U.num(U.sum(rows, (r) => r.x.earlyCnt))} / ${U.num(U.sum(rows, (r) => r.x.earlyMin))}</td>
-            <td class="r">${U.num(U.sum(rows, (r) => r.x.leaveDays), 1)}</td>${['ot1', 'ot15', 'ot2', 'ot3'].map((k) => `<td class="r">${U.hrs(U.sum(rows, (r) => r.x[k]))}</td>`).join('')}<td class="r">${U.num(U.sum(rows, (r) => r.x.inc))}</td></tr>`,
+            <td class="r">${U.num(U.sum(rows, (r) => r.x.leaveDays), 1)}</td>${['ot1', 'ot15', 'ot2', 'ot3'].map((k) => `<td class="r">${U.hrs(U.sum(rows, (r) => r.x[k]))}</td>`).join('')}<td class="r">${U.num(U.sum(rows, (r) => r.x.inc))}</td>${locked ? '' : '<td></td>'}</tr>`,
         });
+        this._table = t;
         el.querySelector('[data-tbl]').appendChild(t.el);
         const apply = () => {
           const q = st.q.toLowerCase();
@@ -110,7 +126,21 @@
       }
       el.addEventListener('click', (e) => {
         if (e.target.closest('[data-act="run"]')) this.run();
+        if (e.target.closest('[data-act="runsel"]') && this._table) this.runEmployees(this._table.selected().map((r) => r.emp.id));
       });
+    },
+    runEmployees(ids) {
+      const s = Store.s, pk = Store.pk;
+      if (!ids.length) return;
+      if (!Store.guard([Store.range().start])) return;
+      const res = E.calcEmployees(s, pk, ids);
+      if (!res.ok) return UI.toast(res.why === 'nocalc' ? 'ยังไม่เคยคำนวณทั้งรอบ — กด "คำนวณบันทึกเวลา" ทั้งรอบก่อน' : 'บันทึกเวลา/ตารางกะมีการเปลี่ยนแปลง — กด "คำนวณบันทึกเวลา" ทั้งรอบ (ระบบจะโอนเทียบกะใหม่ให้)', 'warn', 6000);
+      Store.commit('คำนวณบันทึกเวลารายพนักงาน', `รอบ ${U.fmtPeriodShort(pk)}: ${ids.length} คน`);
+      const ix = Store.ix(), x = E.summary(s, pk).emps;
+      const one = ids.length === 1 ? ((ix.emps[ids[0]] || {}).name || '') + ' · ' : '';
+      const T = ids.reduce((a, id) => { const v = x[id]; if (v) { a.late += v.lateCnt; a.abs += v.absent; a.ot += v.ot; } return a; }, { late: 0, abs: 0, ot: 0 });
+      UI.toast(`คำนวณ ${one}${ids.length} คนเสร็จ · สาย ${U.num(T.late)} ครั้ง · ขาด ${U.num(T.abs, 1)} วัน · OT ${U.hrs(T.ot, 1)} ชม.`, 'ok', 5000);
+      PL.App.rerender();
     },
     run() {
       const s = Store.s, pk = Store.pk;

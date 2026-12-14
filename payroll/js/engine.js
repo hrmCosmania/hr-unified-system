@@ -488,7 +488,7 @@
   };
 
   /* ---------------- ขั้นตอนที่ 5: คำนวณบันทึกเวลา ---------------- */
-  E.runCalc = (s, pk) => {
+  E.runCalc = (s, pk, only) => {
     const S = s.settings, ix = E.idx(s), P = E.P(s, pk);
     const RI = E.reqIndex(s);
     const block = Math.max(1, +S.otRoundBlock || 1);
@@ -498,6 +498,7 @@
     };
     const rows = [];
     for (const m of P.mapping || []) {
+      if (only && !only.has(m.e)) continue;
       const emp = ix.emps[m.e];
       if (!emp) continue;
       const k = m.e + '|' + m.d;
@@ -619,6 +620,23 @@
     const P = E.P(s, pk), st = P.stamps;
     return E.mapStale(s, pk) || !P.calcSeq || P.calcSeq < Math.max(P.mappedSeq, st.requests || 0, st.config || 0);
   };
+  // คำนวณเฉพาะพนักงานที่เลือก (ไม่ได้คำนวณทั้งรอบ): แทนที่ผลของคนเหล่านั้นในผลคำนวณเดิม
+  // ไม่ขยับ calcSeq → รอบยังนับว่า "ต้องคำนวณทั้งรอบ" ก่อนส่งเงินเดือน เพราะคนอื่นอาจยังไม่ได้ใช้คำขอ/ตั้งค่าล่าสุด
+  E.calcEmployees = (s, pk, ids) => {
+    const P = E.P(s, pk);
+    if (!P.calc || !P.calcSeq) return { ok: false, why: 'nocalc' };
+    if (E.mapStale(s, pk)) return { ok: false, why: 'mapstale' };
+    const only = new Set(ids);
+    const fresh = E.runCalc(s, pk, only);
+    const byKey = new Map(fresh.map((r) => [r.e + '|' + r.d, r]));
+    P.calc = P.calc.map((r) => (only.has(r.e) ? byKey.get(r.e + '|' + r.d) || r : r));
+    const have = new Set(P.calc.map((r) => r.e + '|' + r.d));
+    fresh.forEach((r) => have.has(r.e + '|' + r.d) || P.calc.push(r));
+    P.calcPart = (P.calcPart || 0) + 1;
+    P.calcPartAt = U.nowISO();
+    P.calcPartN = only.size;
+    return { ok: true, rows: fresh };
+  };
   E.calcPeriod = (s, pk) => {
     let remapped = false;
     if (E.mapStale(s, pk)) {
@@ -628,6 +646,7 @@
     const P = E.P(s, pk);
     P.calc = E.runCalc(s, pk);
     P.calcSeq = E.bump(s);
+    P.calcPart = 0;
     P.calcAt = U.nowISO();
     return { rows: P.calc, remapped };
   };
@@ -641,7 +660,7 @@
   E.summary = (s, pk) => {
     const P = s.periods[pk];
     if (!P || !P.calc) return null;
-    const key = pk + ':' + P.calcSeq + ':' + s.employees.length;
+    const key = pk + ':' + P.calcSeq + ':' + (P.calcPart || 0) + ':' + s.employees.length;
     if (E._cache[key]) return E._cache[key];
     const emps = {};
     const daily = {};

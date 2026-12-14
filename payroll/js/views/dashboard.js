@@ -95,7 +95,7 @@
 
       const tiles = [
         ['report?view=summary', 'calendarGrid', 'รายงานสรุปเวลา<br>การทำงาน'],
-        ['absence', 'alert', 'รายงานขาด ลา มาสาย'],
+        ['absence', 'alert', 'รายงานสถิติ'],
         ['report?view=ot', 'clock', 'รายงาน OT<br>และเวลาทำงานล่วงเวลา'],
         ['incomplete', 'file', 'รายงานบันทึกเวลา<br>ไม่สมบูรณ์'],
       ];

@@ -64,6 +64,25 @@ t('approve ADJ fixes incomplete', () => {
   E.calcPeriod(s, '2026-10');
   const r = get('E1', '2026-10-03'); assert.strictEqual(r.st, 'NORMAL'); assert.strictEqual(r.adj, 'AJ-1');
 });
+t('คำนวณรายพนักงาน: เฉพาะคนที่เลือก คนอื่นไม่เปลี่ยน และรอบยังต้องคำนวณทั้งรอบ', () => {
+  const z = mini();
+  z.s.requests.push({ id: 'AJ-9', kind: 'ADJ', e: 'E1', date: '2026-10-05', adjIn: '2026-10-05 08:00', adjOut: '2026-10-05 17:00', status: 'APPROVED' });
+  z.s.requests.push({ id: 'AJ-8', kind: 'ADJ', e: 'E2', date: '2026-10-03', adjIn: '2026-10-03 20:00', adjOut: '2026-10-04 05:00', status: 'APPROVED' });
+  E.touch(z.s, 'requests', ['2026-10-05', '2026-10-03']);
+  const before = JSON.stringify(z.s.periods['2026-10'].calc.filter((r) => r.e === 'E2'));
+  const n = z.s.periods['2026-10'].calc.length;
+  const abs0 = E.summary(z.s, '2026-10').emps.E1.absent;
+  const res = E.calcEmployees(z.s, '2026-10', ['E1']);
+  assert.ok(res.ok);
+  assert.strictEqual(z.get('E1', '2026-10-05').st, 'NORMAL');
+  assert.strictEqual(JSON.stringify(z.s.periods['2026-10'].calc.filter((r) => r.e === 'E2')), before);
+  assert.strictEqual(z.s.periods['2026-10'].calc.length, n);
+  assert.ok(E.calcStale(z.s, '2026-10'));
+  assert.strictEqual(E.summary(z.s, '2026-10').emps.E1.absent, abs0 - 1);
+  E.calcPeriod(z.s, '2026-10');
+  assert.ok(!E.calcStale(z.s, '2026-10'));
+  assert.strictEqual(E.calcEmployees(Seed.base(), '2026-10', ['E1']).ok, false);
+});
 t('กะดึกลืมสแกนออก: คำขอที่บันทึกเวลาออกเป็นวันเริ่มกะ → นับเป็นวันถัดไป ไม่หักเงิน', () => {
   const run = (shift, adj, punches) => {
     const z = Seed.base();

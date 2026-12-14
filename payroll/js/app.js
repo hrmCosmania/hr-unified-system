@@ -16,7 +16,7 @@
     { key: 'calc', step: 5, th: 'คำนวณบันทึกเวลา', en: 'Time Calculation', icon: 'calculator', short: 'คำนวณบันทึกเวลา', desc: 'คำนวณสาย กลับก่อน ขาดงาน ลา และชั่วโมง OT ตามกฎของบริษัท' },
     { key: 'report', step: 6, th: 'รายงานบันทึกเวลา', en: 'Time Report', icon: 'chart', short: 'รายงานบันทึกเวลา', desc: 'รายงานบันทึกเวลารายวัน สรุปรายพนักงาน และรายงาน OT' },
     { key: 'incomplete', step: 7, th: 'รายงานบันทึกเวลาไม่สมบูรณ์', en: 'Incomplete Time', icon: 'alert', short: 'รายงานบันทึกเวลา<br>ไม่สมบูรณ์', desc: 'รายการที่สแกนไม่ครบขาเข้าหรือขาออก ต้องแก้ไขก่อนส่งเงินเดือน' },
-    { key: 'absence', step: 8, th: 'รายงานขาด ลา มาสาย', en: 'Absence & Late Report', icon: 'userClock', short: 'รายงานขาด ลา<br>มาสาย', desc: 'สรุปการขาดงาน การลา การมาสาย และกลับก่อนของพนักงาน' },
+    { key: 'absence', step: 8, th: 'รายงานสถิติ', en: 'Attendance Statistics', icon: 'userClock', short: 'รายงานสถิติ', desc: 'รายละเอียดและสรุปการมาปฏิบัติงาน ขาด ลา มาสาย OT ของพนักงาน' },
     { key: 'export', step: 9, th: 'โอนผลบันทึกเวลา', en: 'Export to Payroll', icon: 'exportClock', short: 'โอนผลบันทึกเวลา<br>เพื่อคำนวณเงินเดือน', desc: 'ตรวจความพร้อม แล้วส่งผลบันทึกเวลาไปคำนวณเงินเดือน' },
   ];
   const NAV_PAY = [

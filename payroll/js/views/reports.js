@@ -323,8 +323,8 @@
     },
   };
 
-  /* ================= 8. รายงานขาด ลา มาสาย ================= */
-  const s8 = { tab: 'summary', dept: '', q: '', type: '', any: true };
+  /* ================= 8. รายงานสถิติ (เดิม: รายงานขาด ลา มาสาย) ================= */
+  const s8 = { tab: 'attdetail', dept: '', q: '', type: '', any: true, st: '', hideOff: true };
   PL.Views.absence = {
     render(el) {
       const s = Store.s, pk = Store.pk, ix = Store.ix();
@@ -352,7 +352,7 @@
           <div class="mini m-warn"><div class="m-label">${UI.icon('logout', 14)} กลับก่อน</div><div class="m-val">${U.num(T.earlyCnt)} ครั้ง</div><div class="m-sub">${U.num(T.earlyMin)} นาที</div></div>
           ${LT.map((l) => `<div class="mini"><div class="m-label">${esc(l.name)}</div><div class="m-val">${U.num(T.leave[l.code] || 0, 1)}</div><div class="m-sub">วัน</div></div>`).join('')}
         </div>
-        ${UI.tabs([{ key: 'summary', label: 'สรุปรายพนักงาน', icon: 'users' }, { key: 'detail', label: 'รายละเอียดรายวัน', icon: 'list' }, { key: 'chart', label: 'วิเคราะห์', icon: 'bars' }], s8.tab)}
+        ${UI.tabs([{ key: 'attdetail', label: 'รายงานรายละเอียดการมาปฏิบัติงาน', icon: 'list' }, { key: 'attsummary', label: 'รายงานสรุปการมาปฏิบัติงาน', icon: 'users' }, { key: 'summary', label: 'สรุปรายพนักงาน', icon: 'users' }, { key: 'detail', label: 'รายละเอียดรายวัน', icon: 'list' }, { key: 'chart', label: 'วิเคราะห์', icon: 'bars' }], s8.tab)}
         <div data-body></div>${UI.stepNav('absence')}`;
       const body = el.querySelector('[data-body]');
       let table, csvCols;
@@ -368,11 +368,96 @@
         body.innerHTML = `<div class="card">${g0.printHead}<div class="toolbar">
             <select class="input sm" data-dept>${UI.deptOptions(s8.dept)}</select>
             <input class="input sm search-in" data-q placeholder="ค้นหาพนักงาน" value="${esc(s8.q)}">
-            ${s8.tab === 'detail' ? `<select class="input sm" data-type><option value="">ทุกประเภท</option><option value="ABSENT" ${s8.type === 'ABSENT' ? 'selected' : ''}>ขาดงาน</option><option value="LATE" ${s8.type === 'LATE' ? 'selected' : ''}>มาสาย</option><option value="EARLY" ${s8.type === 'EARLY' ? 'selected' : ''}>กลับก่อน</option><option value="LEAVE" ${s8.type === 'LEAVE' ? 'selected' : ''}>ลา</option></select>` : `<label class="check"><input type="checkbox" data-any ${s8.any ? 'checked' : ''}> เฉพาะคนที่มีขาด/ลา/สาย</label>`}
-          </div><h3 class="print-only">รายงานขาด ลา มาสาย</h3><div data-tbl></div></div>`;
+            ${s8.tab === 'attdetail' ? `<select class="input sm" data-st><option value="">ทุกสถานะ</option>${Object.entries(E.STATUS).filter(([k]) => ['NORMAL', 'LATE', 'EARLY', 'LATE_EARLY', 'ABSENT', 'INCOMPLETE', 'LEAVE', 'HALF_LEAVE', 'HOLIDAY_WORK'].includes(k)).map(([k, v]) => `<option value="${k}" ${s8.st === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select><label class="check"><input type="checkbox" data-hideoff ${s8.hideOff ? 'checked' : ''}> ซ่อนวันหยุดที่ไม่มีการสแกน</label>` : s8.tab === 'attsummary' ? '' : s8.tab === 'detail' ? `<select class="input sm" data-type><option value="">ทุกประเภท</option><option value="ABSENT" ${s8.type === 'ABSENT' ? 'selected' : ''}>ขาดงาน</option><option value="LATE" ${s8.type === 'LATE' ? 'selected' : ''}>มาสาย</option><option value="EARLY" ${s8.type === 'EARLY' ? 'selected' : ''}>กลับก่อน</option><option value="LEAVE" ${s8.type === 'LEAVE' ? 'selected' : ''}>ลา</option></select>` : `<label class="check"><input type="checkbox" data-any ${s8.any ? 'checked' : ''}> เฉพาะคนที่มีขาด/ลา/สาย</label>`}
+          </div><h3 class="print-only">รายงานสถิติ — ${{ attdetail: 'รายละเอียดการมาปฏิบัติงาน', attsummary: 'สรุปการมาปฏิบัติงาน', summary: 'สรุปรายพนักงาน', detail: 'รายละเอียดรายวัน' }[s8.tab] || ''}</h3><div data-tbl></div></div>`;
         const q = s8.q.toLowerCase();
         const okEmp = (e) => e && (!s8.dept || e.dept === s8.dept) && (!q || `${e.code} ${e.name}`.toLowerCase().includes(q));
-        if (s8.tab === 'summary') {
+        const otOf = (r) => r.ot1 + r.ot15 + r.ot2 + r.ot3;
+        const z = (v, dp = 0) => (v ? U.num(v, dp && v % 1 ? 1 : 0) : '<span class="muted">–</span>');
+        const hm = (m) => (m ? `<span class="mono">${U.dur(m)}</span>` : '<span class="muted">–</span>');
+        if (s8.tab === 'attdetail') {
+          const rows = P.calc.filter((r) => {
+            const e = ix.emps[r.e];
+            if (!okEmp(e)) return false;
+            if (s8.st && r.st !== s8.st) return false;
+            if (s8.hideOff && r.type !== 'WORK' && r.in == null && r.out == null && !r.leave) return false;
+            return true;
+          });
+          const leaveTxt = (r) => E.leaveParts(r).map(([c, v, part]) => `${(ix.leaveTypes[c] || {}).name || c}${part && part !== 'FULL' ? ' ' + E.LEAVE_PART[part] : ''}`).join(' + ');
+          table = new UI.DataTable({
+            pageSize: 50,
+            compact: true,
+            sortKey: 'd',
+            onRow: (r) => UI.timecard(r.e),
+            footer: (rs) => {
+              const S = (f) => rs.reduce((a, r) => a + (f(r) || 0), 0);
+              return `<tr><td colspan="6"><b>รวม ${U.num(rs.length)} รายการ</b></td><td class="r"><b>${U.num(S((r) => r.late))}</b></td><td class="r"><b>${U.num(S((r) => r.early))}</b></td><td class="r"><b>${U.num(S((r) => r.absent), 1)}</b></td><td class="r"><b>${U.dur(S((r) => r.work)) || '–'}</b></td><td class="r"><b>${U.dur(S(otOf)) || '–'}</b></td><td><b>${U.num(S((r) => r.leave), 1)} วัน</b></td><td></td></tr>`;
+            },
+            columns: [
+              { key: 'd', label: 'วันที่', render: (r) => `<span class="nowrap">${U.fmtDay(r.d)}</span>` },
+              { key: 'e', label: 'พนักงาน', sv: (r) => (ix.emps[r.e] || {}).code, render: (r) => UI.empCell(ix.emps[r.e]) },
+              { key: 'dept', label: 'แผนก', sv: (r) => (ix.emps[r.e] || {}).dept, render: (r) => esc((ix.emps[r.e] || {}).dept) },
+              { key: 'code', label: 'กะ', render: (r) => `<span class="nowrap">${UI.shiftChip(r.code, ix)}${r.type === 'WORK' && r.ps != null ? ` <span class="mono muted">${U.clock(r.ps)}–${U.clock(r.pe)}</span>` : ''}</span>` },
+              { key: 'in', label: 'สแกนเข้า', sv: (r) => (r.in == null ? -1 : r.in), render: (r) => (r.in != null ? `<b class="mono">${U.clock(r.in)}</b>` : r.type === 'WORK' ? '<span class="miss">--:--</span>' : '') },
+              { key: 'out', label: 'สแกนออก', sv: (r) => (r.out == null ? -1 : r.out), render: (r) => (r.out != null ? `<b class="mono">${U.clock(r.out)}</b>${r.out >= (U.dnum(r.d) + 1) * 1440 ? ' <small class="muted">+1</small>' : ''}` : r.type === 'WORK' ? '<span class="miss">--:--</span>' : '') },
+              { key: 'late', label: 'สาย (นาที)', align: 'r', render: (r) => (r.late ? `<b style="color:var(--warn)">${r.late}</b>` : z(0)) },
+              { key: 'early', label: 'กลับก่อน (นาที)', align: 'r', render: (r) => z(r.early) },
+              { key: 'absent', label: 'ขาดงาน (วัน)', align: 'r', render: (r) => (r.absent ? `<b style="color:var(--bad)">${U.num(r.absent, r.absent % 1 ? 1 : 0)}</b>` : z(0)) },
+              { key: 'work', label: 'ชม.ทำงาน', align: 'r', render: (r) => hm(r.work) },
+              { key: 'ot', label: 'OT (ชม.)', align: 'r', sv: otOf, render: (r) => hm(otOf(r)) },
+              { key: 'leave', label: 'การลา', sv: (r) => r.leave, render: (r) => (r.leave ? esc(leaveTxt(r)) : '<span class="muted">–</span>') },
+              { key: 'st', label: 'สถานะ', render: (r) => { const m = E.STATUS[r.st]; return m ? UI.pill(m.label, m.cls) : esc(r.st || ''); } },
+            ],
+          });
+          table.setRows(rows);
+          csvCols = [
+            { label: 'วันที่', get: (r) => r.d }, { label: 'รหัสพนักงาน', get: (r) => (ix.emps[r.e] || {}).code }, { label: 'ชื่อ-สกุล', get: (r) => (ix.emps[r.e] || {}).name },
+            { label: 'แผนก', get: (r) => (ix.emps[r.e] || {}).dept }, { label: 'กะ', get: (r) => r.code }, { label: 'เวลากะ', get: (r) => (r.type === 'WORK' && r.ps != null ? `${U.clock(r.ps)}-${U.clock(r.pe)}` : '') },
+            { label: 'สแกนเข้า', get: (r) => (r.in != null ? U.clock(r.in) : '') }, { label: 'สแกนออก', get: (r) => (r.out != null ? U.clock(r.out) : '') },
+            { label: 'สาย(นาที)', get: (r) => r.late }, { label: 'กลับก่อน(นาที)', get: (r) => r.early }, { label: 'ขาดงาน(วัน)', get: (r) => r.absent },
+            { label: 'ชม.ทำงาน', get: (r) => U.dur(r.work) }, { label: 'OT(ชม.)', get: (r) => U.dur(otOf(r)) },
+            { label: 'OT x1', get: (r) => U.dur(r.ot1) }, { label: 'OT x1.5', get: (r) => U.dur(r.ot15) }, { label: 'OT x2', get: (r) => U.dur(r.ot2) }, { label: 'OT x3', get: (r) => U.dur(r.ot3) },
+            { label: 'การลา', get: (r) => leaveTxt(r) }, { label: 'ลา(วัน)', get: (r) => r.leave }, { label: 'สถานะ', get: (r) => (E.STATUS[r.st] || {}).label || r.st },
+          ];
+        } else if (s8.tab === 'attsummary') {
+          const rows = s.employees.filter((e) => sm.emps[e.id] && okEmp(e)).map((e) => ({ emp: e, x: sm.emps[e.id] }));
+          table = new UI.DataTable({
+            pageSize: 50,
+            compact: true,
+            sortKey: 'code',
+            onRow: (r) => UI.timecard(r.emp.id),
+            footer: (rs) => {
+              const S = (f) => rs.reduce((a, r) => a + (f(r) || 0), 0);
+              return `<tr><td colspan="2"><b>รวม ${U.num(rs.length)} คน</b></td><td class="r"><b>${U.num(S((r) => r.x.sched))}</b></td><td class="r"><b>${U.num(S((r) => r.x.present), 1)}</b></td><td class="r"><b>${U.dur(S((r) => r.x.work)) || '–'}</b></td><td class="r"><b>${U.dur(S((r) => r.x.ot)) || '–'}</b></td><td class="r"><b>${U.dur(S((r) => r.x.ot1)) || '–'}</b></td><td class="r"><b>${U.dur(S((r) => r.x.ot15)) || '–'}</b></td><td class="r"><b>${U.dur(S((r) => r.x.ot2)) || '–'}</b></td><td class="r"><b>${U.dur(S((r) => r.x.ot3)) || '–'}</b></td><td class="r"><b>${U.num(S((r) => r.x.lateCnt))}</b></td><td class="r"><b>${U.num(S((r) => r.x.lateMin))}</b></td><td class="r"><b>${U.num(S((r) => r.x.absent), 1)}</b></td>${LT.map((l) => `<td class="r"><b>${U.num(S((r) => r.x.leave[l.code]), 1)}</b></td>`).join('')}<td class="r"><b>${U.num(S((r) => r.x.leaveDays), 1)}</b></td></tr>`;
+            },
+            columns: [
+              { key: 'code', label: 'พนักงาน', sv: (r) => r.emp.code, render: (r) => UI.empCell(r.emp) },
+              { key: 'dept', label: 'แผนก', sv: (r) => r.emp.dept, render: (r) => esc(r.emp.dept) },
+              { key: 'sched', label: 'วันตามกะ', align: 'r', sv: (r) => r.x.sched, render: (r) => z(r.x.sched) },
+              { key: 'present', label: 'วันมาทำงาน', align: 'r', sv: (r) => r.x.present, render: (r) => z(r.x.present, 1) },
+              { key: 'work', label: 'ชม.ทำงาน', align: 'r', sv: (r) => r.x.work, render: (r) => hm(r.x.work) },
+              { key: 'ot', label: 'OT รวม (ชม.)', align: 'r', sv: (r) => r.x.ot, render: (r) => (r.x.ot ? `<b class="mono">${U.dur(r.x.ot)}</b>` : hm(0)) },
+              { key: 'ot1', label: 'OT x1', align: 'r', sv: (r) => r.x.ot1, render: (r) => hm(r.x.ot1) },
+              { key: 'ot15', label: 'OT x1.5', align: 'r', sv: (r) => r.x.ot15, render: (r) => hm(r.x.ot15) },
+              { key: 'ot2', label: 'OT x2', align: 'r', sv: (r) => r.x.ot2, render: (r) => hm(r.x.ot2) },
+              { key: 'ot3', label: 'OT x3', align: 'r', sv: (r) => r.x.ot3, render: (r) => hm(r.x.ot3) },
+              { key: 'lateCnt', label: 'สาย (ครั้ง)', align: 'r', sv: (r) => r.x.lateCnt, render: (r) => z(r.x.lateCnt) },
+              { key: 'lateMin', label: 'สาย (นาที)', align: 'r', sv: (r) => r.x.lateMin, render: (r) => z(r.x.lateMin) },
+              { key: 'absent', label: 'ขาด (วัน)', align: 'r', sv: (r) => r.x.absent, render: (r) => (r.x.absent ? `<b style="color:var(--bad)">${U.num(r.x.absent, r.x.absent % 1 ? 1 : 0)}</b>` : z(0)) },
+              ...LT.map((l) => ({ key: 'lv_' + l.code, label: esc(l.name), align: 'r', sv: (r) => r.x.leave[l.code] || 0, render: (r) => z(r.x.leave[l.code], 1) })),
+              { key: 'leaveDays', label: 'รวมลา (วัน)', align: 'r', sv: (r) => r.x.leaveDays, render: (r) => z(r.x.leaveDays, 1) },
+            ],
+          });
+          table.setRows(rows);
+          csvCols = [
+            { label: 'รหัสพนักงาน', get: (r) => r.emp.code }, { label: 'ชื่อ-สกุล', get: (r) => r.emp.name }, { label: 'แผนก', get: (r) => r.emp.dept },
+            { label: 'วันตามกะ', get: (r) => r.x.sched }, { label: 'วันมาทำงาน', get: (r) => r.x.present }, { label: 'ชม.ทำงาน', get: (r) => U.dur(r.x.work) },
+            { label: 'OT รวม(ชม.)', get: (r) => U.dur(r.x.ot) }, { label: 'OT x1', get: (r) => U.dur(r.x.ot1) }, { label: 'OT x1.5', get: (r) => U.dur(r.x.ot15) },
+            { label: 'OT x2', get: (r) => U.dur(r.x.ot2) }, { label: 'OT x3', get: (r) => U.dur(r.x.ot3) },
+            { label: 'สาย(ครั้ง)', get: (r) => r.x.lateCnt }, { label: 'สาย(นาที)', get: (r) => r.x.lateMin }, { label: 'ขาดงาน(วัน)', get: (r) => r.x.absent },
+            ...LT.map((l) => ({ label: `${l.name}(วัน)`, get: (r) => r.x.leave[l.code] || 0 })), { label: 'รวมลา(วัน)', get: (r) => r.x.leaveDays },
+          ];
+        } else if (s8.tab === 'summary') {
           const rows = s.employees.filter((e) => sm.emps[e.id] && okEmp(e)).map((e) => ({ emp: e, x: sm.emps[e.id] })).filter((r) => !s8.any || r.x.absent || r.x.lateCnt || r.x.earlyCnt || r.x.leaveDays);
           const z = (v, dp = 0) => (v ? U.num(v, dp && v % 1 ? 1 : 0) : '<span class="muted">–</span>');
           table = new UI.DataTable({
@@ -443,6 +528,10 @@
         }, 350));
         const ty = body.querySelector('[data-type]');
         if (ty) ty.addEventListener('change', (e) => ((s8.type = e.target.value), re()));
+        const stSel = body.querySelector('[data-st]');
+        if (stSel) stSel.addEventListener('change', (e) => ((s8.st = e.target.value), re()));
+        const hOff = body.querySelector('[data-hideoff]');
+        if (hOff) hOff.addEventListener('change', (e) => ((s8.hideOff = e.target.checked), re()));
         const any = body.querySelector('[data-any]');
         if (any) any.addEventListener('change', (e) => ((s8.any = e.target.checked), re()));
       }
@@ -454,8 +543,8 @@
         }
       });
       el.querySelector('[data-act="csv"]').addEventListener('click', () => {
-        if (!table) return UI.toast('เลือกแท็บ "สรุปรายพนักงาน" หรือ "รายละเอียดรายวัน" เพื่อส่งออก', 'info');
-        UI.exportCSV(`absence-late-${s8.tab}_${pk}.csv`, csvCols, table._rows);
+        if (!table) return UI.toast('แท็บ "วิเคราะห์" ไม่มีตารางให้ส่งออก — เลือกแท็บรายงานอื่น', 'info');
+        UI.exportCSV(`stats-${s8.tab}_${pk}.csv`, csvCols, table._rows);
       });
       el.querySelector('[data-act="print"]').addEventListener('click', () => {
         if (table) {
