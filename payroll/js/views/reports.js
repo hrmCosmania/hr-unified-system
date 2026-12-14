@@ -1,4 +1,4 @@
-/* ขั้นตอนที่ 6–8: รายงานบันทึกเวลา / บันทึกเวลาไม่สมบูรณ์ / ขาด ลา มาสาย */
+/* ขั้นตอนที่ 6–7: รายงานบันทึกเวลา (รวมรายงานสถิติ) / บันทึกเวลาไม่สมบูรณ์ */
 (function (g) {
   'use strict';
   const PL = g.PL, U = PL.U, E = PL.Engine, UI = PL.UI, Store = PL.Store;
@@ -23,7 +23,7 @@
 
   /* ================= 6. รายงานบันทึกเวลา ================= */
   const s6 = { view: 'daily', dept: '', q: '', from: '', to: '', status: '', pk: '' };
-  PL.Views.report = {
+  const timeReport = {
     render(el, params) {
       const s = Store.s, pk = Store.pk, ix = Store.ix(), R = Store.range();
       if (s6.pk !== pk) Object.assign(s6, { from: R.start, to: R.end, pk });
@@ -150,6 +150,19 @@
         t.o.pageSize = 50;
         t.render();
       });
+    },
+  };
+
+    /* ===== รายงานบันทึกเวลา + รายงานสถิติ รวมเป็นหน้าเดียว (สลับด้วยปุ่มด้านบน) ===== */
+  PL.Views.report = {
+    render(el, params) {
+      const sec = params && params.section === 'stats' ? 'stats' : 'time';
+      el.innerHTML = `<div class="card no-print" style="padding:10px 14px;margin-bottom:14px">${UI.seg('sec', [{ key: 'time', label: 'รายงานบันทึกเวลา' }, { key: 'stats', label: 'รายงานสถิติ' }], sec)}</div><div data-sub></div>`;
+      el.querySelector('[data-seg="sec"]').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-v]');
+        if (b && b.dataset.v !== sec) PL.App.go('report', b.dataset.v === 'stats' ? { section: 'stats' } : {});
+      });
+      (sec === 'stats' ? statsReport : timeReport).render(el.querySelector('[data-sub]'), params || {});
     },
   };
 
@@ -323,12 +336,12 @@
     },
   };
 
-  /* ================= 8. รายงานสถิติ (เดิม: รายงานขาด ลา มาสาย) ================= */
+  /* ================= รายงานสถิติ (ส่วนหนึ่งของรายงานบันทึกเวลา; เดิม: รายงานขาด ลา มาสาย) ================= */
   const s8 = { tab: 'attdetail', dept: '', q: '', type: '', st: '', hideOff: true };
-  PL.Views.absence = {
+  const statsReport = {
     render(el) {
       const s = Store.s, pk = Store.pk, ix = Store.ix();
-      const g0 = calcGate(el, 'absence', `<button class="btn" data-act="csv">${UI.icon('download', 16)} ส่งออก CSV</button><button class="btn" data-act="print">${UI.icon('printer', 16)} พิมพ์</button>`);
+      const g0 = calcGate(el, 'report', `<button class="btn" data-act="csv">${UI.icon('download', 16)} ส่งออก CSV</button><button class="btn" data-act="print">${UI.icon('printer', 16)} พิมพ์</button>`);
       if (!g0) return;
       const P = Store.P(), sm = E.summary(s, pk), T = sm.T;
       const LT = s.leaveTypes;
@@ -353,7 +366,7 @@
           ${LT.map((l) => `<div class="mini"><div class="m-label">${esc(l.name)}</div><div class="m-val">${U.num(T.leave[l.code] || 0, 1)}</div><div class="m-sub">วัน</div></div>`).join('')}
         </div>
         ${UI.tabs([{ key: 'attdetail', label: 'รายงานรายละเอียดการมาปฏิบัติงาน', icon: 'list' }, { key: 'attsummary', label: 'รายงานสรุปการมาปฏิบัติงาน', icon: 'users' }, { key: 'detail', label: 'รายละเอียดรายวัน', icon: 'list' }, { key: 'chart', label: 'วิเคราะห์', icon: 'bars' }], s8.tab)}
-        <div data-body></div>${UI.stepNav('absence')}`;
+        <div data-body></div>${UI.stepNav('report')}`;
       const body = el.querySelector('[data-body]');
       let table, csvCols;
 
@@ -529,4 +542,6 @@
       });
     },
   };
+  // ลิงก์เดิม #/absence
+  PL.Views.absence = { render: (el, params) => PL.Views.report.render(el, Object.assign({}, params, { section: 'stats' })) };
 })(window);

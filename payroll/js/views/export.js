@@ -1,4 +1,4 @@
-/* ขั้นตอนที่ 9: โอนผลบันทึกเวลาเพื่อคำนวณเงินเดือน (Export to Payroll) */
+/* ขั้นตอนที่ 8: โอนผลบันทึกเวลาเพื่อคำนวณเงินเดือน (Export to Payroll) */
 (function (g) {
   'use strict';
   const PL = g.PL, U = PL.U, E = PL.Engine, UI = PL.UI, Store = PL.Store;

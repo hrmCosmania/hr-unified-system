@@ -109,7 +109,7 @@
   PL.payBanner = (s, pk, ps) => {
     const run = ps.run;
     if (ps.key === 'NOTIME')
-      return UI.banner('info', `ยังไม่ได้รับผลบันทึกเวลารอบ ${U.fmtPeriod(pk)} — ต้องส่งผลบันทึกเวลาที่ขั้นตอนที่ 9 ก่อน จึงจะคำนวณเงินเดือนได้`, '<a class="btn sm primary" href="#/export">ไปขั้นตอนที่ 9</a>');
+      return UI.banner('info', `ยังไม่ได้รับผลบันทึกเวลารอบ ${U.fmtPeriod(pk)} — ต้องส่งผลบันทึกเวลาที่ขั้นตอนที่ 8 ก่อน จึงจะคำนวณเงินเดือนได้`, '<a class="btn sm primary" href="#/export">ไปขั้นตอนที่ 8</a>');
     if (ps.key === 'READY') return UI.banner('info', 'ได้รับผลบันทึกเวลาแล้ว — พร้อมคำนวณเงินเดือน');
     if (ps.key === 'STALE') return UI.banner('warn', `มีการเปลี่ยนแปลงหลังคำนวณเมื่อ ${U.fmtStamp(run.at)} (รายการประจำงวด ข้อมูลเงินเดือน หรือผลบันทึกเวลา) — กรุณาคำนวณใหม่`);
     if (ps.key === 'DRAFT') return UI.banner('warn', `คำนวณแล้วเมื่อ ${U.fmtStamp(run.at)} — ตรวจสอบแล้วกด <b>อนุมัติและปิดงวด</b>`);
@@ -373,7 +373,7 @@
       body.innerHTML = `<div class="grid"><div class="card span-6"><div class="card-head"><h3>${UI.icon('checkCircle', 18)} ตรวจสอบก่อนปิดงวด</h3></div><div class="checklist">${c.checks.map(row).join('')}</div></div>
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('info', 18)} หลักการคำนวณ</h3></div>
         <ul style="margin:0;padding-left:20px;line-height:1.8;color:var(--text-2);font-size:13.5px">
-          <li>เงินเดือน/ค่าแรงและ OT มาจากผลบันทึกเวลาที่ส่งในขั้นตอนที่ 9 (รายวัน = วันมาทำงาน + ลาที่ได้ค่าจ้าง + วันหยุดนักขัตฤกษ์)</li>
+          <li>เงินเดือน/ค่าแรงและ OT มาจากผลบันทึกเวลาที่ส่งในขั้นตอนที่ 8 (รายวัน = วันมาทำงาน + ลาที่ได้ค่าจ้าง + วันหยุดนักขัตฤกษ์)</li>
           <li>ประกันสังคม ${s0().ssoRate}% ของค่าจ้าง ฐานขั้นต่ำ ${U.num(s0().ssoMin)} สูงสุด ${U.num(s0().ssoMax)} บาท (สูงสุด ${U.num(Math.round((s0().ssoMax * s0().ssoRate) / 100))} บาท/เดือน) ไม่รวม OT และเงินได้ที่ไม่ได้ตั้งให้คิดประกันสังคม</li>
           <li>ภาษีหัก ณ ที่จ่าย: เงินได้แน่นอน × 12 คิดภาษีอัตราก้าวหน้า ÷ 12 · เงินได้ไม่แน่นอน (OT โบนัส คอมมิชชั่น) หักภาษีส่วนเพิ่มในเดือนที่จ่าย</li>
           <li>หักค่าใช้จ่าย 50% ไม่เกิน 100,000 · ลดหย่อนส่วนตัว 60,000 และค่าลดหย่อนตามข้อมูลพนักงาน</li>
@@ -384,7 +384,7 @@
     run() {
       const s = Store.s, pk = Store.pk;
       const ps = Pay.status(s, pk);
-      if (!ps.timeReady) return UI.toast('ยังไม่ได้รับผลบันทึกเวลา — ส่งที่ขั้นตอนที่ 9 ก่อน', 'warn');
+      if (!ps.timeReady) return UI.toast('ยังไม่ได้รับผลบันทึกเวลา — ส่งที่ขั้นตอนที่ 8 ก่อน', 'warn');
       if (ps.approved) return UI.toast('งวดนี้ปิดแล้ว', 'warn');
       const run = Pay.run(s, pk);
       Store.commit('คำนวณเงินเดือน', `${U.fmtPeriodShort(pk)}: ${run.rows.length} คน สุทธิ ${m2(run.totals.net)}`);

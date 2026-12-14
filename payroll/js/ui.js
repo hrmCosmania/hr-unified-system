@@ -229,7 +229,7 @@
         <div class="ph-left">
           <div class="ph-icon">${UI.icon(n.icon, 26)}</div>
           <div>
-            <div class="ph-kicker">${n.step ? `ขั้นตอนที่ ${n.step} / 9 · ` : ''}${esc(n.en)}</div>
+            <div class="ph-kicker">${n.step ? `ขั้นตอนที่ ${n.step} / 8 · ` : ''}${esc(n.en)}</div>
             <h1>${esc(n.th)}</h1>
             <div class="ph-sub">${n.desc || ''} <span class="ph-period">${UI.icon('calendar', 14)} รอบ ${U.fmtPeriod(pk)} (${U.fmtDate(R.start)} – ${U.fmtDate(R.end)})${PL.Store.isLocked() ? ` · ${UI.icon('lock', 13)} ล็อกแล้ว` : ''}</span></div>
           </div>

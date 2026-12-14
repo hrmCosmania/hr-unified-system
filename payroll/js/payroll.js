@@ -559,7 +559,7 @@
     const st = Pay.status(s, pk), run = st.run;
     const out = [];
     const add = (ok, level, label, detail, link) => out.push({ ok, level, label, detail, link });
-    add(st.timeReady || st.approved, 'error', 'ได้รับผลบันทึกเวลาแล้ว (ขั้นตอนที่ 9)', st.timeReady || st.approved ? 'ส่งและล็อกรอบแล้ว' : 'ยังไม่ได้ส่งผลบันทึกเวลา', 'export');
+    add(st.timeReady || st.approved, 'error', 'ได้รับผลบันทึกเวลาแล้ว (ขั้นตอนที่ 8)', st.timeReady || st.approved ? 'ส่งและล็อกรอบแล้ว' : 'ยังไม่ได้ส่งผลบันทึกเวลา', 'export');
     add(!!run && !st.stale, 'error', 'คำนวณเงินเดือนเป็นปัจจุบัน', !run ? 'ยังไม่ได้คำนวณ' : st.stale ? 'มีการเปลี่ยนแปลงหลังคำนวณ' : 'เป็นปัจจุบัน', 'payroll');
     if (run) {
       const neg = run.rows.filter((r) => r.net < 0);
