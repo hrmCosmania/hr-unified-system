@@ -15348,6 +15348,211 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   window.fmRenderHistory = renderHistory; window.FM_FORMS = FORMS;
 })();
 </script>
+<script id="registry-import-script">
+/* นำเข้าพนักงาน Excel รูปแบบ "รายงานทะเบียนพนักงาน-ข้อมูลพื้นฐาน" (2026-12-15)
+   ปุ่มเดิม ตั้งค่าองค์กร › นำเข้าพนักงาน Excel ทำงานเหมือนเดิม แล้วเพิ่ม 2 อย่างจากไฟล์เดียวกัน
+   1) ประวัติเพิ่มเติม (คำนำหน้า เพศ สัญชาติ ชื่อ ENG เลขบัตร ประกันสังคม วันที่บรรจุ รหัสลายนิ้วมือ ที่อยู่ ฯลฯ) → บันทึกในระบบ HR
+   2) ฐานเงินเดือน ประเภทรายวัน/รายเดือน ธนาคาร เลขบัญชี → ส่งเข้าระบบเงินเดือนผ่าน RPC plfl_emp_pay_save
+      (ระบบ HR ไม่เก็บตัวเลขเงินเดือน — อ่านจากไฟล์ ส่งต่อ แล้วทิ้ง ไม่เก็บใน DB / ไม่เขียนลง hr_db) */
+(function(){
+  'use strict';
+  var origImport = window.importEmployeesExcel, origApply = window.applyEmployeeImport;
+  if(typeof origImport !== 'function' || typeof origApply !== 'function') return;
+
+  function sq(v){ return String(v==null?'':v).replace(/[\s_\-.()\/]/g,'').toLowerCase(); }
+  function cl(v){ return String(v==null?'':v).trim(); }
+  function esc(s){ return escapeHtml(s); }
+  function toDate(v){
+    var t=cl(v); if(!t) return '';
+    var m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+    if(m){ var y=+m[3]; if(y>2400) y-=543; return y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2); }
+    m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    return m ? (+m[1]>2400?+m[1]-543:m[1])+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2) : '';
+  }
+  function money(v){ var n=Number(cl(v).replace(/[,฿\s]|บาท/g,'')); return isFinite(n)&&n>0 ? n : 0; }
+
+  /* หัวตาราง → ฟิลด์ (เทียบแบบขึ้นต้นด้วย เพราะบางหัวตารางยาว) */
+  var COLS = [
+    ['code',['รหัสพนักงาน']], ['titleName',['คำนำหน้าชื่อ']], ['nationality',['สัญชาติ']], ['gender',['เพศ']],
+    ['nickEn',['ชื่อเล่นen']], ['nameEn',['ชื่อนามสกุลen']], ['empType',['ประเภทพนักงาน']],
+    ['fingerprintCode',['รหัสลายนิ้วมือ']], ['regularDate',['วันที่บรรจุ']], ['contractEndDate',['วันที่หมดสัญญาจ้าง']],
+    ['idNumber',['เลขบัตรประจำตัวประชาชน']], ['statelessId',['เลขประจำตัวคนซึ่งไม่มีสัญชาติไทย']],
+    ['passportNo',['เลขหนังสือเดินทาง']], ['workPermitNo',['เลขใบอนุญาตทำงาน']], ['ssoNo',['เลขประจำตัวประกันสังคม']],
+    ['bank',['ธนาคาร']], ['acct',['เลขที่บัญชี']], ['address',['ที่อยู่ตามบัตร']], ['currentAddress',['ที่อยู่ปัจจุบัน']],
+    ['salary',['เงินเดือน']]
+  ];
+  function parseRegistry(aoa){
+    var hi=-1, i;
+    for(i=0;i<Math.min(aoa.length,15);i++){ if((aoa[i]||[]).some(function(c){ return sq(c)==='รหัสพนักงาน'; })){ hi=i; break; } }
+    if(hi<0) return null;
+    var idx={};
+    aoa[hi].forEach(function(h,c){
+      var n=sq(h); if(!n) return;
+      COLS.forEach(function(d){ if(idx[d[0]]==null && d[1].some(function(p){ return n===p || (p.length>8 && n.indexOf(p)===0); })) idx[d[0]]=c; });
+    });
+    if(idx.code==null) return null;
+    var out={}, hasPay=idx.salary!=null||idx.bank!=null||idx.acct!=null;
+    aoa.slice(hi+1).forEach(function(r){
+      function g(k){ return idx[k]==null ? '' : cl(r[idx[k]]); }
+      var code=g('code'); if(!code) return;
+      var ext={}, nm=g('nameEn');
+      ['titleName','nationality','gender','nickEn','fingerprintCode','idNumber','statelessId','passportNo','workPermitNo','ssoNo','address','currentAddress'].forEach(function(k){ var v=g(k); if(v) ext[k]=v; });
+      if(g('regularDate')) ext.regularDate=toDate(g('regularDate'));
+      if(g('contractEndDate')) ext.contractEndDate=toDate(g('contractEndDate'));
+      if(nm){ var p=nm.split(/\s+/); ext.nameEnFirst=p[0]; if(p.length>1) ext.nameEnLast=p.slice(1).join(' '); }
+      var et=g('empType'); if(et==='พนักงานรายเดือน'||et==='พนักงานเหมาจ่าย') ext.payType=et;
+      var sal=money(g('salary'));
+      out[code.toUpperCase()]={ code:code, ext:ext, pay:{ salary:sal, daily:/รายวัน/.test(et), bank:g('bank'), acct:g('acct') } };
+    });
+    return { rows:out, hasPay:hasPay };
+  }
+
+  var pending=null;   /* Promise ของไฟล์ที่กำลังอ่าน */
+  window.importEmployeesExcel=function(event){
+    var file=event&&event.target&&event.target.files&&event.target.files[0];
+    pending=null;
+    if(file && typeof XLSX!=='undefined'){
+      pending=new Promise(function(res){
+        var fr=new FileReader();
+        fr.onload=function(e){
+          try{
+            var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+            var aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false});
+            res(parseRegistry(aoa));
+          }catch(err){ console.warn('registry parse',err); res(null); }
+        };
+        fr.onerror=function(){ res(null); };
+        fr.readAsArrayBuffer(file);
+      });
+    }
+    return origImport.apply(this, arguments);
+  };
+
+  window.applyEmployeeImport=function(records, fileName){
+    var p=pending; pending=null;
+    var r=origApply.apply(this, arguments);
+    if(p) p.then(function(reg){ if(reg) afterImport(reg); });
+    return r;
+  };
+
+  function findEmp(code){
+    var u=cl(code).toUpperCase();
+    return (DB.employees||[]).find(function(e){ return cl(e.empCode).toUpperCase()===u; });
+  }
+
+  /* 1) ประวัติเพิ่มเติม → ระบบ HR */
+  function applyExt(reg){
+    var n=0, miss=0, fields=0;
+    Object.keys(reg.rows).forEach(function(k){
+      var rec=reg.rows[k], e=findEmp(rec.code);
+      if(!e){ miss++; return; }
+      var ch=[];
+      Object.keys(rec.ext).forEach(function(f){
+        var v=rec.ext[f]; if(v==null||v==='') return;
+        if(String(e[f]||'')===String(v)) return;
+        ch.push({field:f,from:e[f]||'',to:v}); e[f]=v;
+      });
+      if(ch.length){ n++; fields+=ch.length; e.updatedAt=new Date().toISOString(); if(window.hrdAudit) window.hrdAudit(e.empCode,ch,'นำเข้าจากทะเบียนพนักงาน Excel'); }
+    });
+    if(n) saveDB();
+    try{ refreshAllViews(); }catch(e){}
+    return {people:n, fields:fields, missing:miss};
+  }
+
+  /* 2) ฐานเงินเดือน/บัญชีธนาคาร → ระบบเงินเดือน */
+  function payList(reg){
+    return Object.keys(reg.rows).map(function(k){ return reg.rows[k]; }).filter(function(r){ return r.pay.salary>0||r.pay.bank||r.pay.acct; });
+  }
+  function closeM(){ var m=document.getElementById('regImpModal'); if(m) m.remove(); }
+  function afterImport(reg){
+    var ext=applyExt(reg), list=payList(reg), sum=(DB.meta&&DB.meta.lastEmployeeImport&&DB.meta.lastEmployeeImport.summary)||{};
+    try{ closeSharedModal(); }catch(e){}
+    closeM();
+    var d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
+    var def=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-01';
+    var withSal=list.filter(function(r){ return r.pay.salary>0; }).length, withBank=list.filter(function(r){ return r.pay.acct; }).length;
+    var m=document.createElement('div'); m.id='regImpModal'; m.className='modal-bg show';
+    m.innerHTML='<div class="modal" style="max-width:560px"><h3>ผลนำเข้าทะเบียนพนักงาน</h3>'
+      +'<div class="stat-list-item"><span>เพิ่มใหม่ / อัปเดต / ข้าม</span><span class="stat-count">'+(sum.added||0)+' / '+(sum.updated||0)+' / '+((sum.skipped||0)+(sum.duplicateName||0))+'</span></div>'
+      +'<div class="stat-list-item"><span>ประวัติเพิ่มเติมที่บันทึก (คน / ช่อง)</span><span class="stat-count">'+ext.people+' / '+ext.fields+'</span></div>'
+      +(list.length
+        ? '<h3 style="margin-top:16px">ส่งฐานเงินเดือนและบัญชีธนาคารเข้าระบบเงินเดือน</h3>'
+          +'<div class="stat-list-item"><span>พนักงานที่มีข้อมูลในไฟล์</span><span class="stat-count">'+list.length+' คน</span></div>'
+          +'<div class="stat-list-item"><span>มีเงินเดือน/ค่าแรง · มีเลขบัญชี</span><span class="stat-count">'+withSal+' · '+withBank+'</span></div>'
+          +'<label class="pl-f" style="display:block;margin:12px 0"><span>อัตราค่าจ้างมีผลตั้งแต่</span> <input type="date" id="regImpFrom" value="'+def+'"></label>'
+          +'<div class="clean-note">ช่องเงินเดือนเป็น 0/ว่าง = ไม่แก้ค่าเดิม · ตัวเลขเงินเดือนไม่ถูกเก็บในระบบ HR ส่งตรงเข้าระบบเงินเดือนและเก็บประวัติอัตราไว้ที่นั่น</div>'
+          +'<div id="regImpLog" style="max-height:200px;overflow:auto;font-size:13px;margin-top:10px"></div>'
+          +'<div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn-ghost" id="regImpSkip">ข้ามขั้นนี้</button><button class="btn-primary" id="regImpGo">ส่งเข้าระบบเงินเดือน</button></div>'
+        : '<div class="clean-note" style="margin-top:12px">ไฟล์นี้ไม่มีคอลัมน์เงินเดือน/บัญชีธนาคาร</div><div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn-primary" id="regImpSkip">ปิด</button></div>')
+      +'</div>';
+    document.body.appendChild(m);
+    document.getElementById('regImpSkip').onclick=closeM;
+    var go=document.getElementById('regImpGo');
+    if(go) go.onclick=function(){
+      var from=document.getElementById('regImpFrom').value;
+      if(!from){ alert('กรุณาระบุวันที่อัตราค่าจ้างมีผล'); return; }
+      if(!confirm('ส่งฐานเงินเดือน/บัญชีธนาคารของ '+list.length+' คน เข้าระบบเงินเดือน\nอัตราค่าจ้างมีผลตั้งแต่ '+from+'\nยืนยัน?')) return;
+      go.disabled=true; document.getElementById('regImpSkip').disabled=true;
+      pushPay(list, from, document.getElementById('regImpLog')).then(function(){ document.getElementById('regImpSkip').disabled=false; document.getElementById('regImpSkip').textContent='ปิด'; });
+    };
+  }
+
+  function rpc(name,args){ return supabaseClient.rpc(name,args).then(function(r){ if(r.error) throw new Error(r.error.message); return r.data||{}; }); }
+  function pushOne(rec, from){
+    var he=findEmp(rec.code), code=he?he.empCode:rec.code;
+    function load(){
+      return rpc('plfl_emp_pay',{p_code:code}).then(function(d){
+        if(d.denied) throw new Error('DENIED');
+        if(d.missing) return rpc('plfl_emp_add',{p_code:code}).then(function(a){
+          if(a.denied) throw new Error('DENIED');
+          if(!a.ok) throw new Error(a.inactive?'พนักงานไม่ Active ในระบบ HR':'เพิ่มเข้าระบบเงินเดือนไม่ได้');
+          return rpc('plfl_emp_pay',{p_code:code});
+        });
+        return d;
+      });
+    }
+    function attempt(retry){
+      return load().then(function(d){
+        var base=d.prof||{}, emp=d.emp||{}, p=rec.pay, patch={}, pp={}, pay=base.pay||{};
+        if(p.salary>0){
+          var t=p.daily?'D':'M', curT=emp.payType==='D'?'D':'M';
+          if(t!==curT){ patch.emp={payType:t}; patch.empBase={payType:cl(emp.payType)}; }
+          if(p.salary!==(+base.salary||0) || patch.emp){ patch.salary=p.salary; patch.rateFrom=from; patch.note='นำเข้าจากทะเบียนพนักงาน Excel'; }
+        }
+        if(p.bank && p.bank!==cl(pay.bank)) pp.bank=p.bank;
+        if(p.acct && p.acct!==cl(pay.acct)) pp.acct=p.acct;
+        if(Object.keys(pp).length) patch.pay=pp;
+        if(!Object.keys(patch).length) return 'same';
+        return rpc('plfl_emp_pay_save',{p_code:code,p_base:base,p_patch:patch}).then(function(x){
+          if(x.denied||x.denied_emp) throw new Error('DENIED');
+          if(x.conflict){ if(retry) return attempt(false); throw new Error('มีคนแก้ข้อมูลระหว่างนำเข้า'); }
+          if(x.missing) throw new Error('ไม่พบในระบบเงินเดือน');
+          return x.unchanged ? 'same' : 'ok';
+        });
+      });
+    }
+    return attempt(true);
+  }
+  function pushPay(list, from, logEl){
+    var ok=0, same=0, bad=[], i=0, stopped=false;
+    function line(t){ logEl.insertAdjacentHTML('beforeend','<div>'+esc(t)+'</div>'); logEl.scrollTop=logEl.scrollHeight; }
+    function next(){
+      if(i>=list.length||stopped) return Promise.resolve();
+      var rec=list[i++];
+      return pushOne(rec, from).then(function(res){ if(res==='ok') ok++; else same++; })
+        .catch(function(e){
+          if(e&&e.message==='DENIED'){ stopped=true; line('⛔ บัญชีนี้ไม่มีสิทธิ์แก้ข้อมูลเงินเดือน (ต้องเป็นผู้ดูแลระบบ/HR) — หยุดการนำเข้า'); return; }
+          bad.push(rec.code); line('⚠️ '+rec.code+': '+(e&&e.message||e));
+        })
+        .then(function(){ if(i%10===0) line('… '+i+' / '+list.length); return next(); });
+    }
+    return next().then(function(){
+      line('เสร็จสิ้น — บันทึกใหม่/แก้ '+ok+' คน · ไม่มีอะไรเปลี่ยน '+same+' คน · ไม่สำเร็จ '+bad.length+' คน'+(stopped?' · หยุดกลางคัน':''));
+      if(ok) line('งวดที่ยังไม่ปิดในระบบเงินเดือนต้องกดคำนวณใหม่');
+    });
+  }
+})();
+</script>
 <script src="/shared/emp-search.js"></script>
 </body>
 </html>
