@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Camera, CalendarDays, ClipboardEdit, Clock, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
+import { AlertTriangle, Camera, CalendarDays, ChevronLeft, ChevronRight, ClipboardEdit, Clock, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
 import type { Ctx } from "../App";
-import { api, friendly } from "../lib/api";
+import { api, friendly, type History } from "../lib/api";
 import {
-  addDays, dayIssue, dayStatus, dayTimes, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, type Me,
+  addDays, dayIssue, dayStatus, dayTimes, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, daysBetween, periodOf, periodRange, shiftPeriod, TH_MONTH, type Me,
 } from "../lib/logic";
 import { compressImage } from "../lib/photo";
 import { Header, Sheet, useToast } from "../ui";
@@ -90,9 +90,9 @@ export function usePunch(ctx: Ctx) {
 }
 
 /* รายละเอียดของวัน + ทางลัดแก้เวลา / ยื่นลาย้อนหลัง โดยเติมวันที่ให้ */
-function DaySheet({ ctx, day, onClose }: { ctx: Ctx; day: string; onClose: () => void }) {
-  const { me } = ctx;
-  const st = dayStatus(me, day), list = punchesOn(me, day), issue = dayIssue(me, day);
+function DaySheet({ ctx, day, onClose, view }: { ctx: Ctx; day: string; onClose: () => void; view?: Me }) {
+  const { me } = ctx, v = view ?? me;
+  const st = dayStatus(v, day), list = punchesOn(v, day), issue = dayIssue(v, day);
   const open = (kind: "ADJ" | "LEAVE") => { onClose(); ctx.go("leave", { new: kind, date: day }); };
   return (
     <Sheet title={thDateLong(day)} onClose={onClose}>
@@ -102,7 +102,7 @@ function DaySheet({ ctx, day, onClose }: { ctx: Ctx; day: string; onClose: () =>
         {list.length ? list.map((p, i) => (
           <div key={i} className="flex items-center justify-between border-b border-line pb-2"><b className="tabular-nums">{p.t.slice(11)} น.</b><span className="text-xs text-ink-3">{p.src === "app" ? p.dv || "แอพพนักงาน" : p.dv || "เครื่องสแกน"}</span></div>
         )) : <p className="text-ink-3">ไม่มีบันทึกเวลา</p>}
-        {lockedOn(me, day) ? <p className="rounded-2xl bg-canvas p-3 text-ink-3">รอบเงินเดือนของวันนี้ปิดแล้ว แก้เวลาหรือยื่นลาผ่านแอพไม่ได้ — ติดต่อฝ่ายบุคคล</p> : (
+        {lockedOn(me, day) || day < addDays(me.today, -90) ? <p className="rounded-2xl bg-canvas p-3 text-ink-3">{lockedOn(me, day) ? "รอบเงินเดือนของวันนี้ปิดแล้ว" : "เกิน 90 วันแล้ว"} แก้เวลาหรือยื่นลาผ่านแอพไม่ได้ — ติดต่อฝ่ายบุคคล</p> : (
           <div className={`grid gap-2 ${isWork(st.shift) ? "grid-cols-2" : ""}`}>
             <button className="btn btn-primary" onClick={() => open("ADJ")}><ClipboardEdit size={18} />แก้ไขเวลา</button>
             {isWork(st.shift) && <button className="btn btn-ghost" onClick={() => open("LEAVE")}><CalendarDays size={18} />ยื่นใบลา</button>}
@@ -170,8 +170,29 @@ export function Attendance(ctx: Ctx) {
   const [day, setDay] = useState<string | null>(null);
   const monday = addDays(me.today, -((dow(me.today) + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const history = Array.from({ length: 31 }, (_, i) => addDays(me.today, -i - 1)).filter((d) => d >= addDays(me.today, -60));
-  const sum = history.slice(0, 30).reduce((a, d) => { const s = dayStatus(me, d).status; a[s] = (a[s] || 0) + 1; return a; }, {} as Record<string, number>);
+
+  /* ประวัติแสดงทีละรอบเงินเดือน · back = ย้อนหลังกี่รอบ (0 = รอบปัจจุบัน) */
+  const [back, setBack] = useState(0);
+  const pk = shiftPeriod(periodOf(me.today, me.cutoff), -back);
+  const range = periodRange(pk, me.cutoff);
+  const hired = me.emp?.start || me.startDate;
+  const canBack = back < 12 && (!hired || range.start > hired);
+  // me() ส่งเวลาสแกนย้อนหลัง 62 วัน รอบที่เก่ากว่านั้นต้องขอเพิ่ม
+  const old = range.start < addDays(me.today, -62);
+  const [loaded, setLoaded] = useState<Record<string, History | string>>({});
+  const extra = loaded[pk];
+  useEffect(() => {
+    if (!old || typeof extra === "object") return;
+    let live = true;
+    api.history(pk).then((h) => live && setLoaded((x) => ({ ...x, [pk]: h })))
+      .catch((e) => live && setLoaded((x) => ({ ...x, [pk]: /ess_history/.test(friendly(e)) ? "ยังดูย้อนหลังรอบนี้ไม่ได้" : friendly(e) })));
+    return () => { live = false; };
+  }, [pk, old]);
+  const view: Me = old && typeof extra === "object" ? { ...me, punches: extra.punches, roster: { ...me.roster, ...extra.roster } } : me;
+  const waiting = old && typeof extra !== "object";
+  const history = waiting ? [] : daysBetween(range.start, range.end < me.today ? range.end : me.today).reverse();
+  const sum = history.reduce((a, d) => { const s = dayStatus(view, d).status; a[s] = (a[s] || 0) + 1; return a; }, {} as Record<string, number>);
+  const shown = history.filter((d) => dayStatus(view, d).status !== "off" || dayTimes(view, d).in);
 
   return (
     <>
@@ -215,16 +236,25 @@ export function Attendance(ctx: Ctx) {
         <section className="card p-5">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="font-display font-semibold">ประวัติการลงเวลา</h2>
-            <span className="text-xs text-ink-3">30 วัน · สาย {sum.late || 0} · ขาดเวลา {sum.absent || 0}</span>
+            {!waiting && <span className="text-xs text-ink-3">สาย {sum.late || 0} · ขาดเวลา {sum.absent || 0}</span>}
           </div>
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-canvas p-1.5">
+            <button aria-label="รอบก่อนหน้า" className="rounded-xl p-2 text-brand-600 hover:bg-white disabled:opacity-30" disabled={!canBack} onClick={() => setBack(back + 1)}><ChevronLeft size={18} /></button>
+            <div className="text-center">
+              <div className="text-sm font-semibold">{thDate(range.start, range.start.slice(0, 4) !== range.end.slice(0, 4))} – {thDate(range.end)}</div>
+              <div className="text-[11px] text-ink-3">{back === 0 ? "รอบปัจจุบัน" : `ย้อนหลัง ${back} รอบ`}</div>
+            </div>
+            <button aria-label="รอบถัดไป" className="rounded-xl p-2 text-brand-600 hover:bg-white disabled:opacity-30" disabled={back === 0} onClick={() => setBack(back - 1)}><ChevronRight size={18} /></button>
+          </div>
+          {waiting && <p className="py-4 text-center text-sm text-ink-3">{typeof extra === "string" ? extra : "กำลังโหลด…"}</p>}
+          {!waiting && !shown.length && <p className="py-4 text-center text-sm text-ink-3">ไม่มีประวัติในรอบนี้</p>}
           <ul className="divide-y divide-line">
-            {history.slice(0, 30).map((d) => {
-              const st = dayStatus(me, d), io = dayTimes(me, d), issue = dayIssue(me, d);
-              if (st.status === "off" && !io.in) return null;
+            {shown.map((d) => {
+              const st = dayStatus(view, d), io = dayTimes(view, d), issue = dayIssue(view, d);
               return (
                 <li key={d}>
                   <button className={`flex w-full items-center gap-3 py-2.5 text-left ${issue && !issue.waiting ? "-mx-2 rounded-xl bg-rose-50 px-2" : ""}`} style={issue && !issue.waiting ? { width: "calc(100% + 1rem)" } : undefined} onClick={() => setDay(d)}>
-                    <div className="w-12 shrink-0 text-center"><div className="text-[11px] text-ink-3">{TH_DOW_S[dow(d)]}</div><div className="font-semibold">{+d.slice(8)}</div></div>
+                    <div className="w-12 shrink-0 text-center"><div className="text-[11px] text-ink-3">{TH_DOW_S[dow(d)]}</div><div className="font-semibold">{+d.slice(8)}</div><div className="text-[10px] text-ink-3">{TH_MONTH[+d.slice(5, 7) - 1]}</div></div>
                     <div className="flex flex-1 gap-4 text-sm tabular-nums">
                       <span className="inline-flex items-center gap-1"><LogIn size={14} className="text-leaf-600" />{io.in ?? "--:--"}</span>
                       <span className="inline-flex items-center gap-1"><LogOut size={14} className="text-brand-600" />{io.out ?? "--:--"}</span>
@@ -239,7 +269,7 @@ export function Attendance(ctx: Ctx) {
         </section>
       </main>
 
-      {day && <DaySheet ctx={ctx} day={day} onClose={() => setDay(null)} />}
+      {day && <DaySheet ctx={ctx} day={day} view={view} onClose={() => setDay(null)} />}
     </>
   );
 }

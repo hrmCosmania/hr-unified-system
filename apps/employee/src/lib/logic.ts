@@ -55,6 +55,22 @@ export const periodOf = (d: string, cutoff: number) => {
   return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
 };
 
+/** ช่วงวันที่ของรอบเงินเดือน "YYYY-MM" เช่น ตัดวันที่ 25 → 26 เดือนก่อน ถึง 25 เดือนนั้น (cutoff 0 = เต็มเดือนปฏิทิน) */
+export function periodRange(pk: string, cutoff: number) {
+  const first = pk + "-01", last = addDays(shiftPeriod(pk, 1) + "-01", -1);
+  if (!cutoff) return { start: first, end: last };
+  const prevEnd = addDays(first, -1);
+  return {
+    start: +prevEnd.slice(8) > cutoff ? addDays(shiftPeriod(pk, -1) + "-01", cutoff) : first,
+    end: cutoff < +last.slice(8) ? addDays(first, cutoff - 1) : last,
+  };
+}
+/** เลื่อนรอบไป k เดือน (ลบ = ย้อนหลัง) */
+export function shiftPeriod(pk: string, k: number) {
+  const n = +pk.slice(0, 4) * 12 + +pk.slice(5, 7) - 1 + k;
+  return `${Math.floor(n / 12)}-${pad((n % 12) + 1)}`;
+}
+
 /* ---------- กะของแต่ละวัน: ตารางกะที่ประกาศ ถ้าไม่มีใช้รูปแบบวันทำงาน (E.patternCode) ---------- */
 export function dayCode(me: Pick<Me, "roster" | "shifts" | "holidays" | "emp">, d: string): string {
   if (me.roster[d]) return me.roster[d];

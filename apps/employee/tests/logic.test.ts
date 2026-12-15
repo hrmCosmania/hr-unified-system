@@ -82,5 +82,12 @@ ok(Math.round(L.distance({ lat: 13.7563, lng: 100.5018 }, { lat: 13.76, lng: 100
   ok(L.dayIssue(me([]), "2026-12-15") === null && L.dayIssue(me([]), "2026-12-13") === null, "issue: today and weekend not flagged");
 }
 
+// รอบตัดเงินเดือน 26–25
+ok(JSON.stringify(L.periodRange("2026-12", 25)) === '{"start":"2026-11-26","end":"2026-12-25"}', "period Dec");
+ok(JSON.stringify(L.periodRange("2027-01", 25)) === '{"start":"2026-12-26","end":"2027-01-25"}', "period across year");
+ok(JSON.stringify(L.periodRange("2027-03", 0)) === '{"start":"2027-03-01","end":"2027-03-31"}', "calendar month");
+ok(L.shiftPeriod("2027-01", -1) === "2026-12" && L.shiftPeriod("2026-12", 1) === "2027-01", "shift period");
+for (const c of [0, 20, 25, 28, 30]) ok(L.daysBetween("2026-11-01", "2027-04-30").every((d) => { const r = L.periodRange(L.periodOf(d, c), c); return d >= r.start && d <= r.end; }), "periodRange matches periodOf " + c);
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

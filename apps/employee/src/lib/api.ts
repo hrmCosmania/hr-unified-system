@@ -11,6 +11,7 @@ const EMAIL_DOMAIN = "@appraisal.local";
 const BUCKET = "ess-attachments";
 export const DEMO = typeof location !== "undefined" && /[?&]demo=1\b/.test(location.search);
 
+export interface History { punches: Punch[]; roster: Record<string, string> }
 export interface PunchResult { weak?: boolean; needPhoto?: boolean; acc?: number; max?: number; ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number; anywhere?: boolean }
 export interface Team { members: { code: string; name: string; nick?: string; position?: string }[]; requests: Req[] }
 export interface Api {
@@ -20,6 +21,8 @@ export interface Api {
   account(): Promise<{ code: string; name: string; must_change: boolean }>;
   changePassword(password: string): Promise<void>;
   me(): Promise<Me>;
+  /** เวลาสแกนและตารางกะของรอบเงินเดือนเก่า (ที่เกินช่วงซึ่ง me() ส่งมา) */
+  history(pk: string): Promise<History>;
   punch(lat: number, lng: number, acc: number, photo?: string): Promise<PunchResult>;
   request(kind: ReqKind, data: Record<string, unknown>): Promise<Req>;
   cancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
@@ -63,6 +66,7 @@ function realApi(): Api {
       if (!(await rpc<boolean>("appr_password_changed"))) throw new Error("ระบบยังไม่พบการเปลี่ยนรหัสผ่าน กรุณาลองอีกครั้ง");
     },
     me: async () => ({ ...(await rpc<Me>("ess_me")), clientAt: Date.now() }),
+    history: (pk) => rpc<History>("ess_history", { p_pk: pk }),
     punch: (lat, lng, acc, photo) => rpc<PunchResult>("ess_punch", photo ? { p_lat: lat, p_lng: lng, p_acc: acc, p_photo: photo } : { p_lat: lat, p_lng: lng, p_acc: acc }),
     request: async (kind, data) => (await rpc<{ request: Req }>("ess_request", { p_kind: kind, p_data: data })).request,
     cancel: (id) => rpc("ess_cancel", { p_id: id }),
@@ -123,7 +127,7 @@ function demoApi(): Api {
     shifts: [{ code: "O", name: "กะสำนักงาน", type: "WORK", start: "08:30", end: "17:30", brS: "12:00", brE: "13:00", grace: 10 }, { code: "OFF", name: "วันหยุด", type: "OFF" }, { code: "HOL", name: "วันหยุดนักขัตฤกษ์", type: "HOLIDAY" }],
     holidays: [{ date: today.slice(0, 4) + "-12-31", name: "วันสิ้นปี" }],
     leaveTypes: [{ code: "VACATION", name: "ลาพักร้อน", quota: 6 }, { code: "PERSONAL", name: "ลากิจ", quota: 6 }, { code: "SICK", name: "ลาป่วย", quota: 30 }, { code: "UNPAID", name: "ลาไม่รับค่าจ้าง", quota: 0 }],
-    cutoff: 0, sites: [{ name: "สำนักงานใหญ่", lat: 13.7563, lng: 100.5018, radius: 200 }], roster: {}, punches,
+    cutoff: 25, sites: [{ name: "สำนักงานใหญ่", lat: 13.7563, lng: 100.5018, radius: 200 }], roster: {}, punches,
     anywhere: /[?&]anywhere\b/.test(location.search),
     requests: [
       mk({ id: "LV-0002", leaveType: "VACATION", date: addDays(today, 12), dateTo: addDays(today, 13), reason: "พักผ่อนกับครอบครัว" }),
@@ -150,6 +154,7 @@ function demoApi(): Api {
     account: () => wait({ code: me.code, name: me.name, must_change: false }),
     async changePassword() { await wait(0); },
     me: () => { me.pendingApprovals = team.requests.filter((r) => r.status === "PENDING").length; me.now = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19); return wait(me).then((m) => ({ ...m, clientAt: Date.now() })); },
+    history: () => wait({ punches: [], roster: {} }),
     async punch(lat, lng) {
       await wait(0);
       const near = Math.abs(lat - 13.7563) < 0.002 && Math.abs(lng - 100.5018) < 0.002;
