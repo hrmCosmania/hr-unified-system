@@ -40,6 +40,13 @@ function mini() {
   s.requests.push({ id: 'OT-1', kind: 'OT', e: 'E1', date: '2026-10-02', otStart: '2026-10-02 17:00', otEnd: '2026-10-02 19:00', status: 'APPROVED' });
   s.requests.push({ id: 'LV-1', kind: 'LEAVE', e: 'E1', date: '2026-10-06', dateTo: '2026-10-06', part: 'AM', leaveType: 'SICK', status: 'APPROVED' });
   s.requests.push({ id: 'OT-2', kind: 'OT', e: 'E1', date: '2026-10-04', otStart: '2026-10-04 08:00', otEnd: '2026-10-04 17:00', status: 'APPROVED' });
+  // ลาเป็นชั่วโมง: 7 ต.ค. ลา 08:00–11:00 (3 ชม.) มา 11:02 · 8 ต.ค. ลา 11:00–14:00 คร่อมพักเที่ยง (นับ 2 ชม.) มาปกติ · 9 ต.ค. ลา 15:00–17:00 กลับ 15:00
+  P('A1', '2026-10-07 11:02'); P('A1', '2026-10-07 17:01');
+  P('A1', '2026-10-08 07:58'); P('A1', '2026-10-08 17:02');
+  P('A1', '2026-10-09 07:59'); P('A1', '2026-10-09 15:00');
+  s.requests.push({ id: 'LV-H1', kind: 'LEAVE', e: 'E1', date: '2026-10-07', dateTo: '2026-10-07', part: 'HOUR', lvStart: '08:00', lvEnd: '11:00', leaveType: 'UNPAID', status: 'APPROVED' });
+  s.requests.push({ id: 'LV-H2', kind: 'LEAVE', e: 'E1', date: '2026-10-08', dateTo: '2026-10-08', part: 'HOUR', lvStart: '11:00', lvEnd: '14:00', leaveType: 'UNPAID', status: 'APPROVED' });
+  s.requests.push({ id: 'LV-H3', kind: 'LEAVE', e: 'E1', date: '2026-10-09', dateTo: '2026-10-09', part: 'HOUR', lvStart: '15:00', lvEnd: '17:00', leaveType: 'UNPAID', status: 'APPROVED' });
   // E2 กะดึก: 1 ต.ค. 19:55 → 2 ต.ค. 05:02 ; 2 ต.ค. 20:10 → 3 ต.ค. 05:00
   P('2', '2026-10-01 19:55'); P('2', '2026-10-02 05:02');
   P('2', '2026-10-02 20:10'); P('2', '2026-10-03 05:00');
@@ -54,6 +61,16 @@ t('late 20 + OT 120 approved', () => { const r = get('E1', '2026-10-02'); assert
 t('missing out → incomplete', () => { const r = get('E1', '2026-10-03'); assert.strictEqual(r.st, 'INCOMPLETE'); assert.strictEqual(r.inc, 'OUT'); });
 t('no punches → absent', () => { const r = get('E1', '2026-10-05'); assert.strictEqual(r.st, 'ABSENT'); assert.strictEqual(r.absent, 1); });
 t('half-day AM leave, late after 13:00', () => { const r = get('E1', '2026-10-06'); assert.strictEqual(r.leave, 0.5); assert.strictEqual(r.late, 10); assert.strictEqual(r.absent, 0); });
+t('hourly leave at start of shift: 3h = 0.375 day, arriving after the leave is not late', () => { const r = get('E1', '2026-10-07'); assert.strictEqual(r.leave, 0.375); assert.strictEqual(r.lt, 'UNPAID'); assert.strictEqual(r.late, 0); assert.strictEqual(r.absent, 0); });
+t('hourly leave across lunch break counts only working hours (2h = 0.25)', () => { const r = get('E1', '2026-10-08'); assert.strictEqual(r.leave, 0.25); assert.strictEqual(r.late, 0); assert.strictEqual(r.early, 0); });
+t('hourly leave at end of shift: leaving at start of leave is not early', () => { const r = get('E1', '2026-10-09'); assert.strictEqual(r.leave, 0.25); assert.strictEqual(r.early, 0); });
+t('leaveDays for hourly leave (E.leaveDays) matches the calc', () => {
+  const ix = E.idx(s);
+  assert.strictEqual(E.leaveDays(s, s.requests.find((x) => x.id === 'LV-H1'), ix), 0.375);
+  assert.strictEqual(E.leaveDays(s, s.requests.find((x) => x.id === 'LV-H2'), ix), 0.25);
+  const sm = E.summary(s, '2026-10').emps.E1;
+  assert.ok(Math.abs(sm.leave.UNPAID - 0.875) < 1e-9, 'unpaid leave total ' + sm.leave.UNPAID);
+});
 t('holiday work monthly → OT1 8h', () => { const r = get('E1', '2026-10-04'); assert.strictEqual(r.st, 'HOLIDAY_WORK'); assert.strictEqual(r.ot1, 480); assert.strictEqual(r.ot3, 0); });
 t('night shift crosses midnight', () => { const r = get('E2', '2026-10-01'); assert.strictEqual(r.st, 'NORMAL'); assert.strictEqual(U.clock(r.out), '05:02'); });
 t('night shift late 10', () => { const r = get('E2', '2026-10-02'); assert.strictEqual(r.late, 10); assert.strictEqual(r.st, 'LATE'); });

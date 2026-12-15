@@ -18,7 +18,9 @@
       if (kind === 'LEAVE') {
         fields = `
           <label class="field"><span class="lbl req">ประเภทการลา</span><select class="input" name="leaveType">${s.leaveTypes.map((l) => `<option value="${l.code}" ${(x.leaveType || pre.leaveType) === l.code ? 'selected' : ''}>${esc(l.name)}${l.paid ? '' : ' (ไม่รับค่าจ้าง)'}</option>`).join('')}</select></label>
-          <label class="field"><span class="lbl">ช่วงเวลา</span><select class="input" name="part">${Object.entries(E.LEAVE_PART).map(([k, l]) => `<option value="${k}" ${(x.part || pre.part) === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="hint">ครึ่งวันใช้ได้เมื่อลาวันเดียว</span></label>
+          <label class="field"><span class="lbl">ช่วงเวลา</span><select class="input" name="part">${Object.entries(E.LEAVE_PART).map(([k, l]) => `<option value="${k}" ${(x.part || pre.part) === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="hint">ครึ่งวัน/เป็นชั่วโมง ใช้ได้เมื่อลาวันเดียว</span></label>
+          <label class="field" data-hr><span class="lbl req">ลาตั้งแต่เวลา</span><input class="input" type="time" name="lvStart" value="${v('lvStart', '')}"></label>
+          <label class="field" data-hr><span class="lbl req">ถึงเวลา</span><input class="input" type="time" name="lvEnd" value="${v('lvEnd', '')}"></label>
           <label class="field"><span class="lbl req">ตั้งแต่วันที่</span><input class="input" type="date" name="date" value="${v('date', R.start)}"></label>
           <label class="field"><span class="lbl req">ถึงวันที่</span><input class="input" type="date" name="dateTo" value="${v('dateTo', x.date || pre.date || R.start)}"></label>
           <div class="full" data-info></div>`;
@@ -84,14 +86,15 @@
           const single = $('date').value && $('date').value === $('dateTo').value;
           $('part').disabled = !single;
           if (!single) $('part').value = 'FULL';
+          m.el.querySelectorAll('[data-hr]').forEach((el) => (el.style.display = $('part').value === 'HOUR' ? '' : 'none'));
           if (o && $('dateTo').value >= $('date').value) {
             const lt = ix.leaveTypes[$('leaveType').value];
-            const tmp = { e: o.emp.id, date: $('date').value, dateTo: $('dateTo').value, part: $('part').value, kind: 'LEAVE' };
+            const tmp = { e: o.emp.id, date: $('date').value, dateTo: $('dateTo').value, part: $('part').value, lvStart: $('lvStart').value, lvEnd: $('lvEnd').value, kind: 'LEAVE' };
             const days = E.leaveDays(s, tmp, ix);
             const used = E.leaveUsed(s, o.emp.id, $('date').value.slice(0, 4), lt.code, x.id);
             const quota = E.leaveQuota(lt, o.emp, $('date').value.slice(0, 4)) || 0;
             const over = quota && used + days > quota;
-            info.innerHTML = UI.banner(over ? 'warn' : 'info', `ลา <b>${U.num(days, days % 1 ? 1 : 0)}</b> ${lt.calendar ? 'วัน (นับรวมวันหยุด)' : 'วันทำงาน'} · ${esc(lt.name)} ปี ${+$('date').value.slice(0, 4) + 543}: ใช้ไปแล้ว ${U.num(used, used % 1 ? 1 : 0)}${quota ? ` / สิทธิ์ ${quota} วัน (คงเหลือ ${U.num(Math.max(0, quota - used), 1)})` : ' วัน'}${over ? ' — <b>เกินสิทธิ์</b>' : ''}`);
+            info.innerHTML = UI.banner(over ? 'warn' : 'info', `ลา <b>${U.num(days, days % 1 ? 2 : 0)}</b> ${lt.calendar ? 'วัน (นับรวมวันหยุด)' : 'วันทำงาน'} · ${esc(lt.name)} ปี ${+$('date').value.slice(0, 4) + 543}: ใช้ไปแล้ว ${U.num(used, used % 1 ? 1 : 0)}${quota ? ` / สิทธิ์ ${quota} วัน (คงเหลือ ${U.num(Math.max(0, quota - used), 1)})` : ' วัน'}${over ? ' — <b>เกินสิทธิ์</b>' : ''}`);
           } else info.innerHTML = '';
         } else if (kind === 'OT') {
           if (o && sh && !$('start').value && !existing) {
@@ -146,7 +149,11 @@
         if (kind === 'LEAVE') {
           if (!f.dateTo || f.dateTo < f.date) return UI.toast('วันที่สิ้นสุดต้องไม่น้อยกว่าวันเริ่มลา', 'warn');
           Object.assign(upd, { dateTo: f.dateTo, leaveType: f.leaveType, part: f.date === f.dateTo ? f.part || 'FULL' : 'FULL' });
-          if (!E.leaveDays(s, { ...upd, kind }, ix)) return UI.toast('ช่วงที่ลาไม่มีวันทำงานตามกะ', 'warn');
+          if (upd.part === 'HOUR') {
+            if (!f.lvStart || !f.lvEnd) return UI.toast('กรุณาระบุเวลาที่ลา (ตั้งแต่–ถึง)', 'warn');
+            Object.assign(upd, { lvStart: f.lvStart, lvEnd: f.lvEnd });
+          } else { delete r.lvStart; delete r.lvEnd; }
+          if (!E.leaveDays(s, { ...upd, kind }, ix)) return UI.toast(upd.part === 'HOUR' ? 'ช่วงเวลาที่ลาไม่ตรงกับเวลาทำงานของกะ' : 'ช่วงที่ลาไม่มีวันทำงานตามกะ', 'warn');
         } else if (kind === 'OT') {
           if (!f.start || !f.end) return UI.toast('กรุณาระบุเวลาเริ่มและสิ้นสุด OT', 'warn');
           const a = `${f.date} ${f.start}`;
@@ -242,8 +249,8 @@
         LEAVE: [
           { key: 'leaveType', label: 'ประเภท', render: (r) => esc((ix.leaveTypes[r.leaveType] || {}).name || r.leaveType) },
           { key: 'date', label: 'วันที่ลา', render: (r) => `<span class="nowrap">${U.fmtDate(r.date)}${r.dateTo && r.dateTo !== r.date ? ' – ' + U.fmtDate(r.dateTo) : ''}</span>` },
-          { key: 'part', label: 'ช่วง', render: (r) => esc(E.LEAVE_PART[r.part || 'FULL']) },
-          { key: 'days', label: 'วัน', align: 'r', sv: (r) => E.leaveDays(s, r, ix), render: (r) => U.num(E.leaveDays(s, r, ix), 1) },
+          { key: 'part', label: 'ช่วง', render: (r) => esc(r.part === 'HOUR' ? `${r.lvStart || ''}–${r.lvEnd || ''}` : E.LEAVE_PART[r.part || 'FULL']) },
+          { key: 'days', label: 'วัน', align: 'r', sv: (r) => E.leaveDays(s, r, ix), render: (r) => U.num(E.leaveDays(s, r, ix), 2) },
         ],
         OT: [
           { key: 'date', label: 'วันที่', render: (r) => `<span class="nowrap">${U.fmtDay(r.date)}</span>` },

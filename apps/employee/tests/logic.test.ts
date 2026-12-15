@@ -106,5 +106,19 @@ for (const c of [0, 20, 25, 28, 30]) ok(L.daysBetween("2026-11-01", "2027-04-30"
   ok(L.tierQuota(vac, undefined, 2027) === null && E.leaveQuota(mat, { start: "2020-01-01" }, 2027) === 98, "ไม่มี tiers/ไม่รู้วันเริ่มงาน ใช้สิทธิ์ตายตัว");
 }
 
+{
+  // ลาเป็นชั่วโมง: แอพพนักงานต้องนับเท่ากับแอพเงินเดือน (ไม่นับเวลาพัก, ตัดเฉพาะส่วนที่อยู่ในกะ)
+  const d = "2026-12-10";
+  const emp = { id: "EH", code: "H1", name: "ช", shift: "O", payType: "M", salary: 20000, active: true };
+  const st: any = { ...s, settings: { hoursPerDay: 8 }, employees: [emp], roster: { ["EH|" + d]: "O" } };
+  const ix = E.idx(st);
+  const me: any = { roster: { [d]: "O" }, shifts };
+  for (const [a, b, want] of [["08:30", "11:30", 3 / 8], ["11:00", "14:00", 2 / 8], ["15:30", "17:30", 2 / 8], ["06:00", "09:30", 1 / 8], ["12:00", "13:00", 0], ["08:30", "17:30", 1]] as const) {
+    const r = { e: "EH", date: d, dateTo: d, part: "HOUR", lvStart: a, lvEnd: b, kind: "LEAVE" };
+    ok(Math.abs(E.leaveDays(st, r, ix) - want) < 1e-9, `payroll ลา ${a}-${b} = ${want}`);
+    ok(Math.abs(L.leaveDays(me, r as any) - want) < 1e-9, `ESS ลา ${a}-${b} = ${want}`);
+  }
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

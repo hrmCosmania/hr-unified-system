@@ -312,7 +312,8 @@
     pnd1(body, run) {
       const s = Store.s, S = s.pay.settings;
       const rows = run.rows.filter((r) => r.taxIncome > 0 && (!st.taxOnly || r.tax > 0)).map((r, i) => ({ ...r, no: i + 1, ...splitName(r.name) }));
-      body.innerHTML = `<div class="card">${this.head('ใบแนบ ภ.ง.ด.1 — ภาษีเงินได้หัก ณ ที่จ่าย (มาตรา 40(1))', [
+      const taxOff = !Pay.taxOn(S, run.payDate.slice(0, 7)) ? UI.banner('info', `งวดนี้บริษัท<b>ไม่หักภาษี ณ ที่จ่าย</b> (ตั้งค่า "หักภาษี" ที่ ตั้งค่าเงินเดือน → อัตรา) — ไม่มีภาษีให้นำส่ง · ภาษีตามสูตรที่ยังไม่ได้หัก ${m2(U.sum(run.rows, (r) => r.taxEst || 0))} บาท`) : '';
+      body.innerHTML = `${taxOff}<div class="card">${this.head('ใบแนบ ภ.ง.ด.1 — ภาษีเงินได้หัก ณ ที่จ่าย (มาตรา 40(1))', [
         ['เดือนที่จ่าย', U.fmtPeriod(run.payDate.slice(0, 7))], ['เลขประจำตัวผู้เสียภาษีผู้จ่าย', `${esc(S.companyTaxId || '– (ระบุที่ตั้งค่าเงินเดือน)')} สาขา ${esc(S.companyBranch || '00000')}`],
         ['จำนวนราย', `${rows.length} ราย`], ['เงินได้ที่จ่ายรวม', m2(U.sum(rows, (r) => r.taxIncome))],
         ['ภาษีที่หักและนำส่ง', `<b>${m2(U.sum(rows, (r) => r.tax))}</b>`], ['กำหนดยื่น', `ภายใน ${U.fmtDate(nextMonthDay(run.payDate.slice(0, 7), 7))} (ยื่นออนไลน์ขยายถึง ${U.fmtDate(nextMonthDay(run.payDate.slice(0, 7), 15))})`],

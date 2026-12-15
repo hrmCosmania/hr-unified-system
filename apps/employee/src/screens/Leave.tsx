@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CalendarDays, ClipboardEdit, Inbox, Plus, Repeat, Timer } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
-import { addDays, balances, dayCode, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
+import { addDays, balances, dayCode, fmtDays, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
 import { Empty, Header, Label, Pill, Sheet, useToast } from "../ui";
 import { PhotoGallery, PhotoPicker, type Shot } from "../photos";
 
@@ -26,13 +26,13 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
   const toast = useToast();
   const [kind, setKind] = useState<ReqKind>(k0);
   const firstType = me.leaveTypes[0]?.code || "";
-  const [f, setF] = useState({ leaveType: firstType, date: d0 || (k0 === "LEAVE" ? addDays(me.today, 1) : me.today), dateTo: "", part: "FULL", start: "", end: "", inT: "", outT: "", reason: "", date2: "", shift: "", mode: "swap" });
+  const [f, setF] = useState({ leaveType: firstType, date: d0 || (k0 === "LEAVE" ? addDays(me.today, 1) : me.today), dateTo: "", part: "FULL", lvStart: "", lvEnd: "", start: "", end: "", inT: "", outT: "", reason: "", date2: "", shift: "", mode: "swap" });
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const to = f.dateTo && f.dateTo >= f.date ? f.dateTo : f.date;
   const ltype = me.leaveTypes.find((t) => t.code === f.leaveType);
-  const days = kind === "LEAVE" && f.date ? leaveDays(me, { date: f.date, dateTo: to, part: f.part as Req["part"] }, ltype?.calendar) : 0;
+  const days = kind === "LEAVE" && f.date ? leaveDays(me, { date: f.date, dateTo: to, part: f.part as Req["part"], lvStart: f.lvStart, lvEnd: f.lvEnd }, ltype?.calendar) : 0;
   const bal = balances(me).find((b) => b.type.code === f.leaveType);
   const min = addDays(me.today, -90);
   /* เปลี่ยนกะ: swap = หยุดวัน date แล้วมาทำงานวัน date2 แทน · change = เปลี่ยนกะของวันเดียว */
@@ -46,7 +46,8 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
     e.preventDefault();
     setErr("");
     if (lockedOn(me, f.date)) return setErr("รอบเงินเดือนของวันที่นี้ปิดแล้ว ยื่นผ่านแอพไม่ได้ — ติดต่อฝ่ายบุคคล");
-    if (kind === "LEAVE" && !days) return setErr("ช่วงวันที่เลือกไม่มีวันทำงาน");
+    if (kind === "LEAVE" && f.date === to && f.part === "HOUR" && (!f.lvStart || !f.lvEnd)) return setErr("ระบุเวลาที่ลา (ตั้งแต่–ถึง)");
+    if (kind === "LEAVE" && !days) return setErr(f.part === "HOUR" && f.date === to ? "ช่วงเวลาที่ลาไม่ตรงกับเวลาทำงานของกะ" : "ช่วงวันที่เลือกไม่มีวันทำงาน");
     if (kind === "ADJ" && !f.inT && !f.outT) return setErr("ใส่เวลาเข้าหรือเวลาออกอย่างน้อย 1 ช่อง");
     if (kind === "SHIFT") {
       if (f.mode === "swap" && !offCode) return setErr("ฝ่ายบุคคลยังไม่ได้ตั้งรหัสวันหยุด — แจ้ง HR");
@@ -58,7 +59,7 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
     setBusy(true);
     try {
       const files = shots.map((x) => x.path);
-      const data = kind === "LEAVE" ? { date: f.date, dateTo: to, leaveType: f.leaveType, part: f.date === to ? f.part : "FULL", reason: f.reason, files }
+      const data = kind === "LEAVE" ? { date: f.date, dateTo: to, leaveType: f.leaveType, part: f.date === to ? f.part : "FULL", ...(f.date === to && f.part === "HOUR" ? { lvStart: f.lvStart, lvEnd: f.lvEnd } : {}), reason: f.reason, files }
         : kind === "OT" ? { date: f.date, start: f.start, end: f.end, reason: f.reason, files }
         : kind === "ADJ" ? { date: f.date, inT: f.inT, outT: f.outT, reason: f.reason, files }
         : f.mode === "swap" ? { date: f.date, shift: offCode, date2: f.date2, shift2: workCode, reason: f.reason, files }
@@ -85,21 +86,27 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
               <select className="field" value={f.leaveType} onChange={set("leaveType")}>
                 {me.leaveTypes.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
               </select>
-              {bal && <span className="mt-1 block text-xs text-ink-3">คงเหลือ {bal.left} วัน (สิทธิ์ {bal.quota} · ใช้ {bal.used}{bal.pending ? ` · รออนุมัติ ${bal.pending}` : ""})</span>}
+              {bal && <span className="mt-1 block text-xs text-ink-3">คงเหลือ {fmtDays(bal.left)} วัน (สิทธิ์ {fmtDays(bal.quota)} · ใช้ {fmtDays(bal.used)}{bal.pending ? ` · รออนุมัติ ${fmtDays(bal.pending)}` : ""})</span>}
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block"><Label>ตั้งแต่</Label><input type="date" className="field" min={min} value={f.date} onChange={set("date")} required /></label>
               <label className="block"><Label>ถึง</Label><input type="date" className="field" min={f.date} value={to} onChange={set("dateTo")} /></label>
             </div>
             {f.date === to && (
-              <div className="grid grid-cols-3 gap-1 rounded-2xl bg-canvas p-1 text-sm">
-                {[["FULL", "เต็มวัน"], ["AM", "ครึ่งเช้า"], ["PM", "ครึ่งบ่าย"]].map(([v, l]) => (
+              <div className="grid grid-cols-4 gap-1 rounded-2xl bg-canvas p-1 text-sm">
+                {[["FULL", "เต็มวัน"], ["AM", "ครึ่งเช้า"], ["PM", "ครึ่งบ่าย"], ["HOUR", "ชั่วโมง"]].map(([v, l]) => (
                   <button key={v} type="button" onClick={() => setF({ ...f, part: v })} className={`rounded-xl py-1.5 font-medium ${f.part === v ? "bg-white text-brand-600 shadow-sm" : "text-ink-3"}`}>{l}</button>
                 ))}
               </div>
             )}
+            {f.date === to && f.part === "HOUR" && (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block"><Label>ลาตั้งแต่เวลา</Label><input type="time" className="field" value={f.lvStart} onChange={set("lvStart")} required /></label>
+                <label className="block"><Label>ถึงเวลา</Label><input type="time" className="field" value={f.lvEnd} onChange={set("lvEnd")} required /></label>
+              </div>
+            )}
             <div className={`rounded-2xl px-4 py-3 text-sm ${bal && days > bal.left && bal.quota ? "bg-amber-50 text-amber-800" : "bg-brand-50 text-brand-600"}`}>
-              รวม <b>{days % 1 ? days.toFixed(1) : days}</b> วันทำงาน{bal && bal.quota > 0 && days > bal.left ? " — เกินสิทธิ์คงเหลือ หัวหน้า/ฝ่ายบุคคลจะพิจารณา" : ""}
+              รวม <b>{fmtDays(days)}</b> {f.part === "HOUR" && f.date === to ? `วัน (${fmtDays(days * 8)} ชม.)` : ltype?.calendar ? "วัน (นับรวมวันหยุด)" : "วันทำงาน"}{bal && bal.quota > 0 && days > bal.left ? " — เกินสิทธิ์คงเหลือ หัวหน้า/ฝ่ายบุคคลจะพิจารณา" : ""}
             </div>
           </>
         )}
@@ -205,12 +212,12 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
                     <circle cx="32" cy="32" r={R} fill="none" stroke="url(#leave-ring)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />
                     <defs><linearGradient id="leave-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1d9bd1" /><stop offset="1" stopColor="#48c9c7" /></linearGradient></defs>
                   </svg>
-                  <span className="absolute inset-0 grid place-items-center font-display text-[1.45rem] font-semibold leading-none text-navy-900">{b.left % 1 ? b.left.toFixed(1) : b.left}</span>
+                  <span className="absolute inset-0 grid place-items-center font-display text-[1.45rem] font-semibold leading-none text-navy-900">{fmtDays(b.left)}</span>
                 </div>
                 <div className="mt-1.5 text-[11px] font-medium text-ink-3">วันคงเหลือ</div>
                 <div className="mt-2 w-full border-t border-white/80 pt-2 text-[11px] leading-snug text-ink-2">
-                  <div>สิทธิ์ {b.quota} · ใช้ {b.used}</div>
-                  <div className={b.pending ? "font-semibold text-amber-600" : "invisible"}>รอ {b.pending || 0}</div>
+                  <div>สิทธิ์ {fmtDays(b.quota)} · ใช้ {fmtDays(b.used)}</div>
+                  <div className={b.pending ? "font-semibold text-amber-600" : "invisible"}>รอ {fmtDays(b.pending || 0)}</div>
                 </div>
               </div>
             );

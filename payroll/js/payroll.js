@@ -40,6 +40,9 @@
     pvdErMatch: true,
     // วิธีหักภาษีรายเดือน: ANNUAL12 = เงินได้แน่นอน × 12 ÷ 12 · YTD = สะสมจริงตั้งแต่ต้นปี + ประมาณการเดือนที่เหลือ
     taxMethod: 'ANNUAL12',
+    // สวิตช์หักภาษี ณ ที่จ่าย: นโยบายบริษัทปัจจุบัน = ไม่หัก/ไม่นำส่ง (false) · เปิดแล้วหักตั้งแต่งวด taxFrom (ว่าง = ทุกงวด)
+    // ปิดอยู่ระบบยังคำนวณ "ภาษีที่จะหัก" ไว้ดูประมาณการ (taxEst) แต่ไม่ตัดจากเงินสุทธิ
+    taxWithhold: false, taxFrom: '',
     trueUp: true, // งวด ธ.ค. และงวดสุดท้ายของคนที่ลาออก: ปรับภาษีให้เท่าภาษีทั้งปีจริง
     trueUpRefund: true, // หักไว้เกิน → คืนในงวดนั้น (ไม่เกินภาษีที่บริษัทหักไว้ในปี)
     companyTaxId: '', companyBranch: '00000', ssoAccount: '', companyBank: '', companyAccount: '',
@@ -72,6 +75,8 @@
     s.employees.forEach((e) => (e.pay = Object.assign(Pay.profile(), e.pay)));
     return p;
   };
+  // หักภาษี ณ ที่จ่ายจริงในงวดนี้ไหม (นโยบายบริษัท: เปิด/ปิด + เริ่มตั้งแต่งวดไหน)
+  Pay.taxOn = (S, pk) => S.taxWithhold === true && (!S.taxFrom || pk >= S.taxFrom);
   Pay.touch = (s, pk) => {
     const seq = E.bump(s);
     if (pk) s.pay.stamps[pk] = seq;
@@ -268,6 +273,8 @@
     let tax = w.tax;
     if (tax < 0) tax = trueUp && S.trueUpRefund !== false ? Math.max(tax, -prior.ownTax) : 0;
     tax = U.r2(tax) || 0;
+    const taxEst = tax; // ภาษีที่ควรหักตามสูตร (ใช้ดูประมาณการ แม้ยังไม่เปิดหักจริง)
+    if (!Pay.taxOn(S, pk)) tax = 0;
     const taxIncome = U.r2(Math.max(0, regular + irregular));
 
     const other = U.r2(U.sum(ded, (d) => d.amount));
@@ -283,7 +290,7 @@
       perDay: tp.perDay, hourly: tp.hourly, payDays: tp.payDays, base: U.r2(+tp.base || 0),
       prorate: tp.prorate || null, rateChanged: !!tp.rateChanged, start: emp.start || '', end: emp.end || '',
       retro: (tp.retro || []).map((r) => ({ pk: r.pk, amount: r.amount })),
-      earn, deductions, gross, timeDed, ssoWage, ssoBase, sso, ssoEr, pvd, pvdEr, tax, taxIncome, nonTaxEarn, taxDed, other, totalDed, net,
+      earn, deductions, gross, timeDed, ssoWage, ssoBase, sso, ssoEr, pvd, pvdEr, tax, taxEst, taxIncome, nonTaxEarn, taxDed, other, totalDed, net,
       otPay: U.r2(U.sum(earn.filter((e) => e.code === 'OT'), (e) => e.amount)), nights, dilig,
       taxCalc: {
         method: w.method, pending: prior.pending, regular: U.r2(regular), irregular: U.r2(irregular), nonTaxEarn, taxDed, allowances: U.r2(w.allowances), annualNet: U.r2(w.regNet), annualTax: U.r2(w.regTax), irrTax: U.r2(w.irrTax),

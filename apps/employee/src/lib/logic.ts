@@ -7,7 +7,7 @@ export interface Punch { c: string; t: string; dv?: string; src?: string; geo?: 
 export type ReqKind = "LEAVE" | "OT" | "ADJ" | "SHIFT";
 export type ReqStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 export interface Req {
-  id: string; kind: ReqKind; e: string; date: string; dateTo?: string; leaveType?: string; part?: "FULL" | "AM" | "PM";
+  id: string; kind: ReqKind; e: string; date: string; dateTo?: string; leaveType?: string; part?: "FULL" | "AM" | "PM" | "HOUR"; lvStart?: string; lvEnd?: string;
   otStart?: string; otEnd?: string; adjIn?: string; adjOut?: string;
   shift?: string; shiftName?: string; date2?: string; shift2?: string; shift2Name?: string; reason?: string; status: ReqStatus;
   createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string; files?: string[];
@@ -98,8 +98,35 @@ export const isWork = (s: Shift | null) => !!s && (s.type || "WORK") === "WORK";
 
 /* ---------- การลา ---------- */
 /** จำนวนวันลา — เหมือน E.leaveDays: วันที่มีกะทำงานในตาราง (ไม่มีตาราง = ทุกวันยกเว้นอาทิตย์) ครึ่งวัน = 0.5 */
-export function leaveDays(me: Pick<Me, "roster" | "shifts">, r: Pick<Req, "date" | "dateTo" | "part">, calendar = false): number {
+const hmin = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+/** ลาเป็นชั่วโมง: นาทีลาที่ตกในเวลาทำงานของกะ ไม่นับเวลาพัก — เหมือน E.hourMinutes ของแอพเงินเดือน */
+export function hourMinutes(sh: Shift | null | undefined, lvStart?: string, lvEnd?: string): { min: number; a: number; b: number } {
+  const ok = (t?: string) => !!t && /^\d{1,2}:\d{2}$/.test(t);
+  if (!sh?.start || !sh?.end || !ok(lvStart) || !ok(lvEnd)) return { min: 0, a: 0, b: 0 };
+  const ps = hmin(sh.start.padStart(5, "0"));
+  let pe = hmin(sh.end.padStart(5, "0")); if (pe <= ps) pe += 1440;
+  const over = pe > 1440;
+  let a = hmin(lvStart!.padStart(5, "0")); if (over && a < ps) a += 1440;
+  let b = hmin(lvEnd!.padStart(5, "0")); if (over && b < ps) b += 1440;
+  if (b <= a) b += 1440;
+  const ov = (x1: number, x2: number, y1: number, y2: number) => Math.max(0, Math.min(x2, y2) - Math.max(x1, y1));
+  const lo = Math.max(a, ps), hi = Math.min(b, pe);
+  let min = hi > lo ? hi - lo : 0;
+  if (min && sh.brS && sh.brE) {
+    let bs = hmin(sh.brS.padStart(5, "0")); if (bs < ps) bs += 1440;
+    let be = hmin(sh.brE.padStart(5, "0")); if (be <= bs) be += 1440;
+    min -= ov(lo, hi, bs, be);
+  }
+  return { min: Math.max(0, min), a, b };
+}
+/** แสดงจำนวนวัน ไม่เกิน 2 ตำแหน่ง ตัดศูนย์ท้าย */
+export const fmtDays = (n: number) => String(Math.round(n * 100) / 100);
+export function leaveDays(me: Pick<Me, "roster" | "shifts">, r: Pick<Req, "date" | "dateTo" | "part" | "lvStart" | "lvEnd">, calendar = false): number {
   const days = daysBetween(r.date, r.dateTo && r.dateTo >= r.date ? r.dateTo : r.date);
+  if (r.part === "HOUR" && days.length === 1) {
+    const code = me.roster[days[0]], sh = code ? me.shifts.find((s) => s.code === code) : undefined;
+    return sh && (sh.type || "WORK") === "WORK" ? Math.min(1, hourMinutes(sh, r.lvStart, r.lvEnd).min / 480) : 0;
+  }
   /* ประเภทที่นับรวมวันหยุด (เช่น ลาคลอดตามกฎหมาย) */
   if (calendar) return days.length === 1 && r.part && r.part !== "FULL" ? 0.5 : days.length;
   let n = 0;
@@ -156,7 +183,9 @@ export function dayStatus(me: Me, d: string): { status: DayStatus; lateMin: numb
   const ok = adj.find((r) => r.status === "APPROVED");
   if (ok?.adjIn) io.in = ok.adjIn.slice(11, 16);
   if (!io.in) return { status: adj.some((r) => r.status === "PENDING") ? "pending" : d === me.today ? "nopunch-today" : "absent", lateMin: 0, shift: sh };
-  const late = sh?.start ? tmin(io.in) - tmin(sh.start) : 0;
+  /* ลาเป็นชั่วโมงช่วงต้นกะ: เวลาเข้าที่ต้องมา = เวลาสิ้นสุดลา */
+  const hl = me.requests.find((r) => r.kind === "LEAVE" && r.status === "APPROVED" && r.part === "HOUR" && r.date === d && r.lvStart && r.lvEnd && sh?.start && tmin(r.lvStart) <= tmin(sh.start));
+  const late = sh?.start ? tmin(io.in) - tmin(hl?.lvEnd || sh.start) : 0;
   return { status: late > (sh?.grace || 0) ? "late" : "ontime", lateMin: Math.max(0, late), shift: sh };
 }
 /** เวลาเข้า-ออกที่ใช้จริงของวัน (คำขอแก้เวลาที่อนุมัติแล้วแทนเวลาสแกน) */
@@ -217,7 +246,8 @@ export function reqTitle(r: Req, types: LeaveType[]) {
 export function reqWhen(r: Req, me?: Pick<Me, "roster" | "shifts"> & { leaveTypes?: LeaveType[] }) {
   if (r.kind === "LEAVE") {
     const n = me ? leaveDays(me, r, me.leaveTypes?.find((t) => t.code === r.leaveType)?.calendar) : 0;
-    return `${thRange(r.date, r.dateTo)}${r.part && r.part !== "FULL" ? (r.part === "AM" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)") : ""}${n ? ` · ${n % 1 ? n.toFixed(1) : n} วัน` : ""}`;
+    const pt = r.part === "HOUR" ? ` (${r.lvStart}–${r.lvEnd} น.)` : r.part && r.part !== "FULL" ? (r.part === "AM" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)") : "";
+    return `${thRange(r.date, r.dateTo)}${pt}${n ? ` · ${fmtDays(n)} วัน` : ""}`;
   }
   if (r.kind === "OT") return `${thDate(r.date)} · ${r.otStart?.slice(11)} – ${r.otEnd?.slice(11)} น.`;
   if (r.kind === "SHIFT") {

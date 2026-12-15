@@ -52,9 +52,11 @@ t('bahtText', () => {
 });
 
 console.log('คำนวณรายคน');
-function oneEmp(emp, x, extra = {}) {
+function oneEmp(emp, x, extra = {}, settings = null) {
   const s = Seed.base();
   Pay.ensure(s);
+  s.pay.settings.taxWithhold = true;
+  if (settings) Object.assign(s.pay.settings, settings);
   s.employees.push(emp);
   Pay.ensure(s);
   const perDay = emp.payType === 'D' ? emp.salary : emp.salary / 30;
@@ -76,6 +78,20 @@ t('OT at 1.5× paid on hourly rate, not in SSO base', () => {
   const r = oneEmp(M(24000), { ot15: 600, ot: 600 });
   assert.strictEqual(r.otPay, 1500); // 24000/30/8 = 100/ชม. × 1.5 × 10 ชม.
   assert.strictEqual(r.ssoBase, 17500);
+});
+t('tax switch: off = no withholding but estimate kept; on = withheld', () => {
+  const off = oneEmp(M(60000), {}, {}, { taxWithhold: false });
+  assert.strictEqual(off.tax, 0);
+  assert.ok(off.taxEst > 0, 'estimate kept');
+  const on = oneEmp(M(60000));
+  assert.strictEqual(on.tax, off.taxEst);
+  assert.strictEqual(U.r2(off.net - on.net), off.taxEst);
+});
+t('tax switch: taxFrom starts withholding at the chosen period', () => {
+  assert.strictEqual(Pay.taxOn({ taxWithhold: true, taxFrom: '2027-01' }, '2026-12'), false);
+  assert.strictEqual(Pay.taxOn({ taxWithhold: true, taxFrom: '2027-01' }, '2027-01'), true);
+  assert.strictEqual(Pay.taxOn({ taxWithhold: true, taxFrom: '' }, '2026-10'), true);
+  assert.strictEqual(Pay.taxOn({ taxWithhold: false }, '2026-10'), false);
 });
 t('OT uses unrounded hourly rate (16,295/30/8 × 1.5 × 10.5 ชม. = 1,069.36)', () => {
   const h = 16295 / 30 / 8;
@@ -172,6 +188,7 @@ console.log('รายชื่อรอบจ่าย');
 // พนักงาน 1 คนลาออกสิ้น ส.ค. · งวด ต.ค. ส่งผลเวลาแล้ว
 const leaverCase = () => {
   const st = Seed.build(), pk = '2026-10';
+  st.pay.settings.taxWithhold = true;
   const e = st.employees.find((x) => x.payType === 'M' && x.active !== false);
   e.end = '2026-08-31';
   e.active = false;
@@ -335,6 +352,7 @@ const withInputs = (emp, inputs, itemPatch = {}) => {
   const st = Seed.base();
   st.employees.push(emp);
   Pay.ensure(st);
+  st.pay.settings.taxWithhold = true; // ชุดทดสอบภาษีเปิดสวิตช์หักภาษี
   for (const [code, patch] of Object.entries(itemPatch)) {
     const it = st.pay.items.find((x) => x.code === code);
     if (it) Object.assign(it, patch);
@@ -492,6 +510,7 @@ const baseState = (emp) => {
   const st = Seed.base();
   st.employees.push(emp);
   Pay.ensure(st);
+  st.pay.settings.taxWithhold = true; // ชุดทดสอบภาษีเปิดสวิตช์หักภาษี
   return st;
 };
 t('December run uses true-up from approved months', () => {

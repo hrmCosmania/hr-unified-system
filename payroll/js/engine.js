@@ -44,7 +44,7 @@
     PC4: 'หยุดทุกวันพฤหัสบดี (พนักงานขาย PC)',
     PC5: 'หยุดทุกวันศุกร์ (พนักงานขาย PC)',
   };
-  const LEAVE_PART = { FULL: 'เต็มวัน', AM: 'ครึ่งวันเช้า', PM: 'ครึ่งวันบ่าย' };
+  const LEAVE_PART = { FULL: 'เต็มวัน', AM: 'ครึ่งวันเช้า', PM: 'ครึ่งวันบ่าย', HOUR: 'เป็นชั่วโมง' };
   const REQ_STATUS = {
     PENDING: { label: 'รออนุมัติ', cls: 'warn' },
     APPROVED: { label: 'อนุมัติ', cls: 'ok' },
@@ -443,6 +443,21 @@
     const a = r.date, b = r.kind === 'LEAVE' && r.dateTo ? r.dateTo : r.date;
     return a <= R.end && b >= R.start;
   };
+  // ลาเป็นชั่วโมง (part = 'HOUR', lvStart–lvEnd): นาทีลาที่ตกในเวลาทำงานของกะ ไม่นับเวลาพัก
+  //  คืน { min, a, b } — a/b = ช่วงลาเป็นนาทีสัมบูรณ์ (ใช้ปรับเวลาเข้า/ออกที่ต้องมา) · ไม่มีกะ/ไม่ใช่วันทำงาน = min 0
+  E.hourMinutes = (sh, d, lvStart, lvEnd) => {
+    const p = E.plan(sh, d);
+    if (!p || !/^\d{1,2}:\d{2}$/.test(lvStart || '') || !/^\d{1,2}:\d{2}$/.test(lvEnd || '')) return { min: 0, a: 0, b: 0 };
+    const base = U.dnum(d) * 1440, overnight = p.pe > base + 1440;
+    let a = base + U.hm(lvStart);
+    if (overnight && a < p.ps) a += 1440;
+    let b = base + U.hm(lvEnd);
+    if (overnight && b < p.ps) b += 1440;
+    if (b <= a) b += 1440;
+    const lo = Math.max(a, p.ps), hi = Math.min(b, p.pe);
+    const min = hi > lo ? hi - lo - (p.bs != null ? U.overlap(lo, hi, p.bs, p.be) : 0) : 0;
+    return { min: Math.max(0, min), a, b };
+  };
   // จำนวนวันลา (นับเฉพาะวันทำงานตามกะ; ถ้ายังไม่มีกะ นับ จ.–ส.)
   // ประเภทที่ตั้ง calendar (เช่น ลาคลอด) นับทุกวันที่ลา รวมวันหยุดคั่น — ตามกฎหมายแรงงาน
   E.leaveDays = (s, r, ix) => {
@@ -450,6 +465,11 @@
     const days = E.reqDates(r);
     const lt = r.leaveType && ix.leaveTypes && ix.leaveTypes[r.leaveType];
     if (lt && lt.calendar) return days.length === 1 && r.part && r.part !== 'FULL' ? 0.5 : days.length;
+    if (r.part === 'HOUR' && days.length === 1) {
+      const code = s.roster[r.e + '|' + days[0]], sh = code && ix.shifts[code];
+      const m = sh && (sh.type || 'WORK') === 'WORK' ? E.hourMinutes(sh, days[0], r.lvStart, r.lvEnd).min : 0;
+      return Math.min(1, m / ((+s.settings.hoursPerDay || 8) * 60));
+    }
     let n = 0;
     for (const d of days) {
       const code = s.roster[r.e + '|' + d];
@@ -529,9 +549,11 @@
       }
       if (r.adj) E.fixOvernight(S, m, r, set);
       if (r.adj) r.notes.push(`แก้ไขเวลาตามคำขอ ${r.adj}`);
-      const lv = RI.LEAVE[k];
+      const lvAll = RI.LEAVE[k];
+      const lv = lvAll && lvAll.filter((x) => x.part !== 'HOUR' || (x.dateTo && x.dateTo !== x.date));
+      const lvH = (lvAll || []).filter((x) => x.part === 'HOUR' && !(x.dateTo && x.dateTo !== x.date));
       let frac = 0, part = '';
-      if (lv && m.type === 'WORK') {
+      if (lv && lv.length && m.type === 'WORK') {
         const partOf = (x) => (x.dateTo && x.dateTo !== x.date ? 'FULL' : x.part || 'FULL');
         const parts = new Set(lv.map(partOf));
         frac = parts.has('FULL') || (parts.has('AM') && parts.has('PM')) ? 1 : 0.5;
@@ -544,6 +566,21 @@
         } else r.lt = typeOf(part);
         r.lpart = part;
       }
+      // ลาเป็นชั่วโมง: รวมนาทีลา → สัดส่วนของวัน (ไม่เกิน 1) · ประเภทลาใช้ของคำขอแรก
+      const hourWin = [];
+      if (lvH.length && m.type === 'WORK' && frac < 1) {
+        let hm = 0;
+        for (const x of lvH) {
+          const h = E.hourMinutes(sh, m.d, x.lvStart, x.lvEnd);
+          if (h.min > 0) { hm += h.min; hourWin.push([h.a, h.b]); }
+        }
+        if (hm > 0) {
+          const fh = Math.min(1 - frac, hm / ((+S.hoursPerDay || 8) * 60));
+          frac = Math.min(1, frac + fh);
+          if (!r.lt) { r.lt = lvH[0].leaveType; r.lpart = 'HOUR'; part = 'HOUR'; }
+          r.leave = frac;
+        }
+      }
       const ots = RI.OT[k] || [];
       const inM = r.in, outM = r.out;
 
@@ -554,10 +591,15 @@
         const grace = sh && sh.grace != null && sh.grace !== '' ? +sh.grace : 0;
         const hasBr = m.bs != null && m.be != null;
         let es = m.ps, ee = m.pe;
-        if (frac === 0.5) {
+        if (frac === 0.5 && part !== 'HOUR') {
           const mid = m.ps + Math.round((m.pe - m.ps) / 2);
           if (part === 'AM') es = hasBr ? m.be : mid;
           else ee = hasBr ? m.bs : mid;
+        }
+        // ลาเป็นชั่วโมงช่วงต้นกะ = เข้างานช้าได้ถึงสิ้นสุดลา · ช่วงท้ายกะ = ออกก่อนได้ตั้งแต่เริ่มลา
+        for (const [a, b] of hourWin) {
+          if (a <= es) es = Math.max(es, Math.min(b, ee));
+          else if (b >= ee) ee = Math.min(ee, Math.max(a, es));
         }
         if (frac === 1) r.st = 'LEAVE';
         else if (inM == null && outM == null) {

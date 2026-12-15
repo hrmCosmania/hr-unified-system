@@ -356,6 +356,8 @@
           ${num('expensePct', 'หักค่าใช้จ่าย (%)')}${num('expenseMax', 'ค่าใช้จ่ายสูงสุด (บาท)')}
           ${num('personal', 'ลดหย่อนส่วนตัว')}${num('spouse', 'ลดหย่อนคู่สมรส')}${num('child', 'ลดหย่อนบุตร/คน')}${num('parent', 'ลดหย่อนบิดามารดา/คน')}
           ${num('lifeMax', 'ประกันชีวิตสูงสุด')}${num('healthMax', 'ประกันสุขภาพสูงสุด')}
+          <label class="check full"><input type="checkbox" name="taxWithhold" ${S.taxWithhold === true ? 'checked' : ''}> <b>หักภาษี ณ ที่จ่ายจากเงินเดือนพนักงาน</b> (ปิดอยู่ = บริษัทไม่หัก ไม่นำส่ง — ระบบยังคำนวณ "ภาษีที่จะหัก" ไว้ให้ดูประมาณการ)</label>
+          <label class="field full"><span class="lbl">เริ่มหักตั้งแต่งวด</span><input class="input" type="month" name="taxFrom" value="${esc(S.taxFrom || '')}"><span class="hint">ว่าง = หักทุกงวดที่เปิดสวิตช์ · เลือกงวดเพื่อเริ่มหักกลางปี (งวดก่อนหน้าไม่หัก) · วิธี YTD จะกระจายภาษีที่ยังไม่ได้หักตลอดปีไปในเดือนที่เหลือ</span></label>
           <label class="field full"><span class="lbl">วิธีคำนวณภาษีหัก ณ ที่จ่ายรายเดือน</span><select class="input" name="taxMethod">
             <option value="ANNUAL12" ${S.taxMethod !== 'YTD' ? 'selected' : ''}>เงินได้แน่นอน × 12 ÷ 12 (วิธีกรมสรรพากร)</option>
             <option value="YTD" ${S.taxMethod === 'YTD' ? 'selected' : ''}>สะสมจริงตั้งแต่ต้นปี + ประมาณการเดือนที่เหลือ (YTD)</option></select>
