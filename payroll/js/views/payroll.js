@@ -276,6 +276,7 @@
           <label class="check" style="padding-bottom:9px" title="ค่าตั้งต้นตามรายการ (ตั้งค่าเงินเดือน > รายการเงินได้/เงินหัก)"><input type="checkbox" data-f="taxable"> <span data-taxlbl>คำนวณภาษี</span></label>
           <label class="field" style="min-width:160px;flex:1"><span class="lbl">หมายเหตุ</span><input class="input" data-f="note"></label>
           <button class="btn primary" data-add>${UI.icon('plus', 16)} เพิ่ม</button>
+          <button class="btn" data-xl title="นำเข้าหลายคนพร้อมกันจากไฟล์ Excel (.xlsx) — มีตัวอย่างให้ตรวจก่อนบันทึก">${UI.icon('upload', 16)} นำเข้าจาก Excel</button>
           <label class="btn" title="CSV: รหัสพนักงาน,รหัสรายการ,จำนวนเงิน,หมายเหตุ,คำนวณภาษี(Y/N ไม่ระบุ=ตามรายการ)">${UI.icon('upload', 16)} นำเข้า CSV<input type="file" accept=".csv,.txt" hidden data-imp></label>
         </div>`}
         <div data-tbl></div>
@@ -340,6 +341,7 @@
         UI.toast(`เพิ่ม${items[code].name} ${m2(amount)} บาทแล้ว — กดคำนวณใหม่เพื่ออัปเดตเงินเดือน`);
         PL.App.rerender();
       });
+      body.querySelector('[data-xl]').addEventListener('click', () => this.importXlsx());
       body.querySelector('[data-imp]').addEventListener('change', async (ev) => {
         const file = ev.target.files[0];
         if (!file) return;
@@ -368,6 +370,82 @@
           Store.commit('นำเข้ารายการประจำงวด', `${ok} รายการ`);
         }
         UI.toast(`นำเข้า ${ok} รายการ${bad.length ? ` · ข้ามบรรทัด ${bad.slice(0, 6).join(', ')}` : ''}`, bad.length ? 'warn' : 'ok', 5000);
+        PL.App.rerender();
+      });
+    },
+
+    /* ---------- นำเข้ารายการประจำงวดจาก Excel (ตรวจก่อน แล้วจึงบันทึก) ---------- */
+    importXlsx() {
+      const PI = PL.PeriodImport, pk = Store.pk;
+      let rows = null;
+      const m = UI.modal({
+        title: `นำเข้ารายการเงินได้/เงินหัก · งวด ${U.fmtPeriod(pk)}`,
+        sub: 'ไฟล์ถูกอ่านในเครื่องนี้ ยังไม่บันทึกจนกว่าจะกด "นำเข้า"',
+        size: 'lg',
+        body: `<div class="form-sec">1. ดาวน์โหลดแบบฟอร์ม แล้วกรอกใน Excel</div>
+          <p class="muted" style="font-size:13px;margin:0 0 8px">หนึ่งแถวต่อพนักงาน หนึ่งคอลัมน์ต่อรายการ (${PI.items(Store.s).map((x) => esc(x.name)).join(', ')}) · มีรายชื่อของรอบจ่ายงวดนี้ให้แล้ว และเติมจำนวนที่บันทึกไว้แล้วให้<br>
+            <b>ช่องว่าง = ไม่แก้</b> · <b>0 = เอารายการเดิมออก</b> · ตัวเลขอื่น = ตั้งเป็นจำนวนนั้น (ทับค่าเดิม) · ไฟล์นี้มีข้อมูลเงินเดือน ห้ามส่งต่อหรือวางในโฟลเดอร์โค้ด</p>
+          <button class="btn sm" data-template>${UI.icon('download', 15)} ดาวน์โหลดแบบฟอร์ม</button>
+          <div class="form-sec">2. เลือกไฟล์ที่กรอกแล้ว (.xlsx, .xls, .csv)</div>
+          <input class="input" type="file" accept=".xlsx,.xls,.csv" data-file>
+          <div data-preview></div>`,
+        footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok disabled>นำเข้า</button>`,
+      });
+      const ok = m.$('[data-ok]'), out = m.$('[data-preview]');
+      const show = (v) => (v ? U.num(v, v % 1 ? 2 : 0) : '–');
+      const label = { add: ['เพิ่มใหม่', 'ok'], overwrite: ['ทับค่าเดิม', 'warn'], remove: ['เอาออก', 'bad'] };
+      const preview = () => {
+        const r = PI.plan(Store.s, pk, rows);
+        ok.disabled = !!r.error || !r.cells.length;
+        ok.textContent = r.cells.length ? `นำเข้า ${r.cells.length} ช่อง` : 'นำเข้า';
+        if (r.error) return (out.innerHTML = UI.banner('warn', esc(r.error)));
+        const skipped = r.problems.filter((x) => x.skip).length;
+        out.innerHTML = `<div class="form-sec">3. ตรวจก่อนนำเข้า</div>
+          <p style="margin:0 0 8px">ในไฟล์ ${r.total} แถว · <b>จะแก้ ${r.cells.length} ช่อง (${r.people} คน)</b>: เพิ่มใหม่ ${r.added} · <b>ทับค่าเดิม ${r.overwritten}</b> · เอาออก ${r.removed} · เท่าเดิม ${r.unchanged} ช่อง · ข้ามทั้งแถว ${skipped}</p>
+          ${r.overwritten + r.removed ? UI.banner('warn', `มี ${r.overwritten + r.removed} ช่องที่ทับหรือลบรายการที่บันทึกไว้เดิม — ดูคอลัมน์ "ค่าเดิม" ในตารางก่อนกดนำเข้า`) : ''}
+          ${r.ignored.length ? `<p class="muted" style="font-size:12.5px">คอลัมน์ที่ระบบไม่รู้จัก (ไม่นำเข้า): ${esc(r.ignored.join(', '))}</p>` : ''}
+          ${r.problems.length ? `<div class="tbl-wrap" style="max-height:28vh;margin-bottom:10px"><table class="tbl compact"><thead><tr><th>แถว</th><th>รหัส</th><th>ปัญหา</th></tr></thead><tbody>${r.problems.map((x) => `<tr><td>${x.line}</td><td class="mono">${esc(x.code)}</td><td>${x.skip ? UI.pill('ข้ามทั้งแถว', 'bad') : UI.pill('ข้ามช่องนี้', 'warn')} ${esc(x.msg)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${r.cells.length ? `<div class="tbl-wrap" style="max-height:36vh"><table class="tbl compact"><thead><tr><th>พนักงาน</th><th>รายการ</th><th class="r">ค่าเดิม</th><th class="r">ค่าใหม่</th><th></th></tr></thead><tbody>${r.cells.map((c) => `<tr><td><div class="emp-name nowrap">${esc(c.name)}</div><div class="emp-code">${esc(c.code)}</div></td><td>${UI.pill(c.kind === 'DED' ? 'หัก' : 'ได้', c.kind === 'DED' ? 'bad' : 'ok')} ${esc(c.itemName)}</td><td class="r muted">${show(c.from)}</td><td class="r"><b>${show(c.to)}</b></td><td>${UI.pill(label[c.action][0], label[c.action][1])}${c.replaces > 1 ? ` <small class="muted">แทน ${c.replaces} รายการเดิม</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+      };
+      m.$('[data-template]').addEventListener('click', async () => {
+        try {
+          const X = await PL.loadXlsx();
+          const head = PI.headers(Store.s), data = PI.templateRows(Store.s, pk);
+          const ws = X.utils.aoa_to_sheet([head, ...data]);
+          // รหัสพนักงานเป็นข้อความ เพื่อไม่ให้เลข 0 ข้างหน้าหาย
+          data.forEach((row, i) => (ws[X.utils.encode_cell({ r: i + 1, c: 0 })] = { t: 's', v: String(row[0] || ''), z: '@' }));
+          ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 28 : Math.max(14, h.length + 2) }));
+          const wb = X.utils.book_new();
+          X.utils.book_append_sheet(wb, ws, 'รายการประจำงวด');
+          X.writeFile(wb, `period-items_${pk}.xlsx`);
+        } catch (e) {
+          UI.toast(e.message, 'warn');
+        }
+      });
+      m.$('[data-file]').addEventListener('change', async (ev) => {
+        const file = ev.target.files[0];
+        rows = null;
+        ok.disabled = true;
+        ok.textContent = 'นำเข้า';
+        out.innerHTML = '';
+        if (!file) return;
+        try {
+          const sheets = await PL.readSheets(file);
+          rows = sheets.find((r) => !PI.plan(Store.s, pk, r).error) || sheets[0] || [];
+          preview();
+        } catch (e) {
+          rows = null;
+          out.innerHTML = UI.banner('warn', 'อ่านไฟล์ไม่ได้: ' + esc(e.message));
+        }
+      });
+      ok.addEventListener('click', () => {
+        if (!rows) return;
+        const r = PI.plan(Store.s, pk, rows); // คำนวณใหม่จากข้อมูลล่าสุด
+        if (r.error || !r.cells.length) return UI.toast(r.error || 'ไม่มีรายการให้นำเข้า', 'warn');
+        const n = PI.apply(Store.s, pk, r.cells);
+        Store.commit('นำเข้ารายการประจำงวดจาก Excel', `${n} ช่อง · เพิ่ม ${r.added} ทับ ${r.overwritten} เอาออก ${r.removed}`);
+        m.close();
+        UI.toast(`นำเข้าแล้ว ${n} ช่อง (ทับค่าเดิม ${r.overwritten}) — กดคำนวณใหม่เพื่ออัปเดตเงินเดือน`);
         PL.App.rerender();
       });
     },

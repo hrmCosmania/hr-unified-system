@@ -28,7 +28,7 @@
       el.onerror = () => { xlsxLoading = null; el.remove(); rej(new Error('โหลดตัวอ่าน Excel ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่')); };
       document.head.appendChild(el);
     }));
-  const readRows = async (file) => {
+  const readSheets = async (file) => {
     const X = await loadXlsx();
     const buf = new Uint8Array(await file.arrayBuffer());
     const isExcel = (buf[0] === 0x50 && buf[1] === 0x4b) || (buf[0] === 0xd0 && buf[1] === 0xcf);
@@ -40,7 +40,12 @@
       try { str = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { str = new TextDecoder('windows-874').decode(buf); }
       wb = X.read(str.replace(/^\uFEFF/, ''), { type: 'string', raw: true });
     }
-    const sheets = wb.SheetNames.map((n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true }));
+    return wb.SheetNames.map((n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true }));
+  };
+  PL.loadXlsx = loadXlsx;
+  PL.readSheets = readSheets;
+  const readRows = async (file) => {
+    const sheets = await readSheets(file);
     return sheets.find((r) => !PL.SalaryImport.plan(PL.Store.s, r).error) || sheets[0] || [];
   };
 
