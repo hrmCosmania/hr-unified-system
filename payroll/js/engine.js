@@ -444,9 +444,12 @@
     return a <= R.end && b >= R.start;
   };
   // จำนวนวันลา (นับเฉพาะวันทำงานตามกะ; ถ้ายังไม่มีกะ นับ จ.–ส.)
+  // ประเภทที่ตั้ง calendar (เช่น ลาคลอด) นับทุกวันที่ลา รวมวันหยุดคั่น — ตามกฎหมายแรงงาน
   E.leaveDays = (s, r, ix) => {
     ix = ix || E.idx(s);
     const days = E.reqDates(r);
+    const lt = r.leaveType && ix.leaveTypes && ix.leaveTypes[r.leaveType];
+    if (lt && lt.calendar) return days.length === 1 && r.part && r.part !== 'FULL' ? 0.5 : days.length;
     let n = 0;
     for (const d of days) {
       const code = s.roster[r.e + '|' + d];
@@ -455,6 +458,16 @@
       if (work) n += days.length === 1 && r.part && r.part !== 'FULL' ? 0.5 : 1;
     }
     return n;
+  };
+  // สิทธิ์ลาต่อปีของพนักงาน: ประเภทที่มี tiers [{years, days}] คิดจากอายุงาน (ปีนี้ − ปีที่เริ่มงาน) · null = ไม่จำกัด
+  E.leaveQuota = (lt, emp, year) => {
+    if (lt && Array.isArray(lt.tiers) && lt.tiers.length && emp && emp.start) {
+      const y = +year - +String(emp.start).slice(0, 4);
+      let d = 0;
+      lt.tiers.slice().sort((a, b) => a.years - b.years).forEach((t) => { if (y >= t.years) d = +t.days; });
+      return d;
+    }
+    return +(lt && lt.quota) || null;
   };
   E.leaveUsed = (s, empId, year, type, excludeId) => {
     const ix = E.idx(s);

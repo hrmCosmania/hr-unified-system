@@ -31,7 +31,8 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
   const [shots, setShots] = useState<Shot[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const to = f.dateTo && f.dateTo >= f.date ? f.dateTo : f.date;
-  const days = kind === "LEAVE" && f.date ? leaveDays(me, { date: f.date, dateTo: to, part: f.part as Req["part"] }) : 0;
+  const ltype = me.leaveTypes.find((t) => t.code === f.leaveType);
+  const days = kind === "LEAVE" && f.date ? leaveDays(me, { date: f.date, dateTo: to, part: f.part as Req["part"] }, ltype?.calendar) : 0;
   const bal = balances(me).find((b) => b.type.code === f.leaveType);
   const min = addDays(me.today, -90);
   /* เปลี่ยนกะ: swap = หยุดวัน date แล้วมาทำงานวัน date2 แทน · change = เปลี่ยนกะของวันเดียว */

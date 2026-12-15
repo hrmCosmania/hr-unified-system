@@ -89,5 +89,22 @@ ok(JSON.stringify(L.periodRange("2027-03", 0)) === '{"start":"2027-03-01","end":
 ok(L.shiftPeriod("2027-01", -1) === "2026-12" && L.shiftPeriod("2026-12", 1) === "2027-01", "shift period");
 for (const c of [0, 20, 25, 28, 30]) ok(L.daysBetween("2026-11-01", "2027-04-30").every((d) => { const r = L.periodRange(L.periodOf(d, c), c); return d >= r.start && d <= r.end; }), "periodRange matches periodOf " + c);
 
+
+// ประเภทลาที่นับรวมวันหยุด (ลาคลอด) และสิทธิ์ตามอายุงาน (ลาพักผ่อน) — ต้องเท่ากับแอพเงินเดือน
+{
+  const mat = { code: "MATERNITY", name: "ลาคลอด", calendar: true, quota: 98 };
+  const vac = { code: "VACATION", name: "ลาพักผ่อน", quota: 6, tiers: [{ years: 0, days: 0 }, { years: 1, days: 6 }, { years: 3, days: 10 }] };
+  const sx = { ...s, leaveTypes: [mat, vac, { code: "SICK", name: "ลาป่วย" }], roster: {} as Record<string, string> };
+  const ix = E.idx(sx);
+  const r = { e: "E1", kind: "LEAVE", leaveType: "MATERNITY", date: "2026-12-01", dateTo: "2027-03-08" }; // 98 วันปฏิทิน
+  ok(L.leaveDays(sx as any, r as any, true) === 98 && E.leaveDays(sx, r, ix) === 98, "ลาคลอดนับ 98 วันรวมวันหยุด");
+  const r2 = { ...r, leaveType: "SICK" };
+  ok(L.leaveDays(sx as any, r2 as any) === E.leaveDays(sx, r2, ix) && L.leaveDays(sx as any, r2 as any) < 98, "ประเภทอื่นยังนับเฉพาะวันทำงาน");
+  for (const [start, year, want] of [["2026-10-13", 2026, 0], ["2026-10-13", 2027, 6], ["2024-03-01", 2027, 10], ["2022-01-01", 2027, 10]] as const) {
+    ok(L.tierQuota(vac, start, year) === want && E.leaveQuota(vac, { start }, year) === want, `สิทธิ์พักผ่อน เริ่ม ${start} ปี ${year} = ${want}`);
+  }
+  ok(L.tierQuota(vac, undefined, 2027) === null && E.leaveQuota(mat, { start: "2020-01-01" }, 2027) === 98, "ไม่มี tiers/ไม่รู้วันเริ่มงาน ใช้สิทธิ์ตายตัว");
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

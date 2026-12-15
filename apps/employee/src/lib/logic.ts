@@ -2,7 +2,7 @@
    ไม่มี import จาก React เพื่อให้รันทดสอบด้วย node ได้ */
 
 export interface Shift { code: string; name?: string; type?: string; start?: string; end?: string; brS?: string; brE?: string; grace?: number; color?: string }
-export interface LeaveType { code: string; name: string; quota?: number; paid?: boolean }
+export interface LeaveType { code: string; name: string; quota?: number; paid?: boolean; calendar?: boolean; tiers?: { years: number; days: number }[]; notice?: string; proof?: string; note?: string }
 export interface Punch { c: string; t: string; dv?: string; src?: string; geo?: { lat: number; lng: number; acc: number; d: number } }
 export type ReqKind = "LEAVE" | "OT" | "ADJ" | "SHIFT";
 export type ReqStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
@@ -98,8 +98,10 @@ export const isWork = (s: Shift | null) => !!s && (s.type || "WORK") === "WORK";
 
 /* ---------- การลา ---------- */
 /** จำนวนวันลา — เหมือน E.leaveDays: วันที่มีกะทำงานในตาราง (ไม่มีตาราง = ทุกวันยกเว้นอาทิตย์) ครึ่งวัน = 0.5 */
-export function leaveDays(me: Pick<Me, "roster" | "shifts">, r: Pick<Req, "date" | "dateTo" | "part">): number {
+export function leaveDays(me: Pick<Me, "roster" | "shifts">, r: Pick<Req, "date" | "dateTo" | "part">, calendar = false): number {
   const days = daysBetween(r.date, r.dateTo && r.dateTo >= r.date ? r.dateTo : r.date);
+  /* ประเภทที่นับรวมวันหยุด (เช่น ลาคลอดตามกฎหมาย) */
+  if (calendar) return days.length === 1 && r.part && r.part !== "FULL" ? 0.5 : days.length;
   let n = 0;
   for (const d of days) {
     const code = me.roster[d];
@@ -110,14 +112,22 @@ export function leaveDays(me: Pick<Me, "roster" | "shifts">, r: Pick<Req, "date"
   return n;
 }
 export interface Balance { type: LeaveType; quota: number; used: number; pending: number; left: number }
+/** สิทธิ์ตามอายุงาน (tiers) = ปีนี้ − ปีที่เริ่มงาน · ไม่มี tiers/ไม่รู้วันเริ่มงาน = null */
+export function tierQuota(t: LeaveType, start: string | undefined, year: number): number | null {
+  if (!t.tiers?.length || !start) return null;
+  const y = year - +start.slice(0, 4);
+  let d = 0;
+  [...t.tiers].sort((a, b) => a.years - b.years).forEach((x) => { if (y >= x.years) d = +x.days; });
+  return d;
+}
 export function balances(me: Me, year = me.today.slice(0, 4)): Balance[] {
   return me.leaveTypes.map((t) => {
-    const quota = t.name in me.quotaOverride ? me.quotaOverride[t.name] : +(t.quota || 0);
+    const quota = t.name in me.quotaOverride ? me.quotaOverride[t.name] : tierQuota(t, me.emp?.start || me.startDate, +year) ?? +(t.quota || 0);
     let used = 0, pending = 0;
     for (const r of me.requests) {
       if (r.kind !== "LEAVE" || r.leaveType !== t.code || r.date.slice(0, 4) !== year) continue;
-      if (r.status === "APPROVED") used += leaveDays(me, r);
-      else if (r.status === "PENDING") pending += leaveDays(me, r);
+      if (r.status === "APPROVED") used += leaveDays(me, r, t.calendar);
+      else if (r.status === "PENDING") pending += leaveDays(me, r, t.calendar);
     }
     return { type: t, quota, used, pending, left: Math.max(0, quota - used - pending) };
   });
@@ -204,9 +214,9 @@ export function reqTitle(r: Req, types: LeaveType[]) {
   if (r.kind === "LEAVE") return types.find((t) => t.code === r.leaveType)?.name || "ลา";
   return KIND_LABEL[r.kind];
 }
-export function reqWhen(r: Req, me?: Pick<Me, "roster" | "shifts">) {
+export function reqWhen(r: Req, me?: Pick<Me, "roster" | "shifts"> & { leaveTypes?: LeaveType[] }) {
   if (r.kind === "LEAVE") {
-    const n = me ? leaveDays(me, r) : 0;
+    const n = me ? leaveDays(me, r, me.leaveTypes?.find((t) => t.code === r.leaveType)?.calendar) : 0;
     return `${thRange(r.date, r.dateTo)}${r.part && r.part !== "FULL" ? (r.part === "AM" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)") : ""}${n ? ` · ${n % 1 ? n.toFixed(1) : n} วัน` : ""}`;
   }
   if (r.kind === "OT") return `${thDate(r.date)} · ${r.otStart?.slice(11)} – ${r.otEnd?.slice(11)} น.`;

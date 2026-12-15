@@ -12,11 +12,21 @@
     { code: 'OFF', name: 'วันหยุดประจำสัปดาห์', type: 'OFF', color: '#94a3b8' },
     { code: 'HOL', name: 'วันหยุดนักขัตฤกษ์', type: 'HOLIDAY', color: '#a855f7' },
   ];
+  // ประเภทการลาตามกฎหมายแรงงาน + ข้อกำหนดบริษัท (calendar = นับรวมวันหยุด · tiers = สิทธิ์ตามอายุงาน)
   const LEAVE_TYPES = [
     { code: 'SICK', name: 'ลาป่วย', paid: true, quota: 30 },
-    { code: 'PERSONAL', name: 'ลากิจ', paid: true, quota: 6 },
-    { code: 'VACATION', name: 'ลาพักร้อน', paid: true, quota: 6 },
-    { code: 'UNPAID', name: 'ลาไม่รับค่าจ้าง', paid: false, quota: 0 },
+    { code: 'PERSONAL', name: 'ลากิจ', paid: true, quota: 3 },
+    { code: 'UNPAID', name: 'ลากิจไม่รับค่าจ้าง', paid: false, quota: 0 },
+    { code: 'VACATION', name: 'ลาพักผ่อน', paid: true, quota: 6, tiers: [{ years: 0, days: 0 }, { years: 1, days: 6 }, { years: 3, days: 10 }] },
+    { code: 'MATERNITY', name: 'ลาคลอด (นายจ้างจ่าย 45 วัน)', paid: true, quota: 45, calendar: true },
+    { code: 'MATERNITY_SSO', name: 'ลาคลอด (ส่วนที่เหลือ ประกันสังคมจ่าย)', paid: false, quota: 53, calendar: true },
+    { code: 'STERILIZE', name: 'ลาเพื่อทำหมัน', paid: true, quota: 0 },
+    { code: 'MILITARY', name: 'ลารับราชการทหาร', paid: true, quota: 60 },
+    { code: 'TRAINING', name: 'ลาเพื่อฝึกอบรม/พัฒนาความรู้', paid: false, quota: 30 },
+    { code: 'ORDAIN', name: 'ลาอุปสมบท', paid: false, quota: 15, tiers: [{ years: 1, days: 7 }, { years: 2, days: 15 }] },
+    { code: 'FUNERAL', name: 'ลาจัดการงานศพ', paid: true, quota: 3 },
+    { code: 'DEGREE', name: 'ลารับปริญญา', paid: true, quota: 6 },
+    { code: 'ELECTION', name: 'ลาไปเลือกตั้ง', paid: true, quota: 2 },
     { code: 'OTHER', name: 'ลาอื่นๆ', paid: true, quota: 0 },
   ];
   // วันหยุดตัวอย่าง (โปรดตรวจสอบกับประกาศวันหยุดของบริษัท)

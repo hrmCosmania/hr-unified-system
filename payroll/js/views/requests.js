@@ -89,9 +89,9 @@
             const tmp = { e: o.emp.id, date: $('date').value, dateTo: $('dateTo').value, part: $('part').value, kind: 'LEAVE' };
             const days = E.leaveDays(s, tmp, ix);
             const used = E.leaveUsed(s, o.emp.id, $('date').value.slice(0, 4), lt.code, x.id);
-            const quota = +lt.quota || 0;
+            const quota = E.leaveQuota(lt, o.emp, $('date').value.slice(0, 4)) || 0;
             const over = quota && used + days > quota;
-            info.innerHTML = UI.banner(over ? 'warn' : 'info', `ลา <b>${U.num(days, days % 1 ? 1 : 0)}</b> วันทำงาน · ${esc(lt.name)} ปี ${+$('date').value.slice(0, 4) + 543}: ใช้ไปแล้ว ${U.num(used, used % 1 ? 1 : 0)}${quota ? ` / สิทธิ์ ${quota} วัน (คงเหลือ ${U.num(Math.max(0, quota - used), 1)})` : ' วัน'}${over ? ' — <b>เกินสิทธิ์</b>' : ''}`);
+            info.innerHTML = UI.banner(over ? 'warn' : 'info', `ลา <b>${U.num(days, days % 1 ? 1 : 0)}</b> ${lt.calendar ? 'วัน (นับรวมวันหยุด)' : 'วันทำงาน'} · ${esc(lt.name)} ปี ${+$('date').value.slice(0, 4) + 543}: ใช้ไปแล้ว ${U.num(used, used % 1 ? 1 : 0)}${quota ? ` / สิทธิ์ ${quota} วัน (คงเหลือ ${U.num(Math.max(0, quota - used), 1)})` : ' วัน'}${over ? ' — <b>เกินสิทธิ์</b>' : ''}`);
           } else info.innerHTML = '';
         } else if (kind === 'OT') {
           if (o && sh && !$('start').value && !existing) {
