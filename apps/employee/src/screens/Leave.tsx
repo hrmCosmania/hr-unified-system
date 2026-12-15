@@ -191,9 +191,9 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
     <>
       <Header title="Leave Management" sub={`จัดการวันลาและติดตามสถานะคำร้อง · ปี ${+me.today.slice(0, 4) + 543}`} />
       <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
-        <section className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+        <section className="grid grid-cols-2 gap-3">
           {bal.map((b, i) => (
-            <div key={b.type.code} className={`w-40 shrink-0 snap-start rounded-[1.35rem] border p-4 shadow-sm ${COLORS[i % COLORS.length]}`}>
+            <div key={b.type.code} className={`min-w-0 rounded-[1.35rem] border p-3.5 shadow-sm last:odd:col-span-2 ${COLORS[i % COLORS.length]}`}>
               <div className="truncate text-sm font-semibold text-navy-800">{b.type.name}</div>
               <div className="mt-2 font-display text-[2rem] font-semibold leading-none text-navy-900">{b.left % 1 ? b.left.toFixed(1) : b.left}<span className="ml-1 text-xs font-medium text-ink-3">วันคงเหลือ</span></div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/90">
@@ -202,14 +202,14 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
               <div className="mt-2 text-[11px] text-ink-2">สิทธิ์ {b.quota} · ใช้ {b.used}{b.pending ? ` · รอ ${b.pending}` : ""}</div>
             </div>
           ))}
-          {!bal.length && <div className="card w-full p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
+          {!bal.length && <div className="card col-span-2 p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
         </section>
 
         <button className="btn btn-primary w-full rounded-[1.2rem] py-4 text-base" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา / เปลี่ยนกะ</button>
 
         <section className="card p-5">
           <div className="mb-2 flex items-center justify-between"><h2 className="font-display font-semibold">คำขอของฉัน</h2><span className="text-xs text-ink-3">{me.requests.length} รายการ</span></div>
-          <div className="mb-1 flex gap-1.5 overflow-x-auto text-xs">
+          <div className="mb-1 flex flex-wrap gap-1.5 text-xs">
             {([["ALL", "ทั้งหมด"], ["PENDING", "รออนุมัติ"], ["APPROVED", "อนุมัติ"], ["OTHER", "ไม่อนุมัติ/ยกเลิก"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setFilter(k)} className={`shrink-0 rounded-full px-3 py-1.5 font-medium ${filter === k ? "bg-navy-800 text-white" : "bg-canvas text-ink-2"}`}>{l}{k === "PENDING" ? ` (${me.requests.filter((r) => r.status === "PENDING").length})` : ""}</button>
             ))}
