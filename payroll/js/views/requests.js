@@ -188,7 +188,10 @@
     render(el, params) {
       const s = Store.s, pk = Store.pk, ix = Store.ix();
       if (params.kind) st.kind = params.kind;
-      const inP = (r) => st.scope === 'all' || E.reqInPeriod(s, r, pk);
+      // ตารางกรองตามบริษัทที่เลือกอยู่แล้ว — ตัวเลขนับต้องกรองเหมือนกัน ไม่งั้นป้ายบอก 1 แต่ตารางว่าง
+      const mine = (r) => !PL.Co || PL.Co.empOk(ix.emps[r.e]);
+      const inP = (r) => (st.scope === 'all' || E.reqInPeriod(s, r, pk)) && mine(r);
+      const otherPend = s.requests.filter((r) => r.status === 'PENDING' && !mine(r) && (st.scope === 'all' || E.reqInPeriod(s, r, pk)));
       const pendBy = { LEAVE: 0, OT: 0, ADJ: 0, SHIFT: 0 };
       s.requests.forEach((r) => r.status === 'PENDING' && inP(r) && pendBy[r.kind]++);
       if (!st.status) st.status = pendBy.LEAVE + pendBy.OT + pendBy.ADJ + pendBy.SHIFT ? 'PENDING' : 'ALL';
@@ -225,6 +228,7 @@
           </div>
           <div data-tbl></div>
         </div>
+        ${otherPend.length ? UI.banner('warn', `อีกบริษัท${PL.Co ? ' (' + (otherPend.map((r) => (ix.emps[r.e] || {}).company).find(Boolean) || '') + ')' : ''}มีคำขอรออนุมัติ ${otherPend.length} รายการ${st.scope === 'all' ? '' : 'ในรอบนี้'} — กด "เปลี่ยนบริษัท" ด้านบนเพื่อดูและอนุมัติ`) : ''}
         ${UI.banner('info', 'คำขอที่อนุมัติจะมีผลเมื่อ <b>คำนวณบันทึกเวลา</b> (ขั้นตอนที่ 5) — คำขอแก้ไขเวลาจะแทนเวลาสแกนเดิม, คำขอ OT กำหนดช่วงเวลาที่นับเป็น OT, คำขอเปลี่ยนกะจะแก้ตารางกะทันทีที่อนุมัติ')}
         ${UI.stepNav('requests')}`;
 

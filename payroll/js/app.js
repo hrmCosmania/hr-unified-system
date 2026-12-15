@@ -218,7 +218,7 @@
       if (p.pending) {
         const last = p.pendingList.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
         const emp = last && Store.emp(last.e);
-        out.push({ type: 'info', icon: 'info', title: `มีคำขอรออนุมัติ ${p.pending} รายการ`, sub: last && emp ? `ล่าสุด: ${emp.name} · ${E.KIND[last.kind]} ${U.fmtDate(last.date)}` : '', link: 'requests', time: last && last.createdAt });
+        out.push({ type: 'info', icon: 'info', title: `มีคำขอรออนุมัติ ${p.pending} รายการ`, sub: last && emp ? `ล่าสุด: ${emp.name} · ${E.KIND[last.kind]} ${U.fmtDate(last.date)}${PL.Co && !PL.Co.empOk(emp) ? ` — ของบริษัท ${emp.company} กด "เปลี่ยนบริษัท" เพื่อดู` : ''}` : '', link: 'requests', time: last && last.createdAt });
       }
       if (P.mappedSeq && p.mapStale) out.push({ type: 'warn', icon: 'refresh', title: 'มีข้อมูลเปลี่ยนหลังโอนบันทึกเวลา', sub: 'บันทึกเวลา/ตารางกะ/การตั้งค่าเปลี่ยน — ควรโอนเทียบกะใหม่', link: 'mapping' });
       else if (P.calcSeq && p.calcStale) out.push({ type: 'warn', icon: 'calculator', title: 'ผลคำนวณไม่เป็นปัจจุบัน', sub: 'มีคำขอหรือการตั้งค่าเปลี่ยนแปลง — ควรคำนวณใหม่', link: 'calc' });
