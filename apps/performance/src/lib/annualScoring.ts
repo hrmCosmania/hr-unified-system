@@ -65,13 +65,13 @@ export const ATTENDANCE_RULES: Record<AttKey, AttRule> = {
   late: { label: 'สาย', unit: 'ครั้ง', max: 10, steps: [[3, 10], [8, 7], [13, 5], [18, 3]], over: 0 },
   sick: { label: 'ลาป่วย', unit: 'วัน', max: 10, steps: [[5, 10], [12, 7], [20, 5], [30, 3]], over: 0 },
   personal: { label: 'ลากิจ', unit: 'วัน', max: 10, steps: [[2, 10], [5, 7], [9, 4], [14, 1]], over: 0 },
-  absent: { label: 'ขาดงาน', unit: 'ครั้ง', max: 20, steps: [[0, 20], [1, 10]], over: 0 },
+  absent: { label: 'ขาดงาน', unit: 'วัน', max: 20, steps: [[0, 20], [1, 10]], over: 0 },
 }
 export const ATTENDANCE_BANDS: Record<AttKey, string[]> = {
   late: ['0 - 3 ครั้ง', '4 - 8 ครั้ง', '9 - 13 ครั้ง', '14 - 18 ครั้ง', '19 ครั้งขึ้นไป'],
   sick: ['0 - 5 วัน', '6 - 12 วัน', '13 - 20 วัน', '21 - 30 วัน', '30 วันขึ้นไป'],
   personal: ['0 - 2 วัน', '3 - 5 วัน', '6 - 9 วัน', '10 - 14 วัน', '15 วันขึ้นไป'],
-  absent: ['ไม่เคยขาดงาน', 'ขาดงาน 1 ครั้ง', 'ขาดงาน 2 ครั้งขึ้นไป'],
+  absent: ['ไม่เคยขาดงาน', 'ขาดงานไม่เกิน 1 วัน', 'ขาดงานเกิน 1 วัน'],
 }
 export type Att = Partial<Record<AttKey, number | string>>
 export function attendanceItemScore(key: AttKey, value: number | string | undefined): number {

@@ -8,6 +8,8 @@ import { useHr } from "./ctx";
 import { FilterRow, Pick, SearchBox, deptsOf, matchText } from "./filters";
 
 const KEYS = Object.keys(ATTENDANCE_RULES) as AttKey[];
+/* วัน/ครั้ง แสดงทศนิยมไม่เกิน 2 ตำแหน่ง */
+const n2 = (v: unknown) => String(Math.round((Number(v) || 0) * 100) / 100);
 const PAGE = 25;
 
 function AttRow({ p }: { p: HrPerson }) {
@@ -18,8 +20,8 @@ function AttRow({ p }: { p: HrPerson }) {
   const score = attendanceScore(eff);
   const disc = disciplineScore(p.disc_code, ov.settings.discipline_table);
   const commit = async (k: AttKey, raw: string) => {
-    const cur = p.att[k] == null || p.att[k] === "" ? "" : String(p.att[k]);
-    const next = raw.trim() === "" ? "" : String(Math.max(0, Number(raw) || 0));
+    const cur = p.att[k] == null || p.att[k] === "" ? "" : n2(p.att[k]);
+    const next = raw.trim() === "" ? "" : n2(Math.max(0, Number(raw) || 0));
     if (next === cur) return;
     const att = { ...p.att };
     if (next === "") delete att[k]; else att[k] = Number(next);
@@ -35,10 +37,10 @@ function AttRow({ p }: { p: HrPerson }) {
         const over = p.att[k] != null && p.att[k] !== "";
         return (
           <td key={k} className="px-2 py-2.5">
-            <input key={String(p.att[k]) + auto[k]} type="number" min={0} step={k === "sick" || k === "personal" ? 0.5 : 1} disabled={busy} aria-label={`${ATTENDANCE_RULES[k].label} ของ ${p.info.name ?? p.emp_code}`}
-              className={`input py-1.5 w-[74px] ${over ? "border-brand-500 bg-brand-50" : ""}`} placeholder={String(auto[k])} defaultValue={over ? String(p.att[k]) : ""}
+            <input key={String(p.att[k]) + auto[k]} type="number" min={0} step={k === "late" ? 1 : 0.01} disabled={busy} aria-label={`${ATTENDANCE_RULES[k].label} ของ ${p.info.name ?? p.emp_code}`}
+              className={`input py-1.5 w-[74px] ${over ? "border-brand-500 bg-brand-50" : ""}`} placeholder={n2(auto[k])} defaultValue={over ? n2(p.att[k]) : ""}
               onBlur={(e) => commit(k, e.target.value)} />
-            <div className="text-[11px] text-ink-3 mt-0.5">{over ? `ระบบ ${auto[k]}` : "ตามระบบ"}</div>
+            <div className="text-[11px] text-ink-3 mt-0.5">{over ? `ระบบ ${n2(auto[k])}` : "ตามระบบ"}</div>
           </td>
         );
       })}

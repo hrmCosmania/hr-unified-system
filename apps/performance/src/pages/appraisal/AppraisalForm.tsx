@@ -97,7 +97,7 @@ const blankForm = (f: AnnualForm): AnnualForm => ({
 
 /** แบบประเมิน 1 ฉบับ — ใช้ทั้งหน้าผู้ประเมิน (#/appraisal/:id) และ HR กรอกแทน (#/annual/form/:id/:slot) */
 const ATT_ROWS: ["late" | "sick" | "personal" | "absent", string, string, number][] = [
-  ["late", "มาสาย", "ครั้ง", 10], ["sick", "ลาป่วย", "วัน", 10], ["personal", "ลากิจ", "วัน", 10], ["absent", "ขาดงาน", "ครั้ง", 20],
+  ["late", "มาสาย", "ครั้ง", 10], ["sick", "ลาป่วย", "วัน", 10], ["personal", "ลากิจ", "วัน", 10], ["absent", "ขาดงาน", "วัน", 20],
 ];
 
 export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, onSaved, exit, toast, asHr = false, backLabel = "กลับรายชื่อ" }: FormEditorProps) {
