@@ -132,7 +132,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
   const raw = round(c.score + k.score), max = info.behaviorMax || behaviorMax(level);
   const ready = c.complete && k.complete;
   const pct = max ? Math.min(100, (raw / max) * 100) : 0, ring = 2 * Math.PI * 54;
-  const attPct = att && att.score.max ? Math.min(100, (att.score.total / att.score.max) * 100) : 0;
+  const attPct = att?.score.total != null && att.score.max ? Math.min(100, (att.score.total / att.score.max) * 100) : 0;
   const manual = manualKpi(form);
 
   const setComp = (i: number, patchRow: Partial<CompRow>) => setForm((f) => ({ ...f, comps: f.comps.map((x, n) => (n === i ? { ...x, ...patchRow } : x)) }));
@@ -318,13 +318,13 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
                     <circle cx="66" cy="66" r="54" fill="none" stroke="#e8eef6" strokeWidth="14" />
                     <circle cx="66" cy="66" r="54" fill="none" stroke="var(--color-leaf-500)" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${((ring * attPct) / 100).toFixed(1)} ${ring.toFixed(1)}`} />
                   </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[19px] text-navy-800 leading-none">{att ? fmtN(att.score.total) : "–"}</b><small className="text-[10px] text-ink-3 mt-0.5">จาก {att ? fmtN(att.score.max) : 50}</small></div>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[19px] text-navy-800 leading-none">{att?.score.total != null ? fmtN(att.score.total) : "–"}</b><small className="text-[10px] text-ink-3 mt-0.5">จาก {att ? fmtN(att.score.max) : 50}</small></div>
                 </div>
                 <div className="flex-1 min-w-0">
                   {ATT_ROWS.map(([k, label, unit, mx], i) => (
                     <div key={k} className={cx("flex justify-between items-baseline gap-2 text-[12.5px] py-1", i > 0 && "border-t border-line")}>
-                      <span className="text-ink-2 truncate">{label}{att && <small className="text-ink-3 ml-1">{fmtN(att[k])} {unit}</small>}</span>
-                      <b className="tabular-nums whitespace-nowrap">{att ? fmtN(att.score[k]) : "–"}/{mx}</b>
+                      <span className="text-ink-2 truncate">{label}{att && <small className="text-ink-3 ml-1">{att[k] == null ? "รอข้อมูล" : `${fmtN(att[k]!)} ${unit}`}</small>}</span>
+                      <b className="tabular-nums whitespace-nowrap">{att?.score[k] != null ? fmtN(att.score[k]!) : "–"}/{mx}</b>
                     </div>
                   ))}
                 </div>

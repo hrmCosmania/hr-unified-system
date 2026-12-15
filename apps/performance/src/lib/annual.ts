@@ -16,8 +16,9 @@ export interface AnnualInfo {
   att?: AttStats;
 }
 export interface AttStats {
-  late: number; sick: number; personal: number; absent: number;
-  score: { late: number; sick: number; personal: number; absent: number; total: number; max: number };
+  /* null = HR ยังไม่ได้บันทึกช่องนั้น */
+  late: number | null; sick: number | null; personal: number | null; absent: number | null;
+  score: { late: number | null; sick: number | null; personal: number | null; absent: number | null; total: number | null; max: number };
   from?: string; to?: string; at?: string;
 }
 export interface CompRow { id?: string; type?: string; name: string; weight: number | string; expected?: number | string; rating: number | string; def?: string; lv?: string[] }
