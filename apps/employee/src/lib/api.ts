@@ -111,6 +111,7 @@ function demoApi(): Api {
     if (i === 11 || i === 6) continue; // วันที่ลืมสแกน / วันลาป่วย
     const late = i === 3 || i === 17 ? 22 : (i * 7) % 9;
     punches.push({ c: "D001", t: `${d} 08:${String(20 + late).padStart(2, "0")}`, src: "app", dv: "แอพพนักงาน · สำนักงานใหญ่" });
+    if (i === 2) continue; // ลืมสแกนออก
     punches.push({ c: "D001", t: `${d} 17:${String(32 + i).padStart(2, "0")}`, src: "app", dv: "แอพพนักงาน · สำนักงานใหญ่" });
   }
   let n = 3;

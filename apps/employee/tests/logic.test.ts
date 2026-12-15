@@ -67,5 +67,20 @@ ok(L.inOut([{ c: "x", t: "2026-12-09 08:28" }, { c: "x", t: "2026-12-09 08:40" }
 ok(L.workedMinutes(shifts[2], "08:30", "17:30", "") === 480, "worked minus lunch");
 ok(Math.round(L.distance({ lat: 13.7563, lng: 100.5018 }, { lat: 13.76, lng: 100.5018 })) === 411, "distance");
 
+/* เวลาไม่สมบูรณ์ (ทางลัดแก้เวลา/ยื่นลาในหน้าลงเวลา) */
+{
+  const base: any = { today: "2026-12-15", startDate: "2026-01-01", emp: { id: "E1", shift: "O" }, shifts: [{ code: "O", type: "WORK", start: "08:30", end: "17:30" }], roster: {}, holidays: [], requests: [], punches: [], cutoff: 0, locked: [] };
+  const me = (punches: string[], requests: any[] = []) => ({ ...base, requests, punches: punches.map((t) => ({ c: "D1", t })) });
+  const d = "2026-12-14";
+  const r = (m: any) => L.dayIssue(m, d)?.label ?? null;
+  ok(r(me([])) === "ไม่มีเวลาเข้า-ออก", "issue: no punches");
+  ok(r(me([d + " 08:20"])) === "ไม่มีเวลาออก", "issue: no out punch");
+  ok(r(me([d + " 08:20", d + " 17:40"])) === null, "issue: complete day");
+  ok(r(me([d + " 08:20"], [{ kind: "ADJ", date: d, status: "APPROVED", adjOut: d + " 17:30" }])) === null, "issue: fixed by approved adjust");
+  ok(r(me([], [{ kind: "LEAVE", date: d, dateTo: d, status: "APPROVED", part: "FULL" }])) === null, "issue: approved leave");
+  ok(r(me([], [{ kind: "LEAVE", date: d, dateTo: d, status: "PENDING" }])) === "รออนุมัติ", "issue: leave waiting");
+  ok(L.dayIssue(me([]), "2026-12-15") === null && L.dayIssue(me([]), "2026-12-13") === null, "issue: today and weekend not flagged");
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

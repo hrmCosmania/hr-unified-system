@@ -133,6 +133,23 @@ export function dayStatus(me: Me, d: string): { status: DayStatus; lateMin: numb
   const late = sh?.start ? tmin(io.in) - tmin(sh.start) : 0;
   return { status: late > (sh?.grace || 0) ? "late" : "ontime", lateMin: Math.max(0, late), shift: sh };
 }
+/** เวลาเข้า-ออกที่ใช้จริงของวัน (คำขอแก้เวลาที่อนุมัติแล้วแทนเวลาสแกน) */
+export function dayTimes(me: Me, d: string) {
+  const io = inOut(punchesOn(me, d));
+  const ok = me.requests.find((r) => r.kind === "ADJ" && r.date === d && r.status === "APPROVED");
+  return { in: ok?.adjIn ? ok.adjIn.slice(11, 16) : io.in, out: ok?.adjOut ? ok.adjOut.slice(11, 16) : io.out };
+}
+/** เวลาไม่สมบูรณ์ของวันทำงานที่ผ่านมาแล้ว — null = ครบ หรือไม่ต้องสแกน (วันหยุด/ลา/วันนี้) */
+export function dayIssue(me: Me, d: string): { label: string; waiting: boolean } | null {
+  if (d >= me.today) return null;
+  const st = dayStatus(me, d);
+  if (st.status === "off" || st.status === "leave") return null;
+  const io = dayTimes(me, d);
+  const overnight = !!st.shift?.start && !!st.shift.end && st.shift.end <= st.shift.start;
+  if (io.in && (io.out || overnight)) return null;
+  const waiting = me.requests.some((r) => r.status === "PENDING" && ((r.kind === "ADJ" && r.date === d) || (r.kind === "LEAVE" && r.date <= d && (r.dateTo || r.date) >= d)));
+  return { label: waiting ? "รออนุมัติ" : io.in ? "ไม่มีเวลาออก" : "ไม่มีเวลาเข้า-ออก", waiting };
+}
 /** นาทีที่ทำงานวันนี้ (จากสแกนแรกถึงตอนนี้/สแกนออก หักพักถ้าคร่อมช่วงพัก) */
 export function workedMinutes(sh: Shift | null, inT: string | null, outT: string | null, nowT: string) {
   if (!inT) return 0;

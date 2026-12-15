@@ -3,7 +3,7 @@ import { AlertTriangle, Camera, CalendarDays, ClipboardEdit, Clock, Fingerprint,
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
 import {
-  addDays, dayStatus, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, type Me,
+  addDays, dayIssue, dayStatus, dayTimes, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, type Me,
 } from "../lib/logic";
 import { compressImage } from "../lib/photo";
 import { Header, Sheet, useToast } from "../ui";
@@ -89,12 +89,37 @@ export function usePunch(ctx: Ctx) {
   return { run, busy, sheet };
 }
 
+/* รายละเอียดของวัน + ทางลัดแก้เวลา / ยื่นลาย้อนหลัง โดยเติมวันที่ให้ */
+function DaySheet({ ctx, day, onClose }: { ctx: Ctx; day: string; onClose: () => void }) {
+  const { me } = ctx;
+  const st = dayStatus(me, day), list = punchesOn(me, day), issue = dayIssue(me, day);
+  const open = (kind: "ADJ" | "LEAVE") => { onClose(); ctx.go("leave", { new: kind, date: day }); };
+  return (
+    <Sheet title={thDateLong(day)} onClose={onClose}>
+      <div className="mb-5 space-y-3 text-sm">
+        <div className="rounded-2xl bg-canvas p-3">กะ: <b>{st.shift ? `${st.shift.name || st.shift.code}${st.shift.start ? ` ${st.shift.start}–${st.shift.end}` : ""}` : "–"}</b> · {LABEL[st.status] || "–"}</div>
+        {issue && <div className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 font-semibold ${issue.waiting ? "bg-amber-50 text-amber-800" : "bg-rose-50 text-rose-700"}`}><AlertTriangle size={16} />{issue.waiting ? "ยื่นคำขอแล้ว รออนุมัติ" : `เวลาไม่สมบูรณ์: ${issue.label}`}</div>}
+        {list.length ? list.map((p, i) => (
+          <div key={i} className="flex items-center justify-between border-b border-line pb-2"><b className="tabular-nums">{p.t.slice(11)} น.</b><span className="text-xs text-ink-3">{p.src === "app" ? p.dv || "แอพพนักงาน" : p.dv || "เครื่องสแกน"}</span></div>
+        )) : <p className="text-ink-3">ไม่มีบันทึกเวลา</p>}
+        {lockedOn(me, day) ? <p className="rounded-2xl bg-canvas p-3 text-ink-3">รอบเงินเดือนของวันนี้ปิดแล้ว แก้เวลาหรือยื่นลาผ่านแอพไม่ได้ — ติดต่อฝ่ายบุคคล</p> : (
+          <div className={`grid gap-2 ${isWork(st.shift) ? "grid-cols-2" : ""}`}>
+            <button className="btn btn-primary" onClick={() => open("ADJ")}><ClipboardEdit size={18} />แก้ไขเวลา</button>
+            {isWork(st.shift) && <button className="btn btn-ghost" onClick={() => open("LEAVE")}><CalendarDays size={18} />ยื่นใบลา</button>}
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
 export function PunchCard(ctx: Ctx & { compact?: boolean }) {
   const { me } = ctx;
   const clock = useClock(me);
   const t = today(me, clock.hhmm);
   const p = usePunch(ctx);
   const sh = t.st.shift;
+  const [detail, setDetail] = useState(false);
   return (
     <div className="card punch-card">
       <div className="today-card relative grid grid-cols-2 px-4 py-4 text-white">
@@ -118,8 +143,8 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
           <div className="text-xs font-medium text-ink-3">เวลาปัจจุบัน</div>
           <div className="font-display text-[2.35rem] font-semibold leading-tight tracking-tight text-navy-900 tabular-nums">{clock.hhmmss.slice(0, 5)}<span className="text-base text-ink-3">:{clock.hhmmss.slice(6)}</span></div>
           <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-xl bg-[#eef9f7] px-2.5 py-2"><div className="text-[10px] text-ink-3">เข้างาน</div><div className="font-semibold text-navy-900 tabular-nums">{t.io.in ?? "--:--"}</div></div>
-            <div className="rounded-xl bg-[#eff6fc] px-2.5 py-2"><div className="text-[10px] text-ink-3">ออกงาน</div><div className="font-semibold text-navy-900 tabular-nums">{t.io.out ?? "--:--"}</div></div>
+            <button type="button" onClick={() => setDetail(true)} aria-label="เวลาเข้างาน แตะเพื่อแก้เวลาหรือยื่นลา" className="rounded-xl bg-[#eef9f7] px-2.5 py-2 text-left"><div className="text-[10px] text-ink-3">เข้างาน</div><div className="font-semibold text-navy-900 tabular-nums">{t.io.in ?? "--:--"}</div></button>
+            <button type="button" onClick={() => setDetail(true)} aria-label="เวลาออกงาน แตะเพื่อแก้เวลาหรือยื่นลา" className="rounded-xl bg-[#eff6fc] px-2.5 py-2 text-left"><div className="text-[10px] text-ink-3">ออกงาน</div><div className="font-semibold text-navy-900 tabular-nums">{t.io.out ?? "--:--"}</div></button>
           </div>
           {t.st.status === "late" && <div className="mt-2 text-xs font-semibold text-amber-600">สาย {t.st.lateMin} นาที</div>}
           {t.st.status === "ontime" && <div className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-leaf-600">✓ ลงเวลาเรียบร้อยแล้ว</div>}
@@ -130,6 +155,7 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
         {me.anywhere ? "คุณลงเวลาได้ทุกที่ (บันทึกพิกัดทุกครั้ง)" : me.sites.length ? `ลงเวลาได้ที่ ${siteKinds(me.sites).join(" · ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
       </div>
       {p.sheet}
+      {detail && <DaySheet ctx={ctx} day={me.today} onClose={() => setDetail(false)} />}
     </div>
   );
 }
@@ -193,17 +219,18 @@ export function Attendance(ctx: Ctx) {
           </div>
           <ul className="divide-y divide-line">
             {history.slice(0, 30).map((d) => {
-              const st = dayStatus(me, d), io = inOut(punchesOn(me, d));
+              const st = dayStatus(me, d), io = dayTimes(me, d), issue = dayIssue(me, d);
               if (st.status === "off" && !io.in) return null;
               return (
                 <li key={d}>
-                  <button className="flex w-full items-center gap-3 py-2.5 text-left" onClick={() => setDay(d)}>
+                  <button className={`flex w-full items-center gap-3 py-2.5 text-left ${issue && !issue.waiting ? "-mx-2 rounded-xl bg-rose-50 px-2" : ""}`} style={issue && !issue.waiting ? { width: "calc(100% + 1rem)" } : undefined} onClick={() => setDay(d)}>
                     <div className="w-12 shrink-0 text-center"><div className="text-[11px] text-ink-3">{TH_DOW_S[dow(d)]}</div><div className="font-semibold">{+d.slice(8)}</div></div>
                     <div className="flex flex-1 gap-4 text-sm tabular-nums">
                       <span className="inline-flex items-center gap-1"><LogIn size={14} className="text-leaf-600" />{io.in ?? "--:--"}</span>
                       <span className="inline-flex items-center gap-1"><LogOut size={14} className="text-brand-600" />{io.out ?? "--:--"}</span>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}</span>
+                    {issue ? <span className={`text-right text-xs font-semibold ${issue.waiting ? "text-amber-600" : "text-rose-600"}`}>{issue.label}{!issue.waiting && <span className="block text-[10px] font-normal">แตะเพื่อแก้/ลา</span>}</span>
+                      : <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}</span>}
                   </button>
                 </li>
               );
@@ -212,22 +239,7 @@ export function Attendance(ctx: Ctx) {
         </section>
       </main>
 
-      {day && (
-        <Sheet title={thDateLong(day)} onClose={() => setDay(null)}>
-          {(() => {
-            const st = dayStatus(me, day), list = punchesOn(me, day);
-            return (
-              <div className="mb-5 space-y-3 text-sm">
-                <div className="rounded-2xl bg-canvas p-3">กะ: <b>{st.shift ? `${st.shift.name || st.shift.code}${st.shift.start ? ` ${st.shift.start}–${st.shift.end}` : ""}` : "–"}</b> · {LABEL[st.status] || "–"}</div>
-                {list.length ? list.map((p, i) => (
-                  <div key={i} className="flex items-center justify-between border-b border-line pb-2"><b className="tabular-nums">{p.t.slice(11)} น.</b><span className="text-xs text-ink-3">{p.src === "app" ? p.dv || "แอพพนักงาน" : p.dv || "เครื่องสแกน"}</span></div>
-                )) : <p className="text-ink-3">ไม่มีบันทึกเวลา</p>}
-                {!lockedOn(me, day) && <button className="btn btn-ghost w-full" onClick={() => { setDay(null); ctx.go("leave", { new: "ADJ" }); }}><ClipboardEdit size={18} />ขอแก้ไขเวลาวันนี้ ({thDate(day)})</button>}
-              </div>
-            );
-          })()}
-        </Sheet>
-      )}
+      {day && <DaySheet ctx={ctx} day={day} onClose={() => setDay(null)} />}
     </>
   );
 }

@@ -12,7 +12,7 @@ import { Profile } from "./screens/Profile";
 import { Payslip } from "./screens/Payslip";
 
 export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "me";
-export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: ReqKind }) => void; logout: () => void }
+export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: ReqKind; date?: string }) => void; logout: () => void }
 
 type Stage = { s: "boot" } | { s: "login" } | { s: "change"; name: string } | { s: "app"; me: Me } | { s: "error"; msg: string };
 
@@ -20,6 +20,7 @@ export default function App() {
   const [stage, setStage] = useState<Stage>({ s: "boot" });
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || "home");
   const [compose, setCompose] = useState<ReqKind | null>(null);
+  const [composeDate, setComposeDate] = useState<string | undefined>();
 
   const load = useCallback(async () => {
     try {
@@ -60,7 +61,7 @@ export default function App() {
   const ctx: Ctx = {
     me,
     reload: async () => { try { setStage({ s: "app", me: await api.me() }); } catch (e) { if (isAuthError(e)) logout(); } },
-    go: (t, o) => { setTab(t); if (o?.new) setCompose(o.new); },
+    go: (t, o) => { setTab(t); if (o?.new) { setComposeDate(o.date); setCompose(o.new); } },
     logout,
   };
   const nav: { key: Tab; label: string; icon: typeof HomeIcon; badge?: number }[] = [
@@ -77,7 +78,7 @@ export default function App() {
         {DEMO && <div className="sticky top-0 z-40 bg-amber-400 py-1 text-center text-xs font-semibold text-navy-900">โหมดตัวอย่าง — ข้อมูลสมมติ ไม่บันทึกจริง</div>}
         {tab === "home" && <Home {...ctx} />}
         {tab === "time" && <Attendance {...ctx} />}
-        {tab === "leave" && <Leave {...ctx} compose={compose} setCompose={setCompose} />}
+        {tab === "leave" && <Leave {...ctx} compose={compose} composeDate={composeDate} setCompose={(k) => { setComposeDate(undefined); setCompose(k); }} />}
         {tab === "approve" && <Approvals {...ctx} />}
         {tab === "pay" && <Payslip {...ctx} />}
         {tab === "me" && <Profile {...ctx} />}

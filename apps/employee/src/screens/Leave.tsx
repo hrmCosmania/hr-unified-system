@@ -21,12 +21,12 @@ const COLORS = [
   "bg-gradient-to-br from-slate-50 to-slate-100 border-slate-200",
 ];
 
-function Compose({ ctx, kind: k0, onClose }: { ctx: Ctx; kind: ReqKind; onClose: () => void }) {
+function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind; date?: string; onClose: () => void }) {
   const { me } = ctx;
   const toast = useToast();
   const [kind, setKind] = useState<ReqKind>(k0);
   const firstType = me.leaveTypes[0]?.code || "";
-  const [f, setF] = useState({ leaveType: firstType, date: k0 === "LEAVE" ? addDays(me.today, 1) : me.today, dateTo: "", part: "FULL", start: "", end: "", inT: "", outT: "", reason: "", date2: "", shift: "", mode: "swap" });
+  const [f, setF] = useState({ leaveType: firstType, date: d0 || (k0 === "LEAVE" ? addDays(me.today, 1) : me.today), dateTo: "", part: "FULL", start: "", end: "", inT: "", outT: "", reason: "", date2: "", shift: "", mode: "swap" });
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -168,8 +168,8 @@ export function RequestRow({ r, ctx, onOpen }: { r: Req; ctx: Ctx; onOpen?: () =
   );
 }
 
-export function Leave(ctx: Ctx & { compose: ReqKind | null; setCompose: (k: ReqKind | null) => void }) {
-  const { me, compose, setCompose } = ctx;
+export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string; setCompose: (k: ReqKind | null) => void }) {
+  const { me, compose, composeDate, setCompose } = ctx;
   const toast = useToast();
   const [filter, setFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "OTHER">("ALL");
   const [open, setOpen] = useState<Req | null>(null);
@@ -218,7 +218,7 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; setCompose: (k: ReqK
         </section>
       </main>
 
-      {compose && <Compose ctx={ctx} kind={compose} onClose={() => setCompose(null)} />}
+      {compose && <Compose ctx={ctx} kind={compose} date={composeDate} onClose={() => setCompose(null)} />}
       {open && (
         <Sheet title={`${reqTitle(open, me.leaveTypes)} · ${open.id}`} onClose={() => setOpen(null)}>
           <dl className="mb-5 grid grid-cols-[6rem_1fr] gap-y-2.5 text-sm">
