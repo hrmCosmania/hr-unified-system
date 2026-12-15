@@ -192,12 +192,12 @@
       amount = U.r2(+amount || 0);
       if (!amount) return;
       const it = items[code] || {};
-      arr.push(Object.assign({ code, name: name || it.name || code, amount, taxable: Pay.itemTaxable(it), sso: !!it.sso, regular: !!it.regular }, extra));
+      arr.push(Object.assign({ code, name: name || it.name || code, amount, taxable: Pay.itemTaxable(it), sso: !!it.sso || code === 'RETRO', regular: !!it.regular }, extra));
     };
     add(earn, 'BASE', tp.base, Pay.baseLabel(emp, tp));
     for (const rt of tp.retro || []) add(earn, 'RETRO', rt.amount, `${rt.amount < 0 ? 'ปรับลดเงินเดือนจ่ายเกิน' : 'เงินเดือนตกเบิก'} งวด ${U.fmtPeriodShort(rt.pk)}`, { retroPk: rt.pk });
     [['ot1', 1], ['ot15', 1.5], ['ot2', 2], ['ot3', 3]].forEach(([k, rate]) => {
-      if (x[k]) add(earn, 'OT', (x[k] / 60) * rate * tp.hourly, `ค่าล่วงเวลา ${rate} เท่า (${U.hrs(x[k])} ชม.)`, { hours: x[k] / 60, rate });
+      if (x[k]) add(earn, 'OT', (x[k] / 60) * rate * (tp.hourlyRaw != null ? tp.hourlyRaw : tp.hourly), `ค่าล่วงเวลา ${rate} เท่า (${U.hrs(x[k])} ชม.)`, { hours: x[k] / 60, rate });
     });
     const nights = Pay.nights(s, pk, emp.id, S.nightCodes);
     if (nights && +S.nightRate) add(earn, 'SHIFT', nights * S.nightRate, `ค่ากะดึก ${nights} คืน × ${U.num(S.nightRate)}`);
@@ -229,7 +229,9 @@
     const gross = U.r2(U.sum(earn, (e) => e.amount));
 
     // ประกันสังคม (ปัดเศษตามระเบียบ: ≥ 50 สตางค์ปัดขึ้น)
-    const ssoWage = U.r2(U.sum(earn.filter((e) => e.sso), (e) => e.amount) - timeDed);
+    // ฐานประกันสังคม = เงินได้ที่นับ − หักขาด/ลาไม่รับค่าจ้าง (ไม่หักค่ามาสาย/กลับก่อน) · เงินเดือนตกเบิกนับรวม
+    const ssoTimeDed = U.r2(U.sum(time.filter((t) => t.code !== 'LATE' && t.code !== 'EARLY'), (t) => t.amount));
+    const ssoWage = U.r2(U.sum(earn.filter((e) => e.sso), (e) => e.amount) - ssoTimeDed);
     let ssoBase = 0, sso = 0, ssoEr = 0;
     if (prof.sso !== false && ssoWage > 0) {
       ssoBase = Math.min(Math.max(ssoWage, S.ssoMin), S.ssoMax);

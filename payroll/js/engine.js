@@ -819,7 +819,7 @@
         const base = pb.base;
         const deduct = dAbsent + dUnpaid + dLate + dEarly;
         return {
-          emp, x, perDay: U.r2(perDay), hourly: U.r2(hourly), unpaid, paidLeave, payDays,
+          emp, x, perDay: U.r2(perDay), hourly: U.r2(hourly), hourlyRaw: hourly, unpaid, paidLeave, payDays,
           base: U.r2(base), otPay: U.r2(otPay), dAbsent: U.r2(dAbsent), dUnpaid: U.r2(dUnpaid),
           dLate: U.r2(dLate), dEarly: U.r2(dEarly), deduct: U.r2(deduct), gross: U.r2(base + otPay - deduct),
           shift: ix.shifts[emp.shift], segs: pb.segs, prorate: pb.prorate, rateChanged: pb.rateChanged,

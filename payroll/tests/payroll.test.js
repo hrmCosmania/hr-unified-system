@@ -77,6 +77,22 @@ t('OT at 1.5× paid on hourly rate, not in SSO base', () => {
   assert.strictEqual(r.otPay, 1500); // 24000/30/8 = 100/ชม. × 1.5 × 10 ชม.
   assert.strictEqual(r.ssoBase, 17500);
 });
+t('OT uses unrounded hourly rate (16,295/30/8 × 1.5 × 10.5 ชม. = 1,069.36)', () => {
+  const h = 16295 / 30 / 8;
+  const r = oneEmp(M(16295), { ot15: 630, ot: 630 }, { hourly: U.r2(h), hourlyRaw: h });
+  assert.strictEqual(r.otPay, 1069.36);
+});
+t('late deduction does not reduce SSO base (absence / unpaid leave do)', () => {
+  const r = oneEmp(M(12674), { lateMin: 33, lateCnt: 1 }, { dLate: 29.04 });
+  assert.strictEqual(r.timeDed, 29.04);
+  assert.strictEqual(r.ssoBase, 12674);
+  assert.strictEqual(r.sso, 634);
+});
+t('back pay (RETRO) counts in SSO base', () => {
+  const r = oneEmp(M(11495), {}, { retro: [{ pk: '2026-09', amount: 24 }] });
+  assert.strictEqual(r.ssoBase, 11519);
+  assert.strictEqual(r.sso, 576);
+});
 t('allowances + PVD + net', () => {
   const r = oneEmp(M(20000, { recur: { POS: 3000, TRAVEL: 800, LOAN: 1000 }, pvd: 5 }));
   assert.strictEqual(r.gross, 23800);
