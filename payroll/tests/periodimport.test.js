@@ -114,4 +114,23 @@ t('numbers: Thai digits, comma, text with baht', () => {
   const p = PI.plan(s, PK, [['รหัสพนักงาน', earn(s).name, ded(s).name], ['T001', '๑,๒๐๐', '350 บาท']]);
   assert.deepStrictEqual(p.cells.map((c) => c.to), [1200, 350]);
 });
+t('sheet: title / Salary Type ID / header rows, info columns, income before deduction, follows items added in settings', () => {
+  const s = state();
+  s.pay.items.push({ code: 'NEWDED', name: 'หักทดสอบ', kind: 'DED' }, { code: 'NEWINC', name: 'เงินได้ทดสอบ', kind: 'EARN' });
+  s.employees[0].dept = 'แผนกขาย'; s.employees[0].position = 'เจ้าหน้าที่'; s.employees[0].company = 'CMN';
+  const sh = PI.sheet(s, PK), items = PI.items(s);
+  assert.deepStrictEqual(sh.aoa[2].slice(0, 5), ['รหัสพนักงาน', 'สำนักงานสาขา', 'แผนก', 'ตำแหน่ง', 'ชื่อ-นามสกุล']);
+  assert.deepStrictEqual(sh.aoa[2].slice(5), items.map((x) => x.name));
+  assert.ok(sh.aoa[2].includes('เงินได้ทดสอบ') && sh.aoa[2].includes('หักทดสอบ'), 'new items become columns');
+  assert.ok(items.findIndex((x) => x.code === 'NEWINC') < items.findIndex((x) => x.kind === 'DED'), 'income columns come first');
+  assert.ok(String(sh.aoa[1][5]).startsWith('Income-') && String(sh.aoa[1][5 + items.length - 1]).startsWith('Expense-'));
+  assert.deepStrictEqual(sh.aoa[3].slice(0, 5), ['T001', 'CMN', 'แผนกขาย', 'เจ้าหน้าที่', 'ทดสอบ หนึ่ง']);
+  // อ่านกลับ: ไฟล์ที่ดาวน์โหลดแล้วกรอกจำนวน นำเข้าได้โดยไม่มีคอลัมน์ "ไม่รู้จัก"
+  const filled = sh.aoa.map((r) => r.slice());
+  filled[3][5] = 900;
+  const p = PI.plan(s, PK, filled);
+  assert.ok(!p.error, p.error);
+  assert.strictEqual(p.cells.length, 1);
+  assert.deepStrictEqual(p.ignored, []);
+});
 console.log(`  ${pass} ผ่าน`);

@@ -410,11 +410,12 @@
       m.$('[data-template]').addEventListener('click', async () => {
         try {
           const X = await PL.loadXlsx();
-          const head = PI.headers(Store.s), data = PI.templateRows(Store.s, pk);
-          const ws = X.utils.aoa_to_sheet([head, ...data]);
+          const sh = PI.sheet(Store.s, pk), head = sh.aoa[2];
+          const ws = X.utils.aoa_to_sheet(sh.aoa);
           // รหัสพนักงานเป็นข้อความ เพื่อไม่ให้เลข 0 ข้างหน้าหาย
-          data.forEach((row, i) => (ws[X.utils.encode_cell({ r: i + 1, c: 0 })] = { t: 's', v: String(row[0] || ''), z: '@' }));
-          ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 28 : Math.max(14, h.length + 2) }));
+          sh.aoa.slice(3).forEach((row, i) => (ws[X.utils.encode_cell({ r: i + 3, c: 0 })] = { t: 's', v: String(row[0] || ''), z: '@' }));
+          ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(sh.info + sh.count - 1, 1) } }, { s: { r: 1, c: 0 }, e: { r: 1, c: sh.info - 1 } }];
+          ws['!cols'] = head.map((h, i) => ({ wch: i === 4 ? 30 : i === 1 || i === 2 || i === 3 ? 20 : Math.max(14, String(h).length + 2) }));
           const wb = X.utils.book_new();
           X.utils.book_append_sheet(wb, ws, 'รายการประจำงวด');
           X.writeFile(wb, `period-items_${pk}.xlsx`);

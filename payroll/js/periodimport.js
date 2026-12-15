@@ -18,7 +18,11 @@
   const PI = (PL.PeriodImport = {});
 
   /** รายการที่นำเข้าได้ = ทุกรายการที่ไม่ใช่ของระบบ (เหมือนช่องเพิ่มรายการประจำงวด) */
-  PI.items = (s) => s.pay.items.filter((x) => !x.sys);
+  // เงินได้ก่อน เงินหักตามหลัง — ลำดับเดียวกับรายการในหน้าตั้งค่าเงินเดือน
+  PI.items = (s) => {
+    const list = s.pay.items.filter((x) => !x.sys);
+    return list.filter((x) => x.kind !== 'DED').concat(list.filter((x) => x.kind === 'DED'));
+  };
   const sumOf = (list) => U.r2(U.sum(list, (r) => +r.amount || 0));
   const inputsOf = (s, pk, empId, code) => (s.pay.inputs[pk] || []).filter((x) => x.e === empId && x.code === code);
 
@@ -30,6 +34,31 @@
       .map((m) => m.emp)
       .sort((a, b) => String(a.code).localeCompare(String(b.code)))
       .map((e) => [e.code, e.name].concat(PI.items(s).map((it) => { const v = sumOf(inputsOf(s, pk, e.id, it.code)); return v || ''; })));
+
+  /** แบบฟอร์มนำเข้า (ตารางแถว): แถว 1 ชื่อฟอร์ม · แถว 2 รหัสรายการ (Salary Type ID) · แถว 3 หัวตาราง
+   *  คอลัมน์ข้อมูลพนักงาน (สาขา/แผนก/ตำแหน่ง) + หนึ่งคอลัมน์ต่อรายการเงินได้/เงินหักที่ตั้งไว้ในหน้าตั้งค่าเงินเดือน
+   *  เพิ่ม/ลดรายการที่นั่น แบบฟอร์มจะเพิ่ม/ลดคอลัมน์ตาม */
+  const INFO = ['รหัสพนักงาน', 'สำนักงานสาขา', 'แผนก', 'ตำแหน่ง', 'ชื่อ-นามสกุล'];
+  PI.sheet = (s, pk) => {
+    const items = PI.items(s);
+    const pad = (a) => a.concat(Array(Math.max(0, INFO.length + items.length - a.length)).fill(null));
+    const rows = Pay.members(s, pk)
+      .map((m) => m.emp)
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)))
+      .map((e) => [e.code, e.company || '', e.dept || '', e.position || '', e.name].concat(items.map((it) => { const v = sumOf(inputsOf(s, pk, e.id, it.code)); return v || ''; })));
+    return {
+      aoa: [
+        pad(['นำเข้าข้อมูลรายรับรายจ่ายระหว่างเดือน']),
+        pad(['Salary Type ID', null, null, null, null].concat(items.map((x) => (x.kind === 'DED' ? 'Expense-' : 'Income-') + x.code))),
+        INFO.concat(items.map((x) => x.name)),
+        ...rows,
+      ],
+      info: INFO.length,
+      count: items.length,
+      rows: rows.length,
+    };
+  };
+  const INFO_HEADS = ['สำนักงานสาขา', 'แผนก', 'ตำแหน่ง', 'ชื่อ-นามสกุล'].map(squash);
 
   /** rows = อาร์เรย์ของแถว → แผนการแก้ไข ยังไม่แก้ข้อมูลจริง */
   PI.plan = (s, pk, rows) => {
@@ -43,7 +72,7 @@
     const hi = rows.findIndex((r) => r && r.some((c) => names[squash(c)] === 'code'));
     if (hi < 0) return { ...empty, error: 'ไม่พบหัวตาราง "รหัสพนักงาน" ในไฟล์ — ใช้แบบฟอร์มที่ดาวน์โหลดจากปุ่มในหน้านี้' };
     const cols = rows[hi].map((c) => names[squash(c)] || null);
-    const ignored = rows[hi].filter((c, i) => text(c) && !cols[i]).map(text);
+    const ignored = rows[hi].filter((c, i) => text(c) && !cols[i] && !INFO_HEADS.includes(squash(c))).map(text);
     const used = cols.filter(Boolean);
     const dupCol = used.find((k, i) => used.indexOf(k) !== i);
     if (dupCol) return { ...empty, ignored, error: `หัวตารางซ้ำกัน: ${rows[hi].filter((c, i) => cols[i] === dupCol).map(text).join(', ')}` };
