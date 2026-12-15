@@ -277,12 +277,11 @@
           <label class="field" style="min-width:160px;flex:1"><span class="lbl">หมายเหตุ</span><input class="input" data-f="note"></label>
           <button class="btn primary" data-add>${UI.icon('plus', 16)} เพิ่ม</button>
           <button class="btn" data-xl title="นำเข้าหลายคนพร้อมกันจากไฟล์ Excel (.xlsx) — มีตัวอย่างให้ตรวจก่อนบันทึก">${UI.icon('upload', 16)} นำเข้าจาก Excel</button>
-          <label class="btn" title="CSV: รหัสพนักงาน,รหัสรายการ,จำนวนเงิน,หมายเหตุ,คำนวณภาษี(Y/N ไม่ระบุ=ตามรายการ)">${UI.icon('upload', 16)} นำเข้า CSV<input type="file" accept=".csv,.txt" hidden data-imp></label>
         </div>`}
         <div data-tbl></div>
         <p class="muted" style="font-size:12.5px;margin:12px 0 0">รายการประจำงวด เช่น โบนัส ค่าคอมมิชชั่น เงินเบิกล่วงหน้า — เงินได้/เงินหักประจำทุกเดือน (ค่าตำแหน่ง เงินกู้) ตั้งที่ <a href="#/paysetup">ตั้งค่าเงินเดือน</a><br>
           <b>คำนวณภาษี</b> — เงินได้ที่ไม่ติ๊ก ไม่นับเป็นเงินได้พึงประเมินและไม่แสดงใน ภ.ง.ด.1 / 50 ทวิ / ภ.ง.ด.1ก · เงินหักที่ติ๊ก = หักก่อนภาษี (ลดเงินได้ในแบบภาษี) ไม่ติ๊ก = หักจากเงินสุทธิเท่านั้น<br>
-          CSV: <code>รหัสพนักงาน,รหัสรายการ,จำนวนเงิน,หมายเหตุ,คำนวณภาษี(Y/N)</code> · รหัสรายการ: ${choosable.map((x) => `<code>${x.code}</code> ${esc(x.name)}`).join(', ')}</p></div>`;
+          นำเข้าหลายคนพร้อมกันด้วยปุ่ม <b>นำเข้าจาก Excel</b> (ดาวน์โหลดแบบฟอร์มในหน้าต่างนั้น)</p></div>`;
       const t = new UI.DataTable({
         pageSize: 50,
         compact: true,
@@ -342,36 +341,6 @@
         PL.App.rerender();
       });
       body.querySelector('[data-xl]').addEventListener('click', () => this.importXlsx());
-      body.querySelector('[data-imp]').addEventListener('change', async (ev) => {
-        const file = ev.target.files[0];
-        if (!file) return;
-        const lines = (await U.readFile(file)).replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
-        let ok = 0;
-        const bad = [];
-        lines.forEach((l, i) => {
-          const c = l.split(',').map((x) => x.replace(/^"|"$/g, '').trim());
-          const id = E.resolveCode(ix, c[0]);
-          const code = U.normCode(c[1]);
-          const amount = U.r2(+String(c[2] || '').replace(/,/g, ''));
-          if (!id || !items[code] || items[code].sys || !(amount > 0)) {
-            if (i > 0 || /\d/.test(c[2] || '')) bad.push(i + 1);
-            return;
-          }
-          const rec = { id: E.nextId(s, 'PI'), e: id, code, amount, note: c[3] || '' };
-          const t5 = String(c[4] || '').trim().toUpperCase();
-          if (/^(Y|YES|1|TRUE|คิด|ใช่)$/.test(t5)) rec.taxable = true;
-          else if (/^(N|NO|0|FALSE|ไม่คิด|ไม่)$/.test(t5)) rec.taxable = false;
-          if ('taxable' in rec && rec.taxable === Pay.itemTaxable(items[code])) delete rec.taxable;
-          (s.pay.inputs[pk] = s.pay.inputs[pk] || []).push(rec);
-          ok++;
-        });
-        if (ok) {
-          Pay.touch(s, pk);
-          Store.commit('นำเข้ารายการประจำงวด', `${ok} รายการ`);
-        }
-        UI.toast(`นำเข้า ${ok} รายการ${bad.length ? ` · ข้ามบรรทัด ${bad.slice(0, 6).join(', ')}` : ''}`, bad.length ? 'warn' : 'ok', 5000);
-        PL.App.rerender();
-      });
     },
 
     /* ---------- นำเข้ารายการประจำงวดจาก Excel (ตรวจก่อน แล้วจึงบันทึก) ---------- */
