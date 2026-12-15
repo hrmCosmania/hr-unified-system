@@ -191,18 +191,32 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
     <>
       <Header title="Leave Management" sub={`จัดการวันลาและติดตามสถานะคำร้อง · ปี ${+me.today.slice(0, 4) + 543}`} />
       <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
-        <section className="grid grid-cols-2 gap-3">
-          {bal.map((b, i) => (
-            <div key={b.type.code} className={`min-w-0 rounded-[1.35rem] border p-3.5 shadow-sm last:odd:col-span-2 ${COLORS[i % COLORS.length]}`}>
-              <div className="truncate text-sm font-semibold text-navy-800">{b.type.name}</div>
-              <div className="mt-2 font-display text-[2rem] font-semibold leading-none text-navy-900">{b.left % 1 ? b.left.toFixed(1) : b.left}<span className="ml-1 text-xs font-medium text-ink-3">วันคงเหลือ</span></div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/90">
-                <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-[#48c9c7]" style={{ width: `${b.quota ? Math.min(100, (b.left / b.quota) * 100) : 0}%` }} />
+        <section className="grid grid-cols-6 gap-2.5">
+          {bal.map((b, i) => {
+            // วางสมมาตร: ≤3 ใบเรียงแถวเดียว · 4 ใบ 2×2 · มากกว่านั้น 3 ต่อแถว และแถวสุดท้ายที่ไม่เต็มจัดกึ่งกลาง
+            const cols = bal.length <= 3 ? Math.max(1, bal.length) : bal.length === 4 ? 2 : 3, span = 6 / cols, rest = bal.length % cols, tail = rest && i >= bal.length - rest;
+            const start = tail ? (6 - rest * span) / 2 + 1 + (i - (bal.length - rest)) * span : undefined;
+            const pct = b.quota ? Math.max(0, Math.min(1, b.left / b.quota)) : 0, R = 26, C = 2 * Math.PI * R;
+            return (
+              <div key={b.type.code} style={{ gridColumn: `${start ? start + " / " : ""}span ${span}` }} className={`flex min-w-0 flex-col items-center rounded-[1.35rem] border px-2 py-3.5 text-center shadow-sm ${COLORS[i % COLORS.length]}`}>
+                <div className="w-full truncate text-[13px] font-semibold text-navy-800">{b.type.name}</div>
+                <div className="relative mt-2 h-[68px] w-[68px]">
+                  <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90" aria-hidden>
+                    <circle cx="32" cy="32" r={R} fill="none" stroke="rgba(255,255,255,.9)" strokeWidth="7" />
+                    <circle cx="32" cy="32" r={R} fill="none" stroke="url(#leave-ring)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} />
+                    <defs><linearGradient id="leave-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1d9bd1" /><stop offset="1" stopColor="#48c9c7" /></linearGradient></defs>
+                  </svg>
+                  <span className="absolute inset-0 grid place-items-center font-display text-[1.45rem] font-semibold leading-none text-navy-900">{b.left % 1 ? b.left.toFixed(1) : b.left}</span>
+                </div>
+                <div className="mt-1.5 text-[11px] font-medium text-ink-3">วันคงเหลือ</div>
+                <div className="mt-2 w-full border-t border-white/80 pt-2 text-[11px] leading-snug text-ink-2">
+                  <div>สิทธิ์ {b.quota} · ใช้ {b.used}</div>
+                  <div className={b.pending ? "font-semibold text-amber-600" : "invisible"}>รอ {b.pending || 0}</div>
+                </div>
               </div>
-              <div className="mt-2 text-[11px] text-ink-2">สิทธิ์ {b.quota} · ใช้ {b.used}{b.pending ? ` · รอ ${b.pending}` : ""}</div>
-            </div>
-          ))}
-          {!bal.length && <div className="card col-span-2 p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
+            );
+          })}
+          {!bal.length && <div className="card col-span-full p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
         </section>
 
         <button className="btn btn-primary w-full rounded-[1.2rem] py-4 text-base" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา / เปลี่ยนกะ</button>
