@@ -60,6 +60,7 @@ await pg.exec(read('supabase/migrations/20261214000700_ess_payslip_preview.sql')
 await pg.exec(read('supabase/migrations/20261214000800_ess_payslip_tax.sql'));
 await pg.exec(read('supabase/migrations/20261214000900_ess_payslip_company.sql'));
 await pg.exec(read('supabase/migrations/20261214001000_ess_punch_quality.sql'));
+await pg.exec(read('supabase/migrations/20261215000100_ess_punch_locked_period.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -178,7 +179,7 @@ ok(E.leaveUsed({ requests: Object.values(after), roster: {}, shifts: [], holiday
 
 /* ---------- รอบที่ล็อก ---------- */
 await put('period:' + today.slice(0, 7), { stamps: {}, locked: true });
-ok((await fails('select public.ess_punch(13.7570, 100.5020, 15)')).includes('ส่งให้ฝ่ายเงินเดือนแล้ว'), 'locked period: punch refused');
+ok((await j('select public.ess_punch(13.7570, 100.5020, 15)')).ok, 'locked period: punch still recorded');
 ok((await fails('select public.ess_request($1,$2::jsonb)', ['ADJ', JSON.stringify({ date: today, inT: '08:00', reason: 'x' })])).includes('ส่งให้ฝ่ายเงินเดือนแล้ว'), 'locked period: request refused');
 ok((await j(`select public.plfl_period_of('2026-12-26', 25)`)) === U.periodOf('2026-12-26', 25) && (await j(`select public.plfl_period_of('2026-12-25', 25)`)) === U.periodOf('2026-12-25', 25), 'period math agrees with payroll');
 
@@ -361,7 +362,7 @@ ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ไม่พ�
 
   await setConf(['T001']);
   await put('period:' + today.slice(0, 7), { stamps: {}, locked: true });
-  ok((await fails('select public.ess_punch(18.7880, 98.9850, 20)')).includes('ส่งให้ฝ่ายเงินเดือนแล้ว'), 'anywhere: locked period still refused');
+  ok((await j('select public.ess_punch(18.7880, 98.9850, 20)')).ok, 'anywhere: locked period punch still recorded');
 
   await as(UN);
   ok((await fails('select public.ess_punch(18.7880, 98.9850, 20)')).includes('เปลี่ยนรหัสผ่าน'), 'anywhere: must change password first');

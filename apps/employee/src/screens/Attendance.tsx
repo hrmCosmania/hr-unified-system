@@ -95,7 +95,6 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
   const t = today(me, clock.hhmm);
   const p = usePunch(ctx);
   const sh = t.st.shift;
-  const locked = lockedOn(me, me.today);
   return (
     <div className="card punch-card">
       <div className="today-card relative grid grid-cols-2 px-4 py-4 text-white">
@@ -109,7 +108,7 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
         </div>
       </div>
       <div className="punch-main flex items-center gap-4 px-5 py-5">
-        <button onClick={p.run} disabled={!!p.busy || locked} aria-label={t.next === "in" ? "ลงเวลาเข้างาน" : "ลงเวลาออกงาน"}
+        <button onClick={p.run} disabled={!!p.busy} aria-label={t.next === "in" ? "ลงเวลาเข้างาน" : "ลงเวลาออกงาน"}
           className={`punch-action pulse flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-[1.7rem] text-white transition active:scale-95 disabled:animate-none disabled:opacity-60 ${t.next === "in" ? "punch-action-in" : "punch-action-out"}`}>
           {p.busy ? <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/40 border-t-white" /> : <Fingerprint size={32} />}
           <span className="mt-1 font-display text-sm font-semibold">{p.busy === "gps" ? "หาตำแหน่ง…" : p.busy ? "บันทึก…" : t.next === "in" ? "Check In" : "Check Out"}</span>
@@ -128,7 +127,7 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
       </div>
       <div className="flex items-center gap-1.5 border-t border-line bg-[#f8fbfd] px-5 py-2.5 text-xs text-ink-3">
         <MapPin size={14} />
-        {locked ? "รอบนี้ปิดแล้ว ลงเวลาผ่านแอพไม่ได้" : me.anywhere ? "คุณลงเวลาได้ทุกที่ (บันทึกพิกัดทุกครั้ง)" : me.sites.length ? `ลงเวลาได้ที่ ${siteKinds(me.sites).join(" · ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
+        {me.anywhere ? "คุณลงเวลาได้ทุกที่ (บันทึกพิกัดทุกครั้ง)" : me.sites.length ? `ลงเวลาได้ที่ ${siteKinds(me.sites).join(" · ")}` : "ยังไม่ได้ตั้งจุดลงเวลา"}
       </div>
       {p.sheet}
     </div>
