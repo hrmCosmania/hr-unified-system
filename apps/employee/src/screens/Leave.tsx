@@ -191,14 +191,12 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
     <>
       <Header title="Leave Management" sub={`จัดการวันลาและติดตามสถานะคำร้อง · ปี ${+me.today.slice(0, 4) + 543}`} />
       <main className="mx-auto -mt-12 max-w-md space-y-4 px-4">
-        <section className="grid grid-cols-6 gap-2.5">
+        {/* แถบเลื่อนซ้าย-ขวา: การ์ดขนาดคงที่ (กว้าง 106px พอดี 3 ใบ) ประเภทลาเพิ่มในอนาคตก็เลื่อนดูได้ · ถ้าไม่เกินจอจัดกึ่งกลาง */}
+        <section className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ justifyContent: "safe center" }}>
           {bal.map((b, i) => {
-            // วางสมมาตร: ≤3 ใบเรียงแถวเดียว · 4 ใบ 2×2 · มากกว่านั้น 3 ต่อแถว และแถวสุดท้ายที่ไม่เต็มจัดกึ่งกลาง
-            const cols = bal.length <= 3 ? Math.max(1, bal.length) : bal.length === 4 ? 2 : 3, span = 6 / cols, rest = bal.length % cols, tail = rest && i >= bal.length - rest;
-            const start = tail ? (6 - rest * span) / 2 + 1 + (i - (bal.length - rest)) * span : undefined;
             const pct = b.quota ? Math.max(0, Math.min(1, b.left / b.quota)) : 0, R = 26, C = 2 * Math.PI * R;
             return (
-              <div key={b.type.code} style={{ gridColumn: `${start ? start + " / " : ""}span ${span}` }} className={`flex min-w-0 flex-col items-center rounded-[1.35rem] border px-2 py-3.5 text-center shadow-sm ${COLORS[i % COLORS.length]}`}>
+              <div key={b.type.code} className={`flex w-[106px] shrink-0 snap-start flex-col items-center rounded-[1.35rem] border px-2 py-3.5 text-center shadow-sm ${COLORS[i % COLORS.length]}`}>
                 <div className="w-full truncate text-[13px] font-semibold text-navy-800">{b.type.name}</div>
                 <div className="relative mt-2 h-[68px] w-[68px]">
                   <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90" aria-hidden>
@@ -216,7 +214,7 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
               </div>
             );
           })}
-          {!bal.length && <div className="card col-span-full p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
+          {!bal.length && <div className="card w-full p-4 text-sm text-ink-3">ยังไม่มีข้อมูลสิทธิ์การลา</div>}
         </section>
 
         <button className="btn btn-primary w-full rounded-[1.2rem] py-4 text-base" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา / เปลี่ยนกะ</button>
