@@ -4,7 +4,7 @@ import { AlertTriangle, Camera, CalendarDays, ChevronLeft, ChevronRight, Clipboa
 import type { Ctx } from "../App";
 import { api, friendly, type History } from "../lib/api";
 import {
-  addDays, dayIssue, dayReasons, dayStatus, dayTimes, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, daysBetween, periodOf, periodRange, shiftPeriod, TH_MONTH, type Me,
+  addDays, dayIssue, dayReasons, dayShift, dayStatus, dayTimes, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, daysBetween, periodOf, periodRange, shiftPeriod, TH_MONTH, type Me,
 } from "../lib/logic";
 import { compressImage } from "../lib/photo";
 import { bkkNow, enqueue, isNetworkError } from "../lib/queue";
@@ -202,7 +202,10 @@ export function Attendance(ctx: Ctx) {
   const waiting = old && typeof extra !== "object";
   const history = waiting ? [] : daysBetween(range.start, range.end < me.today ? range.end : me.today).reverse();
   const sum = history.reduce((a, d) => { const s = dayStatus(view, d).status; a[s] = (a[s] || 0) + 1; return a; }, {} as Record<string, number>);
-  const shown = history.filter((d) => dayStatus(view, d).status !== "off" || dayTimes(view, d).in);
+  // วันหยุด (ประจำสัปดาห์/นักขัตฤกษ์) แสดงในรายการด้วย · ไม่แสดงวันก่อนเริ่มงาน
+  const startD = me.emp?.start || me.startDate;
+  const shown = history.filter((d) => (!startD || d >= startD) && (dayStatus(view, d).status !== "off" || me.holidays.some((h) => h.date === d) || dayShift(view, d) !== null || dayTimes(view, d).in));
+  const holName = (d: string) => me.holidays.find((h) => h.date === d)?.name;
 
   return (
     <>
@@ -273,7 +276,7 @@ export function Attendance(ctx: Ctx) {
                       {st.shift && <div className="mt-0.5 text-[11px] text-ink-3">กะ {st.shift.name || st.shift.code}{st.shift.start ? ` ${st.shift.start}–${st.shift.end}` : ""}</div>}
                     </div>
                     {issue ? <span className={`text-right text-xs font-semibold ${issue.waiting ? "text-amber-600" : "text-rose-600"}`}>{issue.label}{!issue.waiting && <span className="block text-[10px] font-normal">แตะเพื่อแก้/ลา</span>}</span>
-                      : <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}</span>}
+                      : <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{st.status === "off" ? (holName(d) ? `วันหยุด · ${holName(d)}` : "วันหยุด") : LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}{st.status === "off" && io.in && <b className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700">ทำงานวันหยุด</b>}</span>}
                   </button>
                 </li>
               );
