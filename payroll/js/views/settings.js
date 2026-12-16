@@ -240,6 +240,9 @@
           <label class="field"><span class="lbl">กะประจำ</span><select class="input" name="shift">${work.map((y) => `<option value="${esc(y.code)}" ${x.shift === y.code ? 'selected' : ''}>${esc(y.code)} · ${esc(y.name)} ${UI.shiftTime(y)}</option>`).join('')}</select></label>
           <label class="field"><span class="lbl">รูปแบบการจัดกะ</span><select class="input" name="pattern">${Object.entries(E.PATTERNS).map(([k, v]) => `<option value="${k}" ${x.pattern === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
           <label class="field"><span class="lbl">ทีม (กะหมุนเวียน)</span><select class="input" name="team"><option ${x.team !== 'B' ? 'selected' : ''}>A</option><option ${x.team === 'B' ? 'selected' : ''}>B</option></select></label>
+          <div class="field full"><span class="lbl">ตารางทำงานรายสัปดาห์ (จุดตั้งค่าเดียว)</span>
+            <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${[1, 2, 3, 4, 5, 6, 0].map((i) => { const cur = E.hasCustomWeek(x) ? x.week[i] : ''; const base = E.patternCode(E.idx(s), { ...x, pattern: x.pattern || 'SIX', shift: x.shift || (work[0] && work[0].code) }, U.addDays('2026-10-04', i), null, true); return `<label style="text-align:center;font-size:12px"><span class="muted">${U.DOW[i]}</span><select class="input sm" name="wk${i}"><option value="">ตามรูปแบบ (${esc(base)})</option>${s.shifts.filter((y) => y.type !== 'HOLIDAY').map((y) => `<option value="${esc(y.code)}" ${cur === y.code ? 'selected' : ''}>${esc(y.code)}</option>`).join('')}</select></label>`; }).join('')}</div>
+            <span class="hint">เลือกกะ/วันหยุดของแต่ละวันในสัปดาห์ — ทุกหน้าที่เกี่ยวข้อง (ตารางกะ โอนเวลา แอพพนักงาน) อ่านจากที่นี่ที่เดียว · เว้น "ตามรูปแบบ" ทั้งหมด = ใช้รูปแบบการจัดกะด้านบน · วันหยุดบริษัทและสลับกะที่อนุมัติแล้วทับให้เอง</span></div>
           <label class="check full"><input type="checkbox" name="noTime" ${x.noTime ? 'checked' : ''}> <b>ไม่ต้องลงเวลา (Time &amp; Control)</b> — ไม่ต้องสแกนนิ้ว/ส่งคำขอลา ระบบนับมาทำงานเต็มตามกะ ไม่หักสาย/ขาด/ลืมสแกน (ผู้บริหาร/พนักงานที่ได้รับยกเว้น)</label>
           <label class="check"><input type="checkbox" name="active" ${x.active !== false ? 'checked' : ''}> ใช้งานอยู่</label></div>`,
         footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok>บันทึก</button>`,
@@ -251,7 +254,13 @@
         if (s.employees.some((y) => y !== emp && (y.code === f.code || (f.card && y.card === f.card)))) return UI.toast('รหัสพนักงานหรือเลขบัตรซ้ำกับคนอื่น', 'warn');
         if (f.start && f.end && f.end < f.start) return UI.toast('วันพ้นสภาพต้องไม่ก่อนวันเริ่มงาน', 'warn');
         const { rateFrom, ...rest } = f;
+        const wk = [0, 1, 2, 3, 4, 5, 6].map((i) => { const v = rest['wk' + i]; delete rest['wk' + i]; return v || ''; });
         const rec = { ...rest, salary: +f.salary || 0 };
+        if (wk.some(Boolean)) {
+          const ref = { ...(emp || {}), ...rec, pattern: rec.pattern || 'SIX' }, ixw = E.idx(s);
+          rec.week = wk.map((v, i) => v || E.patternCode(ixw, ref, U.addDays('2026-10-04', i), null, true) || '');
+        } else if (emp) { delete emp.week; delete emp.weekAlt; }
+        if (rec.week) delete emp?.weekAlt;
         if (emp && +emp.salary !== rec.salary && rateFrom) {
           PL.Payroll.setRate(emp, rec.salary, rateFrom);
           delete rec.salary;

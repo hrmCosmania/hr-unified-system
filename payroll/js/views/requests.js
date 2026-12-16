@@ -123,7 +123,7 @@
             info.innerHTML = UI.banner('info', `${txt}<br><span class="muted">ระบบนับ OT ตามเวลาสแกนจริงที่ทับกับช่วงที่ขอ ปัดลงทุก ${s.settings.otRoundBlock} นาที ขั้นต่ำ ${s.settings.otMinMinutes} นาที</span>`);
           } else info.innerHTML = '';
         } else if (kind === 'SHIFT') {
-          const now = (d) => (o && d ? s.roster[o.emp.id + '|' + d] || 'ยังไม่จัดกะ' : '-');
+          const now = (d) => (o && d ? E.codeOn(s, ix, o.emp, d) || 'ยังไม่จัดกะ' : '-');
           info.innerHTML = o ? UI.banner('info', `กะตอนนี้: ${U.fmtDate(o.d)} = <b>${esc(now(o.d))}</b>${$('date2').value ? ` · ${U.fmtDate($('date2').value)} = <b>${esc(now($('date2').value))}</b>` : ''}<br><span class="muted">เมื่ออนุมัติ ระบบจะแก้ตารางกะให้ทันที</span>`) : '';
         } else {
           const mr = o && mapRow(o.emp.id, o.d);

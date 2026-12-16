@@ -419,6 +419,7 @@ pre.code { padding: 10px 12px; display: block; overflow: auto; white-space: pre;
 .roster td.cell { height: 32px; cursor: crosshair; font-weight: 600; transition: background 0.05s; }
 .roster td.cell:hover { outline: 2px solid var(--brand); outline-offset: -2px; }
 .roster td.cell.empty { background: repeating-linear-gradient(45deg, #fff, #fff 4px, #fff4f4 4px, #fff4f4 8px); }
+.roster td.cell.exc { box-shadow: inset 0 -3px 0 #f59e0b; }
 .roster td.cnt { padding: 0 8px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .roster .rn { font-weight: 500; font-size: 12.5px; white-space: nowrap; }
 .roster .rc { font-size: 11px; color: var(--muted); }

@@ -140,7 +140,8 @@ t('กะดึกลืมสแกนออก: คำขอที่บัน
 t('ลาครึ่งเช้า+ครึ่งบ่ายคนละประเภท: นับประเภทละครึ่งวัน หักเฉพาะส่วนไม่รับค่าจ้าง', () => {
   const run = (payType, salary, list) => {
     const z = Seed.base();
-    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType, salary, shift: 'D', pattern: 'SIX', active: true });
+    z.holidays = [];
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType, salary, shift: 'D', pattern: 'SIX', week: Array(7).fill(''), active: true });
     z.roster['E1|2026-10-06'] = 'D';
     list.forEach(([part, leaveType], i) => z.requests.push({ id: 'L' + i, kind: 'LEAVE', e: 'E1', date: '2026-10-06', dateTo: '2026-10-06', part, leaveType, status: 'APPROVED' }));
     E._cache = {}; E.touch(z, 'requests'); E.calcPeriod(z, '2026-10');
@@ -158,8 +159,9 @@ t('ลาครึ่งเช้า+ครึ่งบ่ายคนละป�
 t('รายวันทำงานวันนักขัตฤกษ์: เลือกเพิ่มอีก 1 หรือ 2 เท่า · วันหยุดประจำสัปดาห์ 2 เท่าเสมอ', () => {
   const run = (rate, code) => {
     const z = Seed.base();
+    z.holidays = [];
     if (rate) z.settings.holidayDailyRate = rate;
-    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'D', salary: 400, shift: 'D', pattern: 'SIX', active: true });
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'D', salary: 400, shift: 'D', pattern: 'SIX', week: Array(7).fill(''), active: true });
     z.roster['E1|2026-10-13'] = code;
     z.punches.push({ c: 'A1', t: '2026-10-13 08:00' }, { c: 'A1', t: '2026-10-13 17:00' });
     z.requests.push({ id: 'O', kind: 'OT', e: 'E1', date: '2026-10-13', otStart: '2026-10-13 08:00', otEnd: '2026-10-13 17:00', status: 'APPROVED' });
@@ -187,9 +189,10 @@ t('พนักงาน PC: หยุดประจำวันจันทร
   const days = E.range(z, '2026-10').days;
   z.roster['E1|2026-10-11'] = 'OFF'; // วันหยุดเดิม (อาทิตย์) ถูกเขียนทับ
   E.applyPattern(z, ['E1'], days, null);
-  assert.strictEqual(z.roster['E1|2026-10-07'], 'OFF'); // พุธ
-  assert.strictEqual(z.roster['E1|2026-10-11'], 'D');
   const ix = E.idx(z);
+  assert.strictEqual(E.codeOn(z, ix, z.employees[0], '2026-10-07'), 'OFF'); // พุธ
+  assert.strictEqual(E.codeOn(z, ix, z.employees[0], '2026-10-11'), 'D');
+  assert.strictEqual(Object.keys(z.roster).length, 0); // ตรงแม่แบบ = ไม่เก็บเป็นข้อยกเว้น
   ['PC1', 'PC2', 'PC3', 'PC4', 'PC5'].forEach((p, n) => assert.strictEqual(E.patternCode(ix, z.employees[z.employees.length - 1], '2026-10-' + String(5 + n).padStart(2, '0'), p), 'OFF'));
   assert.ok(!E.offWeekIssues(z, '2026-10').some((x) => x.week === '2026-10-05'));
   z.roster['E1|2026-10-07'] = 'D';
@@ -288,6 +291,31 @@ t('วันหยุดเฉพาะบริษัท', () => {
   assert.strictEqual(E.holName(ix, { company: 'CIL' }, '2026-10-31'), '');
   assert.strictEqual(E.holName(ix, { company: 'CIL' }, '2026-10-30'), 'ทุกบริษัท');
   assert.strictEqual(E.holName(ix, null, '2026-10-31'), '');
+});
+t('แม่แบบรายสัปดาห์: codeOn / setCode / ตรึงรอบ / เทียบแม่แบบ', () => {
+  const z = Seed.base();
+  z.holidays = [{ date: '2026-10-13', name: 'หยุด' }, { date: '2026-10-14', name: 'เฉพาะ CIL', co: 'CIL' }];
+  const emp = { id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'SIX', company: 'CMN', active: true };
+  z.employees.push(emp);
+  let ix = E.idx(z);
+  assert.strictEqual(E.codeOn(z, ix, emp, '2026-10-12'), 'D');           // จันทร์ ตามรูปแบบ
+  assert.strictEqual(E.codeOn(z, ix, emp, '2026-10-11'), 'OFF');         // อาทิตย์
+  assert.strictEqual(E.codeOn(z, ix, emp, '2026-10-13'), 'HOL');         // วันหยุดทุกบริษัท
+  assert.strictEqual(E.codeOn(z, ix, emp, '2026-10-14'), 'D');           // วันหยุดเฉพาะ CIL ไม่ใช่ของ CMN
+  emp.week = ['OFF', 'D', 'D', 'D', 'D', 'D', 'OFF'];                    // HR ตั้งหยุดเสาร์-อาทิตย์
+  assert.strictEqual(E.codeOn(z, ix, emp, '2026-10-10'), 'OFF');         // เสาร์
+  assert.strictEqual(E.setCode(z, ix, emp, '2026-10-10', 'OFF'), false); // เท่าแม่แบบ = ไม่เก็บ
+  assert.strictEqual(E.setCode(z, ix, emp, '2026-10-10', 'D'), true);    // ข้อยกเว้น
+  assert.strictEqual(z.roster['E1|2026-10-10'], 'D');
+  assert.strictEqual(E.setCode(z, ix, emp, '2026-10-10', ''), true);     // ล้าง = กลับตามแม่แบบ
+  assert.ok(!('E1|2026-10-10' in z.roster));
+  z.roster['E1|2026-10-12'] = 'D'; z.roster['E1|2026-10-17'] = 'D';      // ซ้ำแม่แบบ + ต่างแม่แบบ
+  const df = E.rosterDiff(z, U.daysBetween('2026-10-01', '2026-10-31'));
+  assert.deepStrictEqual([df.same.length, df.diff.length, df.req.length], [1, 1, 0]);
+  const n = E.freezePeriod(z, '2026-10');
+  assert.ok(n > 20);
+  emp.week = ['OFF', 'OFF', 'D', 'D', 'D', 'D', 'OFF'];                  // แก้แม่แบบหลังปิดรอบ
+  assert.strictEqual(E.codeOn(z, E.idx(z), emp, '2026-10-12'), 'D');     // รอบที่ตรึงแล้วไม่เปลี่ยน
 });
 const size = JSON.stringify(demo).length;
 console.log(`     state size ${(size / 1024).toFixed(0)} KB, seed ${ms} ms`);

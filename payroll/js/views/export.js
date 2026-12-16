@@ -186,6 +186,7 @@
         otHours: U.r2(U.sum(rows, (r) => r.x.ot) / 60), otPay: U.r2(U.sum(rows, (r) => r.otPay)), deduct: U.r2(U.sum(rows, (r) => r.deduct)),
         file: this.fileName(pk), warnings: warns.length, ...(ack ? { ack } : {}),
       });
+      E.freezePeriod(s, pk);   // ตรึงตารางกะของรอบนี้ แก้แม่แบบทีหลังก็ไม่ย้อนมากระทบ
       P.locked = true;
       Store.commit('ส่งข้อมูลให้ฝ่ายเงินเดือน', `รอบ ${U.fmtPeriodShort(pk)}: ${rows.length} คน${ack ? ` · ส่งทั้งที่ค้าง ${ack.items.join(', ')} · เหตุผล: ${ack.reason}` : ''}`);
       UI.toast(`ส่งผลบันทึกเวลารอบ ${U.fmtPeriod(pk)} แล้ว — ต่อไป: คำนวณเงินเดือน`, 'ok', 5000);

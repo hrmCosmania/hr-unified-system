@@ -72,6 +72,7 @@ await pg.exec(read('supabase/migrations/20261215000300_ess_approvers_from_annual
 await pg.exec(read('supabase/migrations/20261216000100_ess_punch_offline.sql'));
 await pg.exec(read('supabase/migrations/20261216000200_ess_profile_and_pw_requests.sql'));
 await pg.exec(read('supabase/migrations/20261216000300_ess_holidays_company.sql'));
+await pg.exec(read('supabase/migrations/20261216000400_ess_week_template.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -433,6 +434,31 @@ ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ไม่พ�
   await as(U1);
   const hm = await j('select public.ess_me()');
   ok(hm.holidays.length === 2 && hm.holidays.some((h) => h.name === 'เฉพาะ CMN') && !hm.holidays.some((h) => h.name === 'เฉพาะ CIL') && !hm.holidays.some((h) => 'co' in h), 'holidays: company filter ' + JSON.stringify(hm.holidays));
+
+  /* แม่แบบรายสัปดาห์: ess_me ต้องได้ตารางกะเท่ากับ E.codeOn ของเอนจินเงินเดือนจริง ทุกรูปแบบ */
+  {
+    const shiftsT = [{ code: 'D', type: 'WORK', start: '08:00', end: '17:00' }, { code: 'N', type: 'WORK', start: '20:00', end: '05:00' }, { code: 'O', type: 'WORK', start: '08:30', end: '17:30' }, { code: 'OFF', type: 'OFF' }, { code: 'HOL', type: 'HOLIDAY' }];
+    const hols = [{ date: shift(today, 3), name: 'ทั่วไป' }, { date: shift(today, 5), name: 'เฉพาะ CMN', co: 'CMN' }, { date: shift(today, 6), name: 'เฉพาะ CIL', co: 'CIL' }];
+    await pg.query(`update public.plfl_doc set data = jsonb_set(jsonb_set(data, '{shifts}', $1::jsonb), '{holidays}', $2::jsonb) where key='config'`, [JSON.stringify(shiftsT), JSON.stringify(hols)]);
+    const cases = [
+      { pattern: 'SIX', shift: 'O' }, { pattern: 'OFFICE5', shift: 'O' }, { pattern: 'ROTATE', shift: 'D', team: 'A' }, { pattern: 'ROTATE', shift: 'D', team: 'B' },
+      { pattern: 'PC3', shift: 'O' }, { pattern: 'SIX', shift: 'O', week: ['OFF', 'D', 'D', 'D', 'D', 'D', 'OFF'] },
+      { pattern: 'ROTATE', shift: 'D', team: 'A', week: ['OFF', 'D', 'D', 'D', 'D', 'D', 'D'], weekAlt: ['OFF', 'N', 'N', 'N', 'N', 'N', 'N'] },
+    ];
+    for (const c of cases) {
+      const emp = { id: 'E1', code: 'T001', card: '', company: 'CMN', ...c };
+      await put('employees', { E1: emp, E2: { id: 'E2', code: 'M001' }, E3: { id: 'E3', code: 'X001' } });
+      await put('roster', { ['E1|' + shift(today, 1)]: 'N' });   // ข้อยกเว้นหนึ่งวัน
+      await as(U1);
+      const me2 = await j('select public.ess_me()');
+      const sim = { shifts: shiftsT, holidays: hols, leaveTypes: [], employees: [emp], roster: { ['E1|' + shift(today, 1)]: 'N' }, requests: [] };
+      const ix = E.idx(sim);
+      let bad = 0, n = 0;
+      for (let k = -60; k <= 60; k++) { const d = shift(today, k); n++; if ((me2.roster[d] || '') !== E.codeOn(sim, ix, emp, d)) { bad++; if (bad < 3) console.log('   diff', c.pattern, c.team || '', d, me2.roster[d], E.codeOn(sim, ix, emp, d)); } }
+      ok(bad === 0 && n === 121, `week template ${c.pattern}${c.team || ''}${c.week ? ' custom' : ''}${c.weekAlt ? '+alt' : ''}: ess_me = E.codeOn (${bad} diffs)`);
+    }
+    await put('roster', {});
+  }
 
   /* ลืมรหัสผ่าน */
   await as('');

@@ -157,8 +157,73 @@
   };
   E.defaultWorkShift = (s, ix, emp) => ix.shifts[emp.shift] || s.shifts.find((x) => (x.type || 'WORK') === 'WORK');
 
+  /* ---------------- ตารางกะ: แม่แบบรายสัปดาห์ (จุดตั้งค่าเดียว) + ข้อยกเว้น ----------------
+     แม่แบบ = emp.week[7] (ดัชนี 0=อาทิตย์ … 6=เสาร์ , ที่ HR กำหนดเอง) · ไม่กำหนด = ได้จากรูปแบบการจัดกะ (pattern) ตามสด
+     ข้อยกเว้น = s.roster[emp.id|วัน] (สลับกะ/เปลี่ยนกะที่อนุมัติ, แก้รายวัน, ตรึงรอบที่ปิดแล้ว) · ไม่มีเซลล์ = ใช้แม่แบบ
+     ลำดับ: ข้อยกเว้น > วันหยุดบริษัท (HOL) > แม่แบบ · ทุกโมดูลอ่านผ่าน E.codeOn เท่านั้น */
+  E.hasCustomWeek = (emp) => Array.isArray(emp.week) && emp.week.length === 7;
+  E.templateCode = (ix, emp, d) => {
+    if (E.hasCustomWeek(emp)) {
+      const odd = Math.floor((U.dnum(d) - 4) / 7) % 2 !== 0;
+      const w = odd && Array.isArray(emp.weekAlt) && emp.weekAlt.length === 7 ? emp.weekAlt : emp.week;
+      return w[U.dow(d)] || '';
+    }
+    return E.patternCode(ix, emp, d, null, true) || '';
+  };
+  E.codeOn = (s, ix, emp, d) => {
+    const c = s.roster[emp.id + '|' + d];
+    if (c) return c;
+    if (!E.employed(emp, d)) return '';
+    if (ix.shifts.HOL && E.holName(ix, emp, d)) return 'HOL';
+    return E.templateCode(ix, emp, d);
+  };
+  /* กะของวันจากรหัสพนักงานภายใน (ถ้าไม่พบพนักงาน ใช้เฉพาะข้อยกเว้นในตาราง) */
+  E.codeOfEmp = (s, ix, id, d) => (ix && ix.emps && ix.emps[id] ? E.codeOn(s, ix, ix.emps[id], d) : s.roster[id + '|' + d] || '');
+  /* เขียนกะของวัน: ถ้าเท่ากับที่แม่แบบให้อยู่แล้ว ไม่เก็บเป็นข้อยกเว้น (ลบเซลล์) */
+  E.setCode = (s, ix, emp, d, code) => {
+    const k = emp.id + '|' + d;
+    const had = s.roster[k];
+    delete s.roster[k];
+    const base = E.codeOn(s, ix, emp, d);
+    if (code && code !== base) s.roster[k] = code;
+    return (had || '') !== (s.roster[k] || '');
+  };
+  /* เทียบเซลล์ข้อยกเว้นในช่วงวันกับแม่แบบ: same = ซ้ำกับแม่แบบ (ลบได้ปลอดภัย) · diff = ต่างจากแม่แบบ · req = ต่างแต่มาจากคำขอเปลี่ยนกะที่อนุมัติแล้ว (ไม่แตะ) */
+  E.rosterDiff = (s, days) => {
+    const ix = E.idx(s), set = new Set(days), out = { same: [], diff: [], req: [] };
+    const fromReq = new Set();
+    for (const r of s.requests || []) if (r.kind === 'SHIFT' && r.applied && r.status === 'APPROVED') [[r.date], r.date2 ? [r.date2] : null].forEach((x) => x && fromReq.add(r.e + '|' + x[0]));
+    for (const k of Object.keys(s.roster)) {
+      const [id, d] = k.split('|');
+      if (!set.has(d) || !ix.emps[id]) continue;
+      const emp = ix.emps[id], cell = s.roster[k];
+      const saved = s.roster[k]; delete s.roster[k];
+      const base = E.codeOn(s, ix, emp, d);
+      s.roster[k] = saved;
+      if (base === cell) out.same.push(k);
+      else if (fromReq.has(k)) out.req.push({ k, emp, d, cell, base });
+      else out.diff.push({ k, emp, d, cell, base });
+    }
+    return out;
+  };
+  /* ตรึงตารางของรอบ (ตอนปิดรอบ): เขียนกะที่ใช้จริงลงเซลล์ เพื่อไม่ให้การแก้แม่แบบภายหลังเปลี่ยนรอบที่ปิดไปแล้ว */
+  E.freezePeriod = (s, pk) => {
+    const R = E.range(s, pk), ix = E.idx(s);
+    let n = 0;
+    for (const emp of s.employees) {
+      if (!E.activeIn(emp, R)) continue;
+      for (const d of R.days) {
+        const k = emp.id + '|' + d;
+        if (s.roster[k]) continue;
+        const c = E.codeOn(s, ix, emp, d);
+        if (c) { s.roster[k] = c; n++; }
+      }
+    }
+    return n;
+  };
+
   E.dayInfo = (s, ix, emp, d) => {
-    const code = s.roster[emp.id + '|' + d] || '';
+    const code = E.codeOn(s, ix, emp, d);
     const sh = code ? ix.shifts[code] : null;
     const type = sh ? sh.type || 'WORK' : 'NONE';
     const ref = type === 'WORK' ? sh : E.defaultWorkShift(s, ix, emp);
@@ -167,8 +232,8 @@
 
   /* ---------------- ประกาศกะตามรูปแบบ ---------------- */
   E.isPC = (p) => /^PC[1-5]$/.test(p || '');
-  E.patternCode = (ix, emp, d, pattern) => {
-    if (E.holName(ix, emp, d) && ix.shifts.HOL) return 'HOL';
+  E.patternCode = (ix, emp, d, pattern, noHol) => {
+    if (!noHol && E.holName(ix, emp, d) && ix.shifts.HOL) return 'HOL';
     const dw = U.dow(d);
     const p = pattern || emp.pattern || 'SIX';
     const work = ix.shifts[emp.shift] ? emp.shift : Object.keys(ix.shifts).find((c) => (ix.shifts[c].type || 'WORK') === 'WORK');
@@ -196,8 +261,8 @@
       if (!E.isPC(emp.pattern) || !E.activeIn(emp, R)) continue;
       for (const w of starts) {
         const days = U.daysBetween(w, U.addDays(w, 6));
-        if (!days.every((d) => E.employed(emp, d) && s.roster[emp.id + '|' + d])) continue;
-        out.push({ emp, week: w, days, off: days.filter((d) => E.isOffCode(ix, s.roster[emp.id + '|' + d])) });
+        if (!days.every((d) => E.employed(emp, d) && E.codeOn(s, ix, emp, d))) continue;
+        out.push({ emp, week: w, days, off: days.filter((d) => E.isOffCode(ix, E.codeOn(s, ix, emp, d))) });
       }
     }
     return out;
@@ -220,7 +285,7 @@
       const need = quota - (w.off.length - worked.length);
       if (need <= 0 && !worked.length) continue;
       const free = w.days.filter((d) => {
-        const sh = ix.shifts[s.roster[id + '|' + d]];
+        const sh = ix.shifts[E.codeOn(s, ix, w.emp, d)];
         return inR(d) && sh && (sh.type || 'WORK') === 'WORK' && !punched.has(id + '|' + d) && !leave[id + '|' + d];
       }).slice(0, Math.max(0, need));
       if (!free.length) continue;
@@ -238,9 +303,8 @@
       const emp = ix.emps[id];
       if (!emp) continue;
       for (const d of days) {
-        const k = id + '|' + d;
-        if (!overwrite && s.roster[k]) continue;
-        s.roster[k] = E.patternCode(ix, emp, d, pattern);
+        if (!overwrite && s.roster[id + '|' + d]) continue;
+        E.setCode(s, ix, emp, d, E.patternCode(ix, emp, d, pattern));
         n++;
       }
     }
@@ -481,13 +545,13 @@
     const lt = r.leaveType && ix.leaveTypes && ix.leaveTypes[r.leaveType];
     if (lt && lt.calendar) return days.length === 1 && r.part && r.part !== 'FULL' ? 0.5 : days.length;
     if (r.part === 'HOUR' && days.length === 1) {
-      const code = s.roster[r.e + '|' + days[0]], sh = code && ix.shifts[code];
+      const code = E.codeOfEmp(s, ix, r.e, days[0]), sh = code && ix.shifts[code];
       const m = sh && (sh.type || 'WORK') === 'WORK' ? E.hourMinutes(sh, days[0], r.lvStart, r.lvEnd).min : 0;
       return Math.min(1, m / ((+s.settings.hoursPerDay || 8) * 60));
     }
     let n = 0;
     for (const d of days) {
-      const code = s.roster[r.e + '|' + d];
+      const code = E.codeOfEmp(s, ix, r.e, d);
       const sh = code && ix.shifts[code];
       const work = sh ? (sh.type || 'WORK') === 'WORK' : U.dow(d) !== 0;
       if (work) n += days.length === 1 && r.part && r.part !== 'FULL' ? 0.5 : 1;
@@ -905,10 +969,11 @@
     let punches = 0;
     for (const p of s.punches) if (p.t >= t0 && p.t < t1) punches++;
     const act = s.employees.filter((e) => E.activeIn(e, R));
-    let empty = 0;
-    for (const e of act) for (const d of R.days) if (E.employed(e, d) && !s.roster[e.id + '|' + d]) empty++;
-    const published = P.publishedSeq > 0;
-    const rosterDirty = published && (st.roster || 0) > P.publishedSeq;
+    let empty = 0; const ixE = E.idx(s);
+    for (const e of act) for (const d of R.days) if (E.employed(e, d) && !E.codeOn(s, ixE, e, d)) empty++;
+    /* ตารางกะมาจากแม่แบบรายสัปดาห์ทันที ไม่มีขั้น "ประกาศ" แยกอีกแล้ว (การแก้ตารางทำให้ต้องโอนเวลาใหม่ผ่าน mapStale) */
+    const published = true;
+    const rosterDirty = false;
     const mapStale = E.mapStale(s, pk);
     const pendingList = s.requests.filter((r) => r.status === 'PENDING' && E.reqInPeriod(s, r, pk));
     const pending = pendingList.length;

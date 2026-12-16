@@ -14,11 +14,7 @@
       const s = Store.s;
       const p = E.pipeline(s, Store.pk);
       const P = p.P;
-      const pubTxt = !p.published
-        ? UI.pill('ยังไม่ประกาศ', 'warn', 'alert')
-        : p.rosterDirty
-          ? UI.pill(`แก้ไขหลังประกาศ (${U.fmtStamp(P.publishedAt)})`, 'warn', 'alert')
-          : UI.pill(`ประกาศแล้ว ${U.fmtStamp(P.publishedAt)}`, 'ok', 'checkCircle');
+      const pubTxt = UI.pill('ใช้แม่แบบรายสัปดาห์ของแต่ละคน — มีผลทันที ไม่ต้องประกาศ', 'ok', 'checkCircle');
       el.innerHTML = `${UI.stepHeader(
         'schedule',
         `${pubTxt}<button class="btn primary" data-act="publish" ${Store.isLocked() ? 'disabled' : ''}>${UI.icon('send', 16)} ประกาศกะ</button>`
@@ -76,13 +72,13 @@
         })
         .join('');
       const cell = (emp, d) => {
-        const code = s.roster[emp.id + '|' + d] || '';
+        const code = E.codeOn(s, ix, emp, d);
         const sh = ix.shifts[code];
         const c = sh ? sh.color : '';
-        return `<td class="cell ${code ? '' : 'empty'}" data-e="${emp.id}" data-d="${d}" style="${c ? `background:color-mix(in srgb, ${c} 16%, white);color:${c}` : ''}">${esc(code)}</td>`;
+        return `<td class="cell ${code ? '' : 'empty'}${s.roster[emp.id + '|' + d] ? ' exc' : ''}" title="${s.roster[emp.id + '|' + d] ? 'ข้อยกเว้นจากแม่แบบ' : 'ตามแม่แบบ'}" data-e="${emp.id}" data-d="${d}" style="${c ? `background:color-mix(in srgb, ${c} 16%, white);color:${c}` : ''}">${esc(code)}</td>`;
       };
       const workCount = (emp) => R.days.filter((d) => {
-        const sh = ix.shifts[s.roster[emp.id + '|' + d]];
+        const sh = ix.shifts[E.codeOn(s, ix, emp, d)];
         return sh && (sh.type || 'WORK') === 'WORK';
       }).length;
       body.innerHTML = `<div class="card">
@@ -91,6 +87,7 @@
           <input class="input search-in" placeholder="ค้นหาพนักงาน" data-q value="${esc(st.q)}">
           <span class="spacer"></span>
           <button class="btn sm" data-act="pattern" ${locked ? 'disabled' : ''}>${UI.icon('zap', 15)} จัดกะตามรูปแบบ</button>
+          <button class="btn sm" data-act="rostercheck" title="เทียบเซลล์ข้อยกเว้นกับแม่แบบรายสัปดาห์ของแต่ละคน">${UI.icon('search', 15)} ตรวจเทียบแม่แบบ</button>
           <button class="btn sm" data-act="holfill" ${locked ? 'disabled' : ''} title="ตั้งวันหยุดนักขัตฤกษ์ในรอบนี้ให้ทุกคน">${UI.icon('calendar', 15)} ใส่วันหยุดบริษัท</button>
         </div>
         <div class="toolbar">
@@ -150,19 +147,15 @@
       let painting = false;
       const changed = new Set();
       const paint = (td) => {
-        const k = td.dataset.e + '|' + td.dataset.d;
-        const code = st.brush;
-        if ((s.roster[k] || '') === code) return;
-        if (code) s.roster[k] = code;
-        else delete s.roster[k];
-        changed.add(td.dataset.d);
-        const sh = ix.shifts[code];
-        td.textContent = code;
-        td.classList.toggle('empty', !code);
-        td.style.cssText = sh ? `background:color-mix(in srgb, ${sh.color} 16%, white);color:${sh.color}` : '';
-        const tr = td.parentElement;
         const emp = ix.emps[td.dataset.e];
-        tr.querySelector('[data-cnt]').textContent = `${workCount(emp)} วัน`;
+        if (!emp || !E.setCode(s, ix, emp, td.dataset.d, st.brush)) return;   // แปรงว่าง = ลบข้อยกเว้น กลับไปตามแม่แบบ
+        changed.add(td.dataset.d);
+        const eff = E.codeOn(s, ix, emp, td.dataset.d), sh = ix.shifts[eff];
+        td.textContent = eff;
+        td.classList.toggle('empty', !eff);
+        td.classList.toggle('exc', !!s.roster[emp.id + '|' + td.dataset.d]);
+        td.style.cssText = sh ? `background:color-mix(in srgb, ${sh.color} 16%, white);color:${sh.color}` : '';
+        td.parentElement.querySelector('[data-cnt]').textContent = `${workCount(emp)} วัน`;
       };
       const tbl = body.querySelector('.roster');
       tbl.addEventListener('mousedown', (e) => {
@@ -192,6 +185,28 @@
       const sg = body.querySelector('[data-act="suggest"]');
       if (sg) sg.addEventListener('click', () => this.suggestForm(emps));
       body.querySelector('[data-act="pattern"]').addEventListener('click', () => this.patternForm(sel.size ? [...sel] : emps.map((e) => e.id), sel.size ? 'selected' : 'filtered'));
+      body.querySelector('[data-act="rostercheck"]').addEventListener('click', () => {
+        const r = E.rosterDiff(s, R.days);
+        const rows = r.diff.slice(0, 60).map((x) => `<tr><td>${esc(x.emp.code)} ${esc(x.emp.name)}</td><td>${U.fmtDate(x.d)}</td><td>${esc(x.cell)}</td><td>${esc(x.base || '-')}</td></tr>`).join('');
+        const m = UI.modal({
+          title: 'ตรวจเทียบตารางกะกับแม่แบบรายสัปดาห์', size: 'lg',
+          body: `<p>รอบนี้มีเซลล์ที่ HR/คำขอกำหนดเฉพาะวันไว้ <b>${r.same.length + r.diff.length + r.req.length}</b> เซลล์:
+            ซ้ำกับแม่แบบ <b>${r.same.length}</b> (ลบได้ปลอดภัย) · มาจากคำขอเปลี่ยนกะที่อนุมัติ <b>${r.req.length}</b> (ไม่แตะ) · <b>ต่างจากแม่แบบ ${r.diff.length}</b></p>
+            ${r.diff.length ? `<div class="tbl-wrap" style="max-height:300px;overflow:auto"><table class="tbl compact"><thead><tr><th>พนักงาน</th><th>วัน</th><th>เซลล์เดิม</th><th>แม่แบบให้</th></tr></thead><tbody>${rows}</tbody></table></div>${r.diff.length > 60 ? `<p class="muted">แสดง 60 จาก ${r.diff.length}</p>` : ''}
+            <p class="muted" style="font-size:12.5px">เซลล์ที่ "ต่าง" อาจเป็นข้อยกเว้นที่ตั้งใจ หรือตารางเก่าที่ค้างอยู่ ตรวจดูก่อนกด "ใช้ตามแม่แบบ"</p>` : ''}`,
+          footer: `<button class="btn" data-close>ปิด</button><button class="btn" data-same ${r.same.length && !locked ? '' : 'disabled'}>ลบเซลล์ที่ซ้ำแม่แบบ (${r.same.length})</button><button class="btn primary" data-all ${r.diff.length && !locked ? '' : 'disabled'}>ใช้ตามแม่แบบ (${r.diff.length})</button>`,
+        });
+        const apply = (list, label) => {
+          if (!Store.guard(R.days)) return;
+          const days = new Set();
+          list.forEach((x) => { const k = x.k || x; delete s.roster[k]; days.add(k.split('|')[1]); });
+          Store.touch('roster', [...days]);
+          Store.commit('ตรวจเทียบแม่แบบตารางกะ', `${label} ${list.length} เซลล์`);
+          m.close(); UI.toast(`${label} ${list.length} เซลล์`); PL.App.rerender();
+        };
+        m.$('[data-same]').addEventListener('click', () => apply(r.same, 'ลบเซลล์ที่ซ้ำแม่แบบ'));
+        m.$('[data-all]').addEventListener('click', () => apply(r.diff, 'ใช้ตามแม่แบบ'));
+      });
       body.querySelector('[data-act="holfill"]').addEventListener('click', async () => {
         const hs = R.days.filter((d) => ix.hol[d] || ix.holCo[d]);
         if (!hs.length) return UI.toast('ไม่มีวันหยุดบริษัทในรอบนี้', 'info');
