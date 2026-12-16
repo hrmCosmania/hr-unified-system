@@ -10,6 +10,7 @@ import { Leave } from "./screens/Leave";
 import { Approvals } from "./screens/Approvals";
 import { Profile } from "./screens/Profile";
 import { Payslip } from "./screens/Payslip";
+import { QueueSync } from "./screens/QueueSync";
 
 export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "me";
 export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: ReqKind; date?: string }) => void; logout: () => void }
@@ -27,8 +28,14 @@ export default function App() {
       if (!(await api.session())) return setStage({ s: "login" });
       const acc = await api.account();
       if (acc.must_change) return setStage({ s: "change", name: acc.name });
-      setStage({ s: "app", me: await api.me() });
+      const m = await api.me();
+      try { localStorage.setItem("ess-me-cache", JSON.stringify(m)); } catch { /* เต็ม */ }
+      setStage({ s: "app", me: m });
     } catch (e) {
+      /* ออฟไลน์ตอนเปิดแอพ: ใช้ข้อมูลล่าสุดที่เก็บไว้ (ลงเวลาเข้าคิวได้) */
+      if (/Failed to fetch|NetworkError|network|เชื่อมต่ออินเทอร์เน็ต/i.test(friendly(e))) {
+        try { const c = JSON.parse(localStorage.getItem("ess-me-cache") || "null"); if (c?.code) return setStage({ s: "app", me: { ...c, clientAt: c.clientAt } }); } catch { /* ว่าง */ }
+      }
       if (isAuthError(e)) { await api.logout(); setStage({ s: "login" }); }
       else setStage({ s: "error", msg: friendly(e) });
     }
@@ -43,7 +50,14 @@ export default function App() {
     return () => document.removeEventListener("visibilitychange", f);
   }, [stage.s]);
 
-  const logout = async () => { await api.logout(); setStage({ s: "login" }); setTab("home"); };
+  // เปิดแอพค้างไว้ → ดึงข้อมูลใหม่ทุก 60 วินาที เพื่อให้การแจ้งเตือนทันสมัย
+  useEffect(() => {
+    if (stage.s !== "app") return;
+    const t = setInterval(() => api.me().then((me) => setStage({ s: "app", me })).catch(() => {}), 60000);
+    return () => clearInterval(t);
+  }, [stage.s]);
+
+  const logout = async () => { try { localStorage.removeItem("ess-me-cache"); } catch { /* */ } await api.logout(); setStage({ s: "login" }); setTab("home"); };
 
   if (stage.s === "boot") return <div className="hero min-h-dvh pt-40"><Spinner /></div>;
   if (stage.s === "login") return <Login onDone={load} />;
@@ -75,6 +89,7 @@ export default function App() {
   return (
     <ToastHost>
       <div className="min-h-dvh pb-28">
+        <QueueSync ctx={ctx} />
         {DEMO && <div className="sticky top-0 z-40 bg-amber-400 py-1 text-center text-xs font-semibold text-navy-900">โหมดตัวอย่าง — ข้อมูลสมมติ ไม่บันทึกจริง</div>}
         {tab === "home" && <Home {...ctx} />}
         {tab === "time" && <Attendance {...ctx} />}

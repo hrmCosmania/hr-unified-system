@@ -517,6 +517,7 @@
         <div class="card span-12"><div class="card-head"><h3>${UI.icon('user', 18)} พนักงานที่ลงเวลาได้ทุกที่</h3><span class="spacer"></span><span class="muted" data-anycount></span></div>
           <p class="muted" style="font-size:12.5px;margin:0 0 8px">ติ๊กพนักงานที่ไม่ต้องอยู่ในรัศมีจุดลงเวลา (เช่น เซลส์ หรือคนที่ออกนอกสถานที่) · ยังต้องเปิด GPS และระบบเก็บพิกัดทุกครั้ง — ดูได้ที่ขั้นตอน "ดึงบันทึกเวลา" › ข้อมูลดิบจากแอพพนักงาน (ลงนอกรัศมีขึ้นว่า "นอกสถานที่") · บันทึกทันทีที่ติ๊ก</p>
           <div data-anywhere><div class="muted">กำลังโหลด…</div></div></div>
+        <div class="card span-12" data-reqcard style="display:none"><div class="card-head"><h3>${UI.icon('user', 18)} คำขอจากแอพพนักงาน</h3></div><div data-reqs></div></div>
         <div class="card span-12"><div class="card-head"><h3>${UI.icon('lock', 18)} บัญชีพนักงาน</h3><span class="spacer"></span><button class="btn primary sm" data-create disabled>สร้างบัญชีที่ยังไม่มี</button></div><div data-acc><div class="muted">กำลังโหลด…</div></div></div></div>`;
 
       const sitesEl = body.querySelector('[data-sites]');
@@ -672,6 +673,47 @@
       };
       btn.addEventListener('click', () => run('create', people.filter((p) => !p.acc)));
       load();
+
+      /* คำขอจากพนักงาน: ลืมรหัสผ่าน (กดรีเซ็ตแล้วปิดคำขอ) + ขอแก้ข้อมูลส่วนตัว (เทียบค่าเดิม/ใหม่ แล้วอนุมัติ) — ฟังก์ชันฐานข้อมูลยังไม่ติดตั้ง = ซ่อนการ์ด */
+      const reqCard = body.querySelector('[data-reqcard]'), reqEl = body.querySelector('[data-reqs]');
+      const FL = { phone: 'เบอร์โทร', currentAddress: 'ที่อยู่ปัจจุบัน', emergencyName: 'ผู้ติดต่อฉุกเฉิน', emergencyPhone: 'เบอร์ผู้ติดต่อฉุกเฉิน', emergencyRelation: 'ความสัมพันธ์', bank: 'ธนาคาร', acct: 'เลขที่บัญชี' };
+      const drawReqs = async () => {
+        let pw, pr;
+        try {
+          const [a, b] = await Promise.all([C.sb.rpc('ess_pw_requests_list'), C.sb.rpc('ess_profile_list')]);
+          if (a.error || b.error) throw (a.error || b.error);
+          pw = a.data || []; pr = b.data || [];
+        } catch (err) { reqCard.style.display = 'none'; return; }
+        const open = pr.filter((r) => r.status === 'PENDING');
+        reqCard.style.display = pw.length || pr.length ? '' : 'none';
+        reqEl.innerHTML = `${pw.length ? `<h4 style="margin:0 0 6px">ลืมรหัสผ่าน (${pw.length})</h4><div class="tbl-wrap"><table class="tbl compact"><tbody>${pw.map((x) => `<tr><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.code)}</span></td><td class="muted">${esc(U.fmtDT(new Date(Date.parse(x.at) + 7 * 36e5).toISOString()))}</td><td class="r"><button class="btn xs primary" data-pwreset="${esc(x.code)}" data-n="${esc(x.name)}">รีเซ็ตรหัสผ่าน</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${pr.length ? `<h4 style="margin:12px 0 6px">ขอแก้ข้อมูลส่วนตัว (รออนุมัติ ${open.length})</h4><div class="tbl-wrap"><table class="tbl compact"><tbody>${pr.map((x) => `<tr><td><b>${esc(x.emp_name || x.emp_code)}</b> <span class="muted">${esc(x.emp_code)}</span></td>
+            <td>${Object.keys(x.data).map((k) => `<div style="font-size:12.5px"><span class="muted">${FL[k] || k}:</span> <s class="muted">${esc(x.old[k] || '–')}</s> → <b>${esc(x.data[k] || '(ว่าง)')}</b></div>`).join('')}</td>
+            <td class="r nowrap">${x.status === 'PENDING' ? `<button class="btn xs primary" data-pf="1" data-id="${x.id}">อนุมัติ</button> <button class="btn xs" data-pf="0" data-id="${x.id}">ไม่อนุมัติ</button>` : UI.pill({ APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิก' }[x.status] || x.status, x.status === 'APPROVED' ? 'ok' : 'off')}</td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:12px;margin:6px 0 0">อนุมัติแล้ว เบอร์/ที่อยู่/ผู้ติดต่อฉุกเฉิน เขียนลงฐานข้อมูลพนักงานกลาง · ธนาคาร/เลขบัญชี เขียนลงข้อมูลเงินเดือนของคนนั้น (มีผลกับงวดที่ยังไม่ปิด)</p>` : ''}`;
+      };
+      reqEl.addEventListener('click', async (e) => {
+        const r = e.target.closest('[data-pwreset]'), f = e.target.closest('[data-pf]');
+        try {
+          if (r) {
+            if (!(await UI.confirm(`รีเซ็ตรหัสผ่านของ ${esc(r.dataset.n)} เป็นรหัสเริ่มต้น?<br><span class="muted">พนักงานต้องตั้งรหัสใหม่ตอนเข้าครั้งถัดไป</span>`, { ok: 'ยืนยัน' }))) return;
+            const { data, error } = await C.sb.functions.invoke('appr-accounts', { body: { action: 'reset', people: [{ code: r.dataset.pwreset, name: r.dataset.n }] } });
+            if (error) throw error;
+            const res = (data.results || [])[0];
+            if (!res || !res.ok) throw new Error(res ? res.note : 'ไม่สำเร็จ');
+            await C.sb.rpc('ess_pw_requests_done', { p_codes: [r.dataset.pwreset] });
+            UI.toast('รีเซ็ตรหัสผ่านแล้ว — แจ้งรหัสเริ่มต้นให้พนักงาน'); drawReqs(); load();
+          } else if (f) {
+            const ok = f.dataset.pf === '1';
+            let note = '';
+            if (!ok) { note = (prompt('เหตุผลที่ไม่อนุมัติ (แสดงให้พนักงานเห็น)') || '').trim(); if (!note) return; }
+            const { data, error } = await C.sb.rpc('ess_profile_decide', { p_id: +f.dataset.id, p_approve: ok, p_note: note });
+            if (error) throw error;
+            if (data && data.conflict) UI.toast('คำขอนี้ถูกพิจารณาไปแล้ว'); else UI.toast(ok ? 'อนุมัติและปรับข้อมูลแล้ว' : 'ไม่อนุมัติแล้ว');
+            drawReqs();
+          }
+        } catch (err) { UI.toast('ไม่สำเร็จ: ' + esc(err.message || err), 'bad'); }
+      });
+      drawReqs();
     },
 
     /* ---------- ผู้ใช้และสิทธิ์ (admin) ---------- */

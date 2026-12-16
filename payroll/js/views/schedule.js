@@ -71,7 +71,7 @@
       const head = R.days
         .map((d) => {
           const dw = U.dow(d);
-          const hol = ix.hol[d];
+          const hol = ix.hol[d] || (ix.holCo[d] ? Object.keys(ix.holCo[d]).map((c) => c + ': ' + ix.holCo[d][c]).join(', ') : '');
           return `<th class="${hol ? 'hol' : dw === 0 || dw === 6 ? 'we' : ''}" title="${esc(U.fmtDate(d, true))}${hol ? ' — ' + esc(hol) : ''}">${+d.slice(8)}<span class="dw">${U.DOW[dw]}</span></th>`;
         })
         .join('');
@@ -193,11 +193,11 @@
       if (sg) sg.addEventListener('click', () => this.suggestForm(emps));
       body.querySelector('[data-act="pattern"]').addEventListener('click', () => this.patternForm(sel.size ? [...sel] : emps.map((e) => e.id), sel.size ? 'selected' : 'filtered'));
       body.querySelector('[data-act="holfill"]').addEventListener('click', async () => {
-        const hs = R.days.filter((d) => ix.hol[d]);
+        const hs = R.days.filter((d) => ix.hol[d] || ix.holCo[d]);
         if (!hs.length) return UI.toast('ไม่มีวันหยุดบริษัทในรอบนี้', 'info');
         if (!Store.guard(R.days)) return;
         if (!(await UI.confirm(`ตั้งกะ <b>HOL</b> ให้พนักงานทุกคนในวันที่ ${hs.map((d) => U.fmtDate(d)).join(', ')}?`))) return;
-        s.employees.filter((e) => e.active !== false).forEach((e) => hs.forEach((d) => (s.roster[e.id + '|' + d] = 'HOL')));
+        s.employees.filter((e) => e.active !== false).forEach((e) => hs.forEach((d) => { if (E.holName(ix, e, d)) s.roster[e.id + '|' + d] = 'HOL'; }));
         Store.touch('roster', hs);
         Store.commit('ใส่วันหยุดในตารางกะ', hs.join(', '));
         PL.App.rerender();
@@ -334,13 +334,14 @@
       const list = s.holidays.filter((h) => h.date.startsWith(st.year)).sort((a, b) => a.date.localeCompare(b.date));
       body.innerHTML = `<div class="grid"><div class="card span-8"><div class="card-head"><h3>${UI.icon('calendar', 18)} วันหยุดประจำปี</h3><span class="spacer"></span>
         <select class="input sm" data-year>${years.map((y) => `<option value="${y}" ${y === st.year ? 'selected' : ''}>พ.ศ. ${+y + 543}</option>`).join('')}</select></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>วัน</th><th>ชื่อวันหยุด</th><th></th></tr></thead><tbody>
-        ${list.length ? list.map((h) => `<tr><td>${U.fmtDate(h.date)}</td><td>${U.DOW_FULL[U.dow(h.date)]}</td><td>${esc(h.name)}</td><td class="r"><button class="btn xs icon danger-ghost" data-del="${h.date}">${UI.icon('trash', 14)}</button></td></tr>`).join('') : `<tr><td colspan="4" class="dt-empty">ยังไม่มีวันหยุดในปีนี้</td></tr>`}
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>วัน</th><th>ชื่อวันหยุด</th><th>ใช้กับ</th><th></th></tr></thead><tbody>
+        ${list.length ? list.map((h) => `<tr><td>${U.fmtDate(h.date)}</td><td>${U.DOW_FULL[U.dow(h.date)]}</td><td>${esc(h.name)}</td><td>${h.co ? UI.pill(esc(h.co), 'info') : '<span class="muted">ทุกบริษัท</span>'}</td><td class="r"><button class="btn xs icon danger-ghost" data-del="${h.date}" data-co="${esc(h.co || '')}">${UI.icon('trash', 14)}</button></td></tr>`).join('') : `<tr><td colspan="4" class="dt-empty">ยังไม่มีวันหยุดในปีนี้</td></tr>`}
         </tbody></table></div>
         <p class="muted" style="font-size:12.5px">วันหยุดตัวอย่างเป็นวันหยุดราชการทั่วไป — โปรดตรวจสอบกับประกาศวันหยุดประจำปีของบริษัท</p></div>
         <div class="card span-4"><div class="card-head"><h3>${UI.icon('plus', 18)} เพิ่มวันหยุด</h3></div>
           <div class="stack"><label class="field"><span class="lbl req">วันที่</span><input class="input" type="date" data-hd></label>
           <label class="field"><span class="lbl req">ชื่อวันหยุด</span><input class="input" data-hn placeholder="เช่น วันหยุดพิเศษบริษัท"></label>
+          <label class="field"><span class="lbl">ใช้กับ</span><select class="input" data-hc><option value="">ทุกบริษัท</option>${[...new Set(s.employees.map((e) => e.company).filter(Boolean))].sort().map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
           <button class="btn primary" data-add>${UI.icon('plus', 16)} เพิ่ม</button>
           <p class="muted" style="font-size:12.5px;margin:0">หลังเพิ่มวันหยุด ไปที่แท็บ "ตารางกะรายวัน" แล้วกด "ใส่วันหยุดบริษัท" เพื่ออัปเดตกะของรอบปัจจุบัน</p></div></div></div>`;
       body.querySelector('[data-year]').addEventListener('change', (e) => {
@@ -350,8 +351,9 @@
       body.querySelector('[data-add]').addEventListener('click', () => {
         const d = body.querySelector('[data-hd]').value, n = body.querySelector('[data-hn]').value.trim();
         if (!d || !n) return UI.toast('กรุณากรอกวันที่และชื่อวันหยุด', 'warn');
-        if (s.holidays.some((h) => h.date === d)) return UI.toast('มีวันหยุดวันนี้อยู่แล้ว', 'warn');
-        s.holidays.push({ date: d, name: n });
+        const co = body.querySelector('[data-hc]').value;
+        if (s.holidays.some((h) => h.date === d && (h.co || '') === co)) return UI.toast('มีวันหยุดวันนี้อยู่แล้ว', 'warn');
+        s.holidays.push(co ? { date: d, name: n, co } : { date: d, name: n });
         st.year = d.slice(0, 4);
         Store.commit('เพิ่มวันหยุด', `${d} ${n}`);
         PL.App.rerender();
@@ -360,7 +362,7 @@
         const b = e.target.closest('[data-del]');
         if (!b) return;
         if (!(await UI.confirm(`ลบวันหยุด ${U.fmtDate(b.dataset.del)}?`, { danger: true, ok: 'ลบ' }))) return;
-        s.holidays = s.holidays.filter((h) => h.date !== b.dataset.del);
+        s.holidays = s.holidays.filter((h) => !(h.date === b.dataset.del && (h.co || '') === (b.dataset.co || '')));
         Store.commit('ลบวันหยุด', b.dataset.del);
         PL.App.rerender();
       });

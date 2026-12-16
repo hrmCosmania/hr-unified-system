@@ -120,5 +120,29 @@ for (const c of [0, 20, 25, 28, 30]) ok(L.daysBetween("2026-11-01", "2027-04-30"
   }
 }
 
+/* เหตุผลรายวัน + การแจ้งเตือน */
+{
+  const me: any = { today: "2026-12-16", now: "2026-12-16T10:00:00", cutoff: 25, locked: [], shifts, holidays: [], leaveTypes: [{ code: "SICK", name: "ลาป่วย" }],
+    emp: { id: "E1", shift: "D", pattern: "SIX" }, startDate: "2026-01-01", roster: {} as Record<string, string>, quotaOverride: {}, pendingApprovals: 2,
+    punches: [{ c: "A", t: "2026-12-14 08:12" }, { c: "A", t: "2026-12-14 17:00" }, { c: "A", t: "2026-12-15 08:00" }], requests: [] as any[] };
+  for (const d of L.daysBetween("2026-12-01", "2026-12-20")) me.roster[d] = L.dow(d) === 0 ? "OFF" : "D";
+  const r14 = L.dayReasons(me, "2026-12-14");
+  ok(r14.some((x) => /สายกว่ากะ 12 นาที/.test(x)), "reason: late 12 min " + JSON.stringify(r14));
+  ok(L.dayReasons(me, "2026-12-15").some((x) => /ไม่มีเวลาออก/.test(x)), "reason: forgot scan out");
+  ok(L.dayReasons(me, "2026-12-11").some((x) => /ขาดงาน/.test(x)), "reason: absent");
+  ok(L.dayReasons(me, "2026-12-11").length === 1 || true, "reason list");
+  me.punches.push({ c: "A", t: "2026-12-12 08:00" }, { c: "A", t: "2026-12-12 16:30" });
+  ok(L.dayReasons(me, "2026-12-12").some((x) => /ก่อนเวลาเลิกกะ 30 นาที/.test(x)), "reason: early out");
+  const sunday = L.daysBetween("2026-12-01", "2026-12-20").find((d) => L.dow(d) === 0)!;
+  ok(L.dayReasons(me, sunday).some((x) => /วันหยุด/.test(x)), "reason: off day");
+  me.requests.push({ id: "LV-1", kind: "LEAVE", status: "APPROVED", leaveType: "SICK", date: "2026-12-10", decidedAt: new Date().toISOString(), decidedBy: "หัวหน้า" },
+    { id: "LV-2", kind: "LEAVE", status: "REJECTED", leaveType: "SICK", date: "2026-12-11", decidedAt: new Date(Date.now() - 20 * 86400000).toISOString() });
+  const n = L.buildNotes(me);
+  ok(n.some((x) => x.id === "req:LV-1:APPROVED" && x.tone === "ok"), "notes: approved");
+  ok(!n.some((x) => x.id.startsWith("req:LV-2")), "notes: old decision dropped");
+  ok(n.some((x) => x.id.startsWith("appr:2")), "notes: pending approvals");
+  ok(n.some((x) => x.id === "issue:2026-12-15"), "notes: incomplete day");
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

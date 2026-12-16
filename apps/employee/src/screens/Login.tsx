@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Eye, EyeOff, KeyRound, LogIn } from "lucide-react";
 import { api, DEMO, friendly } from "../lib/api";
-import { Label } from "../ui";
+import { Label, Sheet } from "../ui";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -28,6 +28,13 @@ function Password({ value, onChange, auto, label }: { value: string; onChange: (
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState(""), [pw, setPw] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [fg, setFg] = useState(false), [fgDone, setFgDone] = useState(false);
+  const sendFg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) return setErr("กรอกรหัสพนักงานก่อน");
+    setBusy(true); setErr("");
+    try { await api.forgot(code); setFgDone(true); } catch (x) { setErr(friendly(x)); } finally { setBusy(false); }
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr("");
@@ -44,7 +51,19 @@ export function Login({ onDone }: { onDone: () => void }) {
         {err && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
         <button className="btn btn-primary w-full" disabled={busy}><LogIn size={18} />{busy ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}</button>
       </form>
-      <p className="mt-4 text-center text-xs text-ink-3">ลืมรหัสผ่าน? ติดต่อฝ่ายบุคคลเพื่อรีเซ็ต</p>
+      <p className="mt-4 text-center text-xs text-ink-3">ลืมรหัสผ่าน? <button type="button" className="font-semibold text-brand-600 underline" onClick={() => { setFg(true); setFgDone(false); setErr(""); }}>แจ้งฝ่ายบุคคลให้รีเซ็ต</button></p>
+      {fg && (
+        <Sheet title="ลืมรหัสผ่าน" onClose={() => setFg(false)}>
+          {fgDone ? <p className="pb-6 text-sm text-ink-2">ส่งเรื่องให้ฝ่ายบุคคลแล้ว (ถ้ารหัสพนักงานถูกต้อง) — เมื่อรีเซ็ตแล้ว ใช้รหัสผ่านเริ่มต้นที่ฝ่ายบุคคลแจ้ง แล้วระบบจะให้ตั้งรหัสใหม่</p> : (
+            <form onSubmit={sendFg} className="space-y-4 pb-4">
+              <p className="text-sm text-ink-3">กรอกรหัสพนักงาน แล้วฝ่ายบุคคลจะเห็นรายการและรีเซ็ตให้</p>
+              <input className="field uppercase" value={code} onChange={(e) => setCode(e.target.value)} placeholder="รหัสพนักงาน" autoCapitalize="characters" required />
+              {err && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
+              <button className="btn btn-primary w-full" disabled={busy}>{busy ? "กำลังส่ง…" : "ส่งคำขอรีเซ็ตรหัสผ่าน"}</button>
+            </form>
+          )}
+        </Sheet>
+      )}
     </Shell>
   );
 }

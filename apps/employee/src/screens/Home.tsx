@@ -3,6 +3,8 @@ import type { Ctx } from "../App";
 import { balances, dayStatus, thDate, initial } from "../lib/logic";
 import { PunchCard } from "./Attendance";
 import { RequestRow } from "./Leave";
+import { NotifySheet, useNotes } from "./Notify";
+import { useState } from "react";
 
 /* เมนูเฉพาะงานบริการพนักงานที่เกี่ยวกับ ลา/เวลา/เงินเดือน/อนุมัติ — ตัดช่องที่ไม่เกี่ยว (ประเมินผล/การเรียนรู้/เส้นทางอาชีพ/สวัสดิการ) ออกแล้ว · ที่เดิม: 8 ช่อง (ไทย + อังกฤษ) — รอบแรกเปิดใช้ การลา / การมาทำงาน / อนุมัติ ที่เหลือ "เร็ว ๆ นี้" */
 type Tile = { th: string; en: string; icon: typeof Clock; tile: string; ic: string; on?: () => void; badge?: number };
@@ -16,7 +18,9 @@ export function Home(ctx: Ctx) {
   const vac = balances(me).find((b) => /พักร้อน/.test(b.type.name)) ?? balances(me)[0];
   const upcoming = me.holidays.filter((h) => h.date >= me.today).sort((a, b) => a.date.localeCompare(b.date))[0];
   const late30 = Array.from({ length: 30 }, (_, i) => dayStatus(me, new Date(Date.parse(me.today) - (i + 1) * 86400000).toISOString().slice(0, 10)).status).filter((s) => s === "late").length;
-  const notes = me.pendingApprovals + recent.length;
+  const nt = useNotes(ctx), [showNotes, setShowNotes] = useState(false);
+  const notes = nt.unread.length;
+  const closeNotes = () => { setShowNotes(false); nt.markAll(); };
 
   const tiles: Tile[] = [
     { th: "การลา", en: "Leave", icon: CalendarCheck2, tile: "bg-sky-50", ic: "text-sky-500", on: () => ctx.go("leave") },
@@ -38,7 +42,7 @@ export function Home(ctx: Ctx) {
               <div className="brand-tagline mt-1">One Platform • One Experience • A Better You</div>
             </div>
             <div className="flex items-center gap-2">
-              <button aria-label={`การแจ้งเตือน ${notes} รายการ`} onClick={() => ctx.go(me.pendingApprovals ? "approve" : "leave")} className="relative rounded-full bg-white/70 p-2.5 text-navy-800 shadow-sm backdrop-blur">
+              <button aria-label={`การแจ้งเตือน ${notes} รายการ`} onClick={() => setShowNotes(true)} className="relative rounded-full bg-white/70 p-2.5 text-navy-800 shadow-sm backdrop-blur">
                 <Bell size={20} />
                 {notes > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] leading-[18px] text-white">{notes}</span>}
               </button>
@@ -92,6 +96,7 @@ export function Home(ctx: Ctx) {
           </section>
         )}
       </main>
+      {showNotes && <NotifySheet ctx={ctx} notes={nt.notes} seen={(n) => !nt.unread.some((u) => u.id === n.id)} onClose={closeNotes} />}
     </>
   );
 }

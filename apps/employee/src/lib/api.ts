@@ -13,6 +13,8 @@ export const DEMO = typeof location !== "undefined" && /[?&]demo=1\b/.test(locat
 
 export interface History { punches: Punch[]; roster: Record<string, string> }
 export interface PunchResult { weak?: boolean; needPhoto?: boolean; acc?: number; max?: number; ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number; anywhere?: boolean }
+export interface ProfileData { phone: string; currentAddress: string; emergencyName: string; emergencyPhone: string; emergencyRelation: string; bank: string; acct: string }
+export interface ProfileInfo { cur: ProfileData; requests: { id: number; data: Partial<ProfileData>; status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED"; createdAt: string; decidedAt?: string | null; note?: string | null }[] }
 export interface Team { members: { code: string; name: string; nick?: string; position?: string }[]; requests: Req[] }
 export interface Api {
   session(): Promise<boolean>;
@@ -23,7 +25,7 @@ export interface Api {
   me(): Promise<Me>;
   /** เวลาสแกนและตารางกะของรอบเงินเดือนเก่า (ที่เกินช่วงซึ่ง me() ส่งมา) */
   history(pk: string): Promise<History>;
-  punch(lat: number, lng: number, acc: number, photo?: string): Promise<PunchResult>;
+  punch(lat: number, lng: number, acc: number, photo?: string, at?: string): Promise<PunchResult>;
   request(kind: ReqKind, data: Record<string, unknown>): Promise<Req>;
   cancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   team(): Promise<Team>;
@@ -34,6 +36,10 @@ export interface Api {
   upload(code: string, blob: Blob): Promise<string>;
   photoUrl(path: string): Promise<string>;
   removePhoto(path: string): Promise<void>;
+  /** ข้อมูลส่วนตัว + ขอแก้ (HR อนุมัติจึงมีผล) · แจ้งลืมรหัสผ่าน (ก่อนล็อกอิน) */
+  profile(): Promise<ProfileInfo>;
+  profileRequest(data: Partial<ProfileData>): Promise<void>;
+  forgot(code: string): Promise<void>;
 }
 
 /** ข้อความผิดพลาดจากฐานข้อมูลที่ผู้ใช้อ่านเข้าใจ */
@@ -67,7 +73,7 @@ function realApi(): Api {
     },
     me: async () => ({ ...(await rpc<Me>("ess_me")), clientAt: Date.now() }),
     history: (pk) => rpc<History>("ess_history", { p_pk: pk }),
-    punch: (lat, lng, acc, photo) => rpc<PunchResult>("ess_punch", photo ? { p_lat: lat, p_lng: lng, p_acc: acc, p_photo: photo } : { p_lat: lat, p_lng: lng, p_acc: acc }),
+    punch: (lat, lng, acc, photo, at) => rpc<PunchResult>("ess_punch", { p_lat: lat, p_lng: lng, p_acc: acc, ...(photo ? { p_photo: photo } : {}), ...(at ? { p_at: at } : {}) }),
     request: async (kind, data) => (await rpc<{ request: Req }>("ess_request", { p_kind: kind, p_data: data })).request,
     cancel: (id) => rpc("ess_cancel", { p_id: id }),
     team: () => rpc<Team>("ess_team"),
@@ -86,6 +92,9 @@ function realApi(): Api {
       return data.signedUrl;
     },
     async removePhoto(path) { await sb.storage.from(BUCKET).remove([path]); },
+    profile: () => rpc<ProfileInfo>("ess_profile_get"),
+    async profileRequest(data) { await rpc("ess_profile_request", { p_data: data }); },
+    async forgot(code) { await rpc("ess_forgot_password", { p_code: code.trim() }); },
   };
 }
 
@@ -144,6 +153,7 @@ function demoApi(): Api {
       { id: "AJ-0103", kind: "ADJ", e: "E4", code: "D004", name: "ก้อง ตั้งใจ", position: "IT Support", date: addDays(today, -1), adjIn: addDays(today, -1) + " 08:30", adjOut: "", status: "APPROVED", reason: "ลืมสแกนเข้า", decidedBy: "สมใจ ใจดี", decidedAt: new Date().toISOString() },
     ],
   };
+  const prof: ProfileInfo = { cur: { phone: "081-000-0000", currentAddress: "123 ถ.ตัวอย่าง กรุงเทพฯ", emergencyName: "ญาติ ตัวอย่าง", emergencyPhone: "089-000-0000", emergencyRelation: "พี่สาว", bank: "กสิกรไทย", acct: "123-4-56789-0" }, requests: [] };
   const photos = new Map<string, string>();   // โหมดตัวอย่าง: เก็บรูปในหน่วยความจำของแท็บนี้เท่านั้น
   const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 250));
   let logged = sessionStorage.getItem("ess-demo") === "1";
@@ -188,6 +198,9 @@ function demoApi(): Api {
     async upload(code, blob) { await wait(0); const p = `${code}/demo-${photos.size + 1}.jpg`; photos.set(p, URL.createObjectURL(blob)); return p; },
     async photoUrl(p) { const u = photos.get(p); if (!u) throw new Error("ไม่พบรูป (โหมดตัวอย่างเก็บรูปไว้ชั่วคราวเท่านั้น)"); return u; },
     async removePhoto(p) { photos.delete(p); },
+    async profile() { return wait(prof); },
+    async profileRequest(d) { await wait(0); prof.requests.unshift({ id: prof.requests.length + 1, data: d, status: "PENDING", createdAt: new Date().toISOString() }); },
+    async forgot() { await wait(0); },
     async decide(id, approve, note) {
       const r = team.requests.find((x) => x.id === id);
       if (!r || r.status !== "PENDING") return wait({ conflict: true });

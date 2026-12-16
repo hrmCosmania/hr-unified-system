@@ -8,3 +8,7 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+if ("serviceWorker" in navigator && !/[?&]demo=1\b/.test(location.search) && location.protocol === "https:") {
+  addEventListener("load", () => navigator.serviceWorker.register("/me/sw.js", { scope: "/me/" }).catch(() => {}));
+}

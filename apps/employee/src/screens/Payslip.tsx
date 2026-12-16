@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Download, Eye, EyeOff, HandCoins, Wallet } from "lucide-react";
+import { FileText, ChevronDown, Download, Eye, EyeOff, HandCoins, Wallet } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
 import { baht, bahtText, thDate, thMonth, type Slip, type SlipSummary, type TaxInfo } from "../lib/logic";
@@ -18,18 +18,20 @@ export function Payslip(_ctx: Ctx) {
   const [slips, setSlips] = useState<Record<string, Slip>>({});
   const [busy, setBusy] = useState("");
   const [pdf, setPdf] = useState<Slip | null>(null);
+  const [ann, setAnn] = useState<Slip | null>(null);
 
   /* ดาวน์โหลด PDF = เปิดหน้าต่างพิมพ์ของเครื่อง แล้วเลือก "บันทึกเป็น PDF" (ชื่อไฟล์ตั้งให้อัตโนมัติ) */
+  const printing = pdf || ann;
   useEffect(() => {
-    if (!pdf) return;
+    if (!printing) return;
     const prevTitle = document.title;
-    document.title = `สลิปเงินเดือน ${pdf.code} ${pdf.pk}`;
+    document.title = pdf ? `สลิปเงินเดือน ${pdf.code} ${pdf.pk}` : `สรุปรายได้รายปี ${ann!.code} ${ann!.pk.slice(0, 4)}`;
     document.body.classList.add("printing-slip");
-    const done = () => { document.title = prevTitle; document.body.classList.remove("printing-slip"); setPdf(null); };
+    const done = () => { document.title = prevTitle; document.body.classList.remove("printing-slip"); setPdf(null); setAnn(null); };
     window.addEventListener("afterprint", done, { once: true });
     const t = window.setTimeout(() => window.print(), 80);
     return () => { window.clearTimeout(t); window.removeEventListener("afterprint", done); };
-  }, [pdf]);
+  }, [printing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.payslips().then(setList).catch((e) => { setList([]); toast(friendly(e), "bad"); }); }, [toast]);
 
@@ -50,6 +52,19 @@ export function Payslip(_ctx: Ctx) {
       <main className="mx-auto -mt-12 max-w-md space-y-3 px-4">
         {list === null && <Spinner />}
         {list?.length === 0 && <div className="card"><Empty icon={<Wallet size={22} />} text="ยังไม่มีสลิปเงินเดือน — สลิปจะแสดงหลังฝ่ายเงินเดือนปิดงวดและถึงวันที่จ่าย" /></div>}
+        {!!list?.length && (
+          <div className="card flex flex-wrap items-center gap-2 p-3">
+            <FileText size={18} className="text-ink-3" /><span className="flex-1 text-sm font-medium">สรุปรายได้-ภาษีรายปี</span>
+            {[...new Set(list.map((x) => x.pk.slice(0, 4)))].map((y) => (
+              <button key={y} className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700" disabled={busy === "ann"}
+                onClick={async () => {
+                  setBusy("ann");
+                  try { const last = list.filter((x) => x.pk.startsWith(y) && !x.preview).sort((a, b) => b.pk.localeCompare(a.pk))[0]; if (!last) throw new Error("ปีนี้ยังไม่มีสลิปที่ปิดงวดแล้ว"); setAnn(slips[last.pk] || (await api.payslip(last.pk))); }
+                  catch (e) { toast(friendly(e), "bad"); } finally { setBusy(""); }
+                }}>พ.ศ. {+y + 543}</button>
+            ))}
+          </div>
+        )}
         {list?.map((s) => {
           const on = openPk === s.pk, slip = slips[s.pk];
           return (
@@ -77,6 +92,7 @@ export function Payslip(_ctx: Ctx) {
         })}
       </main>
       {pdf && createPortal(<div id="slip-print"><PrintSlip s={pdf} /></div>, document.body)}
+      {ann && createPortal(<div id="slip-print"><PrintAnnual s={ann} /></div>, document.body)}
     </>
   );
 }
@@ -190,6 +206,24 @@ function PrintSlip({ s }: { s: Slip }) {
         <div className="slip-net"><span>เงินได้สุทธิ (Net Pay)</span><b>{baht(s.net)}</b><small>({bahtText(s.net)})</small></div>
       </div>
       <div className="slip-foot">ออกโดยแอพพนักงาน · ข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ{s.preview ? " · ฉบับร่าง ยังไม่อนุมัติ" : ""}</div>
+    </div>
+  );
+}
+
+/* สรุปรายได้-ภาษีสะสมของปี (เอกสารสรุปสำหรับพนักงาน ไม่ใช่หนังสือรับรองการหักภาษี ณ ที่จ่าย 50 ทวิ ที่ออกโดยบริษัท) */
+function PrintAnnual({ s }: { s: Slip }) {
+  const y = s.ytd, yr = +s.pk.slice(0, 4) + 543;
+  const rows: [string, number][] = [["เงินได้รวมสะสม", y.gross], ["ภาษีหัก ณ ที่จ่ายสะสม", y.tax], ["ประกันสังคมสะสม", y.sso], ["เงินสะสมกองทุนสำรองเลี้ยงชีพสะสม", y.pvd], ["เงินได้สุทธิสะสม", y.net]];
+  return (
+    <div className="slip-page" style={{ padding: 24, fontFamily: "inherit" }}>
+      <h1 style={{ fontSize: 20, fontWeight: 700 }}>สรุปรายได้และภาษีสะสม ปี พ.ศ. {yr}</h1>
+      <p style={{ margin: "4px 0 16px", fontSize: 12 }}>{s.company?.name || ""}{s.company?.taxId ? ` · เลขประจำตัวผู้เสียภาษี ${s.company.taxId}` : ""}</p>
+      <p style={{ fontSize: 13 }}>พนักงาน: <b>{s.name}</b> ({s.code}) · {s.position}</p>
+      <p style={{ fontSize: 13, marginBottom: 12 }}>สะสมถึงงวด {thMonth(s.pk)} ({y.months} งวด)</p>
+      <table className="slip-tbl" style={{ width: "100%", fontSize: 14 }}><tbody>
+        {rows.map(([k, v]) => <tr key={k}><td style={{ padding: "6px 4px", borderBottom: "1px solid #ddd" }}>{k}</td><td style={{ padding: "6px 4px", borderBottom: "1px solid #ddd", textAlign: "right" }}>{baht(v)}</td></tr>)}
+      </tbody></table>
+      <p style={{ marginTop: 16, fontSize: 11, color: "#555" }}>เอกสารนี้เป็นการสรุปจากสลิปเงินเดือนในระบบ เพื่อใช้อ้างอิงส่วนตัว ไม่ใช่หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) — หากต้องการฉบับทางการ ให้ขอจากฝ่ายบุคคล/บัญชี</p>
     </div>
   );
 }

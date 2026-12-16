@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { ShiftCalendar } from "./ShiftCalendar";
 import { AlertTriangle, Camera, CalendarDays, ChevronLeft, ChevronRight, ClipboardEdit, Clock, Fingerprint, LogIn, LogOut, MapPin, Timer } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly, type History } from "../lib/api";
 import {
-  addDays, dayIssue, dayStatus, dayTimes, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, daysBetween, periodOf, periodRange, shiftPeriod, TH_MONTH, type Me,
+  addDays, dayIssue, dayReasons, dayStatus, dayTimes, dow, hm, inOut, isWork, lockedOn, punchesOn, thDate, thDateLong, TH_DOW_S, workedMinutes, siteKind, siteKinds, daysBetween, periodOf, periodRange, shiftPeriod, TH_MONTH, type Me,
 } from "../lib/logic";
 import { compressImage } from "../lib/photo";
+import { bkkNow, enqueue, isNetworkError } from "../lib/queue";
 import { Header, Sheet, useToast } from "../ui";
 
 /* นาฬิกาเดินตามเวลาไทย (เทียบเวลาเซิร์ฟเวอร์ตอนโหลด เพื่อไม่ขึ้นกับนาฬิกามือถือ) */
@@ -43,7 +45,14 @@ export function usePunch(ctx: Ctx) {
       else if (r.outside) setProblem({ kind: "outside", site: r.site || "", distance: r.distance || 0, radius: r.radius || 0 });
       else if (r.duplicate) { setProblem(null); toast("บันทึกเวลานี้ไว้แล้ว", "info"); }
       else { setProblem(null); toast(`ลงเวลา ${r.t?.slice(11)} น. สำเร็จ · ${r.anywhere ? "นอกสถานที่" : siteKind(r.site || "")}`); await ctx.reload(); }
-    } catch (e) { setProblem({ kind: "error", msg: friendly(e) }); }
+    } catch (e) {
+      /* ออฟไลน์: เก็บคิวในเครื่อง (พิกัด + เวลา) แล้วส่งให้เองเมื่อมีเน็ต */
+      if (isNetworkError(friendly(e)) || !navigator.onLine) {
+        const n = enqueue(ctx.me.code, { lat: f.lat, lng: f.lng, acc: f.acc, at: bkkNow(ctx.me), ...(photo ? { photo } : {}) });
+        setProblem(null); toast(`ไม่มีอินเทอร์เน็ต — เก็บเวลา ${bkkNow(ctx.me).slice(11)} น. ไว้ในเครื่องแล้ว (รอส่ง ${n} รายการ) จะส่งให้อัตโนมัติเมื่อมีสัญญาณ`, "info");
+        window.dispatchEvent(new Event("ess-queue"));
+      } else setProblem({ kind: "error", msg: friendly(e) });
+    }
     setBusy("");
   };
   /* ถ่ายรูปตัวเอง (เมื่อ HR เปิดให้ต้องแนบรูปตอนลงเวลา) → อัปโหลด → ส่งพิกัดเดิมซ้ำพร้อมรูป */
@@ -98,6 +107,7 @@ function DaySheet({ ctx, day, onClose, view }: { ctx: Ctx; day: string; onClose:
     <Sheet title={thDateLong(day)} onClose={onClose}>
       <div className="mb-5 space-y-3 text-sm">
         <div className="rounded-2xl bg-canvas p-3">กะ: <b>{st.shift ? `${st.shift.name || st.shift.code}${st.shift.start ? ` ${st.shift.start}–${st.shift.end}` : ""}` : "–"}</b> · {LABEL[st.status] || "–"}</div>
+        {!!dayReasons(v, day).length && <ul className="space-y-1 rounded-2xl bg-sky-50 px-3 py-2.5 text-xs text-navy-800">{dayReasons(v, day).map((t, i) => <li key={i}>• {t}</li>)}</ul>}
         {issue && <div className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 font-semibold ${issue.waiting ? "bg-amber-50 text-amber-800" : "bg-rose-50 text-rose-700"}`}><AlertTriangle size={16} />{issue.waiting ? "ยื่นคำขอแล้ว รออนุมัติ" : `เวลาไม่สมบูรณ์: ${issue.label}`}</div>}
         {list.length ? list.map((p, i) => (
           <div key={i} className="flex items-center justify-between border-b border-line pb-2"><b className="tabular-nums">{p.t.slice(11)} น.</b><span className="text-xs text-ink-3">{p.src === "app" ? p.dv || "แอพพนักงาน" : p.dv || "เครื่องสแกน"}</span></div>
@@ -167,7 +177,7 @@ export function Attendance(ctx: Ctx) {
   const { me } = ctx;
   const clock = useClock(me);
   const t = today(me, clock.hhmm);
-  const [day, setDay] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null), [cal, setCal] = useState(false);
   const monday = addDays(me.today, -((dow(me.today) + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 
@@ -210,7 +220,7 @@ export function Attendance(ctx: Ctx) {
         </section>
 
         <section className="card p-5">
-          <h2 className="mb-3 font-display font-semibold">สัปดาห์นี้</h2>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-display font-semibold">สัปดาห์นี้</h2><button className="flex items-center gap-1 text-xs font-medium text-brand-600" onClick={() => setCal(true)}><CalendarDays size={14} />ปฏิทินกะของฉัน</button></div>
           <div className="grid grid-cols-7 gap-1 text-center">
             {week.map((d) => {
               const s = dayStatus(me, d).status, on = d === me.today;
@@ -269,6 +279,7 @@ export function Attendance(ctx: Ctx) {
         </section>
       </main>
 
+      {cal && <ShiftCalendar ctx={ctx} onClose={() => setCal(false)} />}
       {day && <DaySheet ctx={ctx} day={day} view={view} onClose={() => setDay(null)} />}
     </>
   );

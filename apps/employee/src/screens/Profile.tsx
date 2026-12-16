@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Building2, CalendarClock, IdCard, KeyRound, LogOut, MapPin, UserCheck } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import { Pencil, Building2, CalendarClock, IdCard, KeyRound, LogOut, MapPin, UserCheck } from "lucide-react";
 import type { Ctx } from "../App";
-import { api, friendly } from "../lib/api";
+import { api, friendly, type ProfileInfo, type ProfileData } from "../lib/api";
+import { STATUS } from "../lib/logic";
 import { dayShift, thDate, initial, siteKinds } from "../lib/logic";
 import { Header, Label, Sheet, useToast } from "../ui";
 
@@ -11,6 +12,21 @@ export function Profile(ctx: Ctx) {
   const { me } = ctx;
   const toast = useToast();
   const [pw, setPw] = useState(false), [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false);
+  const [pi, setPi] = useState<ProfileInfo | null | false>(null), [edit, setEdit] = useState(false), [f, setF] = useState<ProfileData | null>(null);
+  const loadPi = () => api.profile().then(setPi).catch(() => setPi(false));   // ยังไม่เปิดใช้ฟังก์ชันนี้ในฐานข้อมูล → ซ่อนส่วนนี้
+  useEffect(() => { loadPi(); }, []);
+  const FIELDS: [keyof ProfileData, string, string?][] = [["phone", "เบอร์โทร"], ["currentAddress", "ที่อยู่ปัจจุบัน"], ["emergencyName", "ผู้ติดต่อฉุกเฉิน (ชื่อ)"], ["emergencyPhone", "ผู้ติดต่อฉุกเฉิน (เบอร์)"], ["emergencyRelation", "ความสัมพันธ์"], ["bank", "ธนาคาร (รับเงินเดือน)"], ["acct", "เลขที่บัญชี"]];
+  const pending = pi ? pi.requests.find((r) => r.status === "PENDING") : undefined;
+  const sendPi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pi || !f) return;
+    const diff: Partial<ProfileData> = {};
+    FIELDS.forEach(([k]) => { if ((f[k] || "").trim() !== (pi.cur[k] || "")) diff[k] = f[k].trim(); });
+    if (!Object.keys(diff).length) return toast("ยังไม่ได้แก้ไขข้อมูล", "bad");
+    setBusy(true);
+    try { await api.profileRequest(diff); toast("ส่งคำขอแล้ว — มีผลเมื่อฝ่ายบุคคลอนุมัติ"); setEdit(false); await loadPi(); } catch (x) { toast(friendly(x), "bad"); }
+    setBusy(false);
+  };
   const sh = me.shifts.find((x) => x.code === me.emp?.shift) ?? dayShift(me, me.today);
   const rows: [typeof IdCard, string, string][] = [
     [IdCard, "รหัสพนักงาน", me.code],
@@ -51,12 +67,40 @@ export function Profile(ctx: Ctx) {
             <div key={k} className="flex items-start gap-3 py-3"><I size={18} className="mt-0.5 shrink-0 text-ink-3" /><div className="min-w-0"><div className="text-xs text-ink-3">{k}</div><div className="text-sm">{v}</div></div></div>
           ))}
         </section>
+        {pi && (
+          <section className="card px-5 py-4">
+            <div className="flex items-center justify-between"><div className="font-display text-base font-semibold text-navy-900">ข้อมูลส่วนตัว</div>
+              <button className="flex items-center gap-1 text-xs font-medium text-brand-600 disabled:opacity-40" disabled={!!pending} onClick={() => { setF({ ...pi.cur }); setEdit(true); }}><Pencil size={14} />ขอแก้ไข</button></div>
+            <dl className="mt-2 grid grid-cols-[7.5rem_1fr] gap-y-1.5 text-sm">
+              {FIELDS.map(([k, l]) => <Fragment key={k}><dt className="text-ink-3">{l}</dt><dd className="break-words">{(k === "acct" && pi.cur.acct ? pi.cur.acct.replace(/\d(?=[\d-]{4})/g, "•") : pi.cur[k]) || "–"}</dd></Fragment>)}
+            </dl>
+            {pi.requests.slice(0, 2).map((r) => (
+              <div key={r.id} className="mt-3 rounded-2xl bg-canvas px-3 py-2 text-xs">
+                <span className={`mr-2 rounded-full px-2 py-0.5 font-semibold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+                ขอแก้ {Object.keys(r.data).map((k) => FIELDS.find((x) => x[0] === k)?.[1]).join(", ")}{r.note ? ` · “${r.note}”` : ""}
+              </div>
+            ))}
+          </section>
+        )}
         <p className="px-1 text-xs text-ink-3">ข้อมูลไม่ถูกต้อง? แจ้งฝ่ายบุคคลเพื่อแก้ในฐานข้อมูลพนักงาน</p>
         <section className="card divide-y divide-line px-5">
           <button className="flex w-full items-center gap-3 py-3.5 text-sm font-medium" onClick={() => setPw(true)}><KeyRound size={18} className="text-ink-3" />เปลี่ยนรหัสผ่าน</button>
           <button className="flex w-full items-center gap-3 py-3.5 text-sm font-medium text-rose-600" onClick={ctx.logout}><LogOut size={18} />ออกจากระบบ</button>
         </section>
       </main>
+      {edit && f && (
+        <Sheet title="ขอแก้ไขข้อมูลส่วนตัว" onClose={() => setEdit(false)}>
+          <form onSubmit={sendPi} className="space-y-3 pb-4">
+            <p className="rounded-2xl bg-sky-50 px-3 py-2 text-xs text-navy-800">การแก้ไขจะมีผลหลังฝ่ายบุคคลตรวจและอนุมัติ</p>
+            {FIELDS.map(([k, l]) => (
+              <label key={k} className="block"><Label>{l}</Label>
+                {k === "currentAddress" ? <textarea className="field min-h-20" maxLength={300} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+                  : <input className="field" maxLength={60} inputMode={k === "phone" || k === "emergencyPhone" || k === "acct" ? "tel" : "text"} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</label>
+            ))}
+            <button className="btn btn-primary w-full" disabled={busy}>{busy ? "กำลังส่ง…" : "ส่งคำขอ"}</button>
+          </form>
+        </Sheet>
+      )}
       {pw && (
         <Sheet title="เปลี่ยนรหัสผ่าน" onClose={() => setPw(false)}>
           <form onSubmit={change} className="space-y-4 pb-4">

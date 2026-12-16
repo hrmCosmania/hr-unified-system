@@ -305,3 +305,44 @@ export const bahtText = (amount: number | string): string => {
   t += st ? readInt(st) + "สตางค์" : "ถ้วน";
   return (neg ? "ลบ" : "") + t;
 };
+
+/* ---------- เหตุผลรายวัน (หน้าประวัติ) ---------- */
+/** อธิบายว่าวันนี้ทำไมสถานะเป็นแบบนี้ — ตัวเลขเงินที่หักจริงคิดตอนปิดรอบเงินเดือน */
+export function dayReasons(me: Me, d: string): string[] {
+  const out: string[] = [];
+  const st = dayStatus(me, d), sh = st.shift, io = dayTimes(me, d);
+  const lv = me.requests.find((r) => r.kind === "LEAVE" && r.status === "APPROVED" && r.date <= d && (r.dateTo || r.date) >= d);
+  if (lv) out.push(`ลา: ${me.leaveTypes.find((t) => t.code === lv.leaveType)?.name || "ลา"}${lv.part === "AM" ? " (ครึ่งเช้า)" : lv.part === "PM" ? " (ครึ่งบ่าย)" : lv.part === "HOUR" ? ` (${lv.lvStart}–${lv.lvEnd} น.)` : ""} — อนุมัติแล้ว`);
+  if (st.status === "off") { out.push(sh ? `วันหยุดตามตารางกะ (${sh.name || sh.code})` : "ไม่ใช่วันทำงาน"); return out; }
+  if (st.status === "leave" || st.status === "future") return out;
+  if (st.status === "absent") out.push("ไม่มีเวลาสแกนและไม่มีใบลา/คำขอแก้เวลา — ระบบนับเป็นขาดงาน");
+  if (st.status === "pending") out.push("ยื่นคำขอแก้เวลาแล้ว รออนุมัติ — ยังไม่คิดเป็นขาดงานจนกว่าจะพิจารณา");
+  if (st.status === "late") out.push(`เข้างาน ${io.in} น. สายกว่ากะ ${st.lateMin} นาที (กะเริ่ม ${sh?.start}${sh?.grace ? `, ผ่อนผัน ${sh.grace} นาที` : ""}) — คิดเป็นมาสาย`);
+  if (st.status === "ontime" && io.in) out.push(`เข้างาน ${io.in} น. ตรงเวลา`);
+  if (io.in && !io.out && d < me.today && !(sh?.start && sh.end && sh.end <= sh.start)) out.push("ไม่มีเวลาออก (ลืมสแกนออก) — ยื่นขอแก้เวลาก่อนปิดรอบ ไม่เช่นนั้นอาจถูกหักตามกติกาของบริษัท");
+  if (io.out && sh?.end && !(sh.end <= (sh.start || "")) && tmin(io.out) < tmin(sh.end)) out.push(`ออกงาน ${io.out} น. ก่อนเวลาเลิกกะ ${tmin(sh.end) - tmin(io.out)} นาที (กะเลิก ${sh.end})`);
+  const ot = me.requests.filter((r) => r.kind === "OT" && r.date === d && r.status === "APPROVED");
+  for (const r of ot) out.push(`OT อนุมัติแล้ว ${r.otStart?.slice(11)}–${r.otEnd?.slice(11)} น.`);
+  return out;
+}
+
+/* ---------- การแจ้งเตือนในแอพ (คำนวณจากข้อมูลที่โหลดมา ไม่ต้องมีตารางใหม่) ---------- */
+export interface Note { id: string; at: string; tone: "ok" | "bad" | "info"; title: string; body: string; go: "leave" | "approve" | "time" | "pay" }
+export function buildNotes(me: Me, nowMs = Date.now()): Note[] {
+  const out: Note[] = [];
+  for (const r of me.requests) {
+    if (!r.decidedAt || (r.status !== "APPROVED" && r.status !== "REJECTED")) continue;
+    if (nowMs - new Date(r.decidedAt).getTime() > 14 * 86400000) continue;
+    const ok = r.status === "APPROVED";
+    out.push({ id: `req:${r.id}:${r.status}`, at: r.decidedAt, tone: ok ? "ok" : "bad", go: "leave",
+      title: `${reqTitle(r, me.leaveTypes)}${ok ? " ได้รับอนุมัติ" : " ไม่ได้รับอนุมัติ"}`,
+      body: `${reqWhen(r, me)}${r.decidedBy ? ` · โดย ${r.decidedBy}` : ""}${r.decideNote ? ` · “${r.decideNote}”` : ""}` });
+  }
+  if (me.pendingApprovals > 0) out.push({ id: `appr:${me.pendingApprovals}:${me.today}`, at: me.now, tone: "info", go: "approve", title: `มีคำขอรออนุมัติ ${me.pendingApprovals} รายการ`, body: "คำขอของลูกทีมรอการพิจารณา" });
+  /* เวลาไม่สมบูรณ์ 7 วันที่ผ่านมา (เฉพาะวันที่แก้ได้) */
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(me.today, -i), is = dayIssue(me, d);
+    if (is && !is.waiting && !lockedOn(me, d)) out.push({ id: `issue:${d}`, at: d + "T23:59:00", tone: "bad", go: "time", title: `${thDate(d, false)} ${is.label}`, body: "แตะเพื่อยื่นขอแก้ไขเวลา ก่อนปิดรอบเงินเดือน" });
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}

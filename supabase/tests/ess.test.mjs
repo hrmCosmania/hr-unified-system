@@ -61,6 +61,17 @@ await pg.exec(read('supabase/migrations/20261214000800_ess_payslip_tax.sql'));
 await pg.exec(read('supabase/migrations/20261214000900_ess_payslip_company.sql'));
 await pg.exec(read('supabase/migrations/20261214001000_ess_punch_quality.sql'));
 await pg.exec(read('supabase/migrations/20261215000100_ess_punch_locked_period.sql'));
+await pg.exec(`alter table public.hr_db add column updated_at timestamptz not null default now();
+  create function public.appr_is_admin() returns boolean language sql stable as $$ select auth.uid() = '00000000-0000-0000-0000-000000000002'::uuid $$;`);
+await pg.exec(`create schema pm;   -- ตารางผู้ประเมินประจำปีของ GrowTogether (ว่าง = ใช้ parentId/approvers ตามเดิม)
+  create table pm.employees (id int primary key, employee_code text);
+  create table pm.performance_plans (id int primary key, employee_id int, cycle_id int);
+  create table pm.annual_people (plan_id int, evaluator_id int);
+  create function pm.annual_cycle() returns int language sql as $$ select 1 $$;`);
+await pg.exec(read('supabase/migrations/20261215000300_ess_approvers_from_annual.sql'));
+await pg.exec(read('supabase/migrations/20261216000100_ess_punch_offline.sql'));
+await pg.exec(read('supabase/migrations/20261216000200_ess_profile_and_pw_requests.sql'));
+await pg.exec(read('supabase/migrations/20261216000300_ess_holidays_company.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -366,6 +377,73 @@ ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ไม่พ�
 
   await as(UN);
   ok((await fails('select public.ess_punch(18.7880, 98.9850, 20)')).includes('เปลี่ยนรหัสผ่าน'), 'anywhere: must change password first');
+}
+
+/* ---------- ส่งย้อน (ออฟไลน์) / ขอแก้ข้อมูลส่วนตัว / ลืมรหัสผ่าน ---------- */
+{
+  const bkk = async (min) => (await pg.query(`select to_char(now() at time zone 'Asia/Bangkok' + ($1 || ' minutes')::interval, 'YYYY-MM-DD HH24:MI') t`, [String(min)])).rows[0].t;
+  await pg.query(`update public.plfl_doc set data = jsonb_set(data, '{settings,sites}', '[{"name":"สำนักงาน","lat":13.7563,"lng":100.5018,"radius":200}]') where key='config'`);
+  await pg.query(`update public.plfl_doc set data = jsonb_set(data, '{settings}', (data->'settings') - 'punchAnywhereEmp' - 'punchSelfie') where key='config'`);
+  await put('period:' + today.slice(0, 7), { stamps: {}, locked: false });
+  await pg.exec(`update public.plfl_doc set data='[]' where key like 'punches:%'`);
+  await as(U1);
+  const at = await bkk(-90);
+  let r = await j('select public.ess_punch(13.7570, 100.5020, 15, null, $1)'.replace('$1', `'${at}'`));
+  ok(r.ok && r.t === at, 'offline: backfill keeps client time ' + JSON.stringify(r));
+  const rec = (await doc('punches:' + at.slice(0, 7))).data.find((x) => x.t === at);
+  ok(rec && rec.late === true && /ส่งย้อน/.test(rec.dv) && rec.rcv, 'offline: row marked late + rcv');
+  r = await j('select public.ess_punch(13.7570, 100.5020, 15, null, $1)'.replace('$1', `'${at}'`));
+  ok(r.duplicate, 'offline: resend is duplicate');
+  ok((await fails('select public.ess_punch(13.7570, 100.5020, 15, null, $1)'.replace('$1', `'${await bkk(30)}'`))).includes('อนาคต'), 'offline: future refused');
+  ok((await fails('select public.ess_punch(13.7570, 100.5020, 15, null, $1)'.replace('$1', `'${await bkk(-60 * 30)}'`))).includes('24 ชั่วโมง'), 'offline: >24h refused');
+  ok((await fails(`select public.ess_punch(13.7570, 100.5020, 15, null, 'abc')`)).includes('รูปแบบ'), 'offline: bad format');
+  r = await j('select public.ess_punch(13.7600, 100.5018, 10, null, $1)'.replace('$1', `'${await bkk(-80)}'`));
+  ok(r.outside, 'offline: still geofenced');
+
+  /* ขอแก้ข้อมูลส่วนตัว */
+  await put('pay_profiles', { E1: { bank: 'KBANK', acct: '1234567890' } });
+  const g = await j('select public.ess_profile_get()');
+  ok(g.cur.acct === '1234567890' && g.cur.phone === '', 'profile: current values');
+  ok((await fails(`select public.ess_profile_request('{"phone":"abc"}')`)).includes('เบอร์'), 'profile: bad phone');
+  ok((await fails(`select public.ess_profile_request('{"salary":"1"}')`)).includes('ไม่รองรับ'), 'profile: unknown field refused');
+  ok((await fails(`select public.ess_profile_request('{"acct":"1234567890"}')`)).includes('ไม่มีข้อมูลที่เปลี่ยน'), 'profile: no change refused');
+  const q = await j(`select public.ess_profile_request('{"phone":"081-234-5678","acct":"9876543210","emergencyName":"ญาติ"}')`);
+  ok(q.ok, 'profile: request created');
+  ok((await fails('select public.ess_profile_list()')).includes('เฉพาะ HR'), 'profile: employee cannot list');
+  await as(UM);
+  const lst = await j('select public.ess_profile_list()');
+  ok(lst.length === 1 && lst[0].old.acct === '1234567890' && lst[0].data.acct === '9876543210', 'profile: HR sees diff');
+  const d = await j('select public.ess_profile_decide($1, true, null)', [q.id]);
+  ok(d.ok, 'profile: approved ' + JSON.stringify(d));
+  const emp = (await pg.query(`select x from public.hr_db d, jsonb_array_elements(d.data->'employees') x where x->>'empCode'='T001'`)).rows[0].x;
+  ok(emp.phone === '081-234-5678' && emp.emergencyName === 'ญาติ' && emp.fullName, 'profile: hr_db updated, other fields kept');
+  ok((await doc('pay_profiles')).data.E1.acct === '9876543210' && (await doc('pay_profiles')).data.E1.bank === 'KBANK', 'profile: pay profile updated');
+  ok((await j('select public.ess_profile_decide($1, true, null)', [q.id])).conflict, 'profile: decided twice -> conflict');
+  await as(U1);
+  const q2 = await j(`select public.ess_profile_request('{"phone":"0999999999"}')`);
+  const q3 = await j(`select public.ess_profile_request('{"phone":"0888888888"}')`);
+  ok((await pg.query(`select status from public.ess_profile_requests where id=$1`, [q2.id])).rows[0].status === 'CANCELLED', 'profile: newer request replaces pending');
+  await as(UM);
+  await j('select public.ess_profile_decide($1, false, $2)', [q3.id, 'ไม่ตรงเอกสาร']);
+  ok((await pg.query(`select status, note from public.ess_profile_requests where id=$1`, [q3.id])).rows[0].status === 'REJECTED', 'profile: rejected');
+
+  /* วันหยุดเฉพาะบริษัท */
+  await pg.query(`update public.plfl_doc set data = jsonb_set(data, '{holidays}', '[{"date":"2026-12-31","name":"ทั่วไป"},{"date":"2026-10-31","name":"เฉพาะ CMN","co":"CMN"},{"date":"2026-10-30","name":"เฉพาะ CIL","co":"CIL"}]') where key='config'`);
+  await pg.query(`update public.plfl_doc set data = jsonb_set(data, '{E1,company}', '"CMN"') where key='employees'`);
+  await as(U1);
+  const hm = await j('select public.ess_me()');
+  ok(hm.holidays.length === 2 && hm.holidays.some((h) => h.name === 'เฉพาะ CMN') && !hm.holidays.some((h) => h.name === 'เฉพาะ CIL') && !hm.holidays.some((h) => 'co' in h), 'holidays: company filter ' + JSON.stringify(hm.holidays));
+
+  /* ลืมรหัสผ่าน */
+  await as('');
+  ok((await j(`select public.ess_forgot_password('T001')`)).ok && (await j(`select public.ess_forgot_password('NOPE9')`)).ok, 'forgot: same answer for known/unknown');
+  await as(UM);
+  const pw = await j('select public.ess_pw_requests_list()');
+  ok(pw.length === 1 && pw[0].code === 'T001' && pw[0].name === 'พนักงาน ทดสอบ', 'forgot: only real accounts listed');
+  await as(U1);
+  ok((await fails('select public.ess_pw_requests_list()')).includes('เฉพาะ HR'), 'forgot: employee cannot list');
+  await as(UM);
+  ok((await j(`select public.ess_pw_requests_done(array['t001'])`)) === 1 && (await j('select public.ess_pw_requests_list()')).length === 0, 'forgot: closed');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

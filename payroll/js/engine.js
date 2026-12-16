@@ -117,12 +117,18 @@
         if (/^\d+$/.test(k)) byCode[String(+k)] = e.id;
       });
     });
-    const hol = {};
-    s.holidays.forEach((h) => (hol[h.date] = h.name));
+    /* วันหยุด: ไม่ระบุ co = ทุกบริษัท · มี co (เช่น 'CMN') = เฉพาะพนักงานบริษัทนั้น (ix.holCo[วัน][บริษัท] = ชื่อ) */
+    const hol = {}, holCo = {};
+    s.holidays.forEach((h) => {
+      if (h.co) ((holCo[h.date] = holCo[h.date] || {})[h.co] = h.name);
+      else hol[h.date] = h.name;
+    });
     const leaveTypes = {};
     s.leaveTypes.forEach((l) => (leaveTypes[l.code] = l));
-    return { shifts, emps, byCode, hol, leaveTypes };
+    return { shifts, emps, byCode, hol, holCo, leaveTypes };
   };
+  /* ชื่อวันหยุดของวัน d สำหรับพนักงานคนนี้ (วันหยุดทุกบริษัท หรือเฉพาะบริษัทของเขา) · ไม่ใช่วันหยุด = '' */
+  E.holName = (ix, emp, d) => ix.hol[d] || (emp && emp.company && ix.holCo && ix.holCo[d] && ix.holCo[d][emp.company]) || '';
   E.resolveCode = (ix, c) => {
     const k = U.normCode(c);
     return ix.byCode[k] || (/^\d+$/.test(k) ? ix.byCode[String(+k)] : null) || null;
@@ -162,7 +168,7 @@
   /* ---------------- ประกาศกะตามรูปแบบ ---------------- */
   E.isPC = (p) => /^PC[1-5]$/.test(p || '');
   E.patternCode = (ix, emp, d, pattern) => {
-    if (ix.hol[d] && ix.shifts.HOL) return 'HOL';
+    if (E.holName(ix, emp, d) && ix.shifts.HOL) return 'HOL';
     const dw = U.dow(d);
     const p = pattern || emp.pattern || 'SIX';
     const work = ix.shifts[emp.shift] ? emp.shift : Object.keys(ix.shifts).find((c) => (ix.shifts[c].type || 'WORK') === 'WORK');

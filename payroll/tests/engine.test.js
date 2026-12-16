@@ -280,6 +280,15 @@ t('แก้กะ+เวลาที่หน้าไม่สมบูรณ�
   const after = st.periods[pk].calc.find((r) => r.e === row.e && r.d === row.d);
   assert.ok(!after.inc && after.out != null);
 });
+t('วันหยุดเฉพาะบริษัท', () => {
+  const s = Seed.base();
+  s.holidays = [{ date: '2026-10-30', name: 'ทุกบริษัท' }, { date: '2026-10-31', name: 'เฉพาะ CMN', co: 'CMN' }];
+  const ix = E.idx(s);
+  assert.strictEqual(E.holName(ix, { company: 'CMN' }, '2026-10-31'), 'เฉพาะ CMN');
+  assert.strictEqual(E.holName(ix, { company: 'CIL' }, '2026-10-31'), '');
+  assert.strictEqual(E.holName(ix, { company: 'CIL' }, '2026-10-30'), 'ทุกบริษัท');
+  assert.strictEqual(E.holName(ix, null, '2026-10-31'), '');
+});
 const size = JSON.stringify(demo).length;
 console.log(`     state size ${(size / 1024).toFixed(0)} KB, seed ${ms} ms`);
 console.log(`\n${pass} passed`);
