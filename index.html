@@ -13,6 +13,7 @@ try{if(localStorage.getItem("sb-zkqewnwulnugbhndtnkr-auth-token"))document.docum
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&amp;family=Prompt:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>window.supabase||document.write('<script src="/vendor/supabase-js-2.120.1.umd.js"><\/script>')</script>
 <script src="/namecard-assets/qrgen.js"></script>
 <script src="/namecard-assets/cardbg.js"></script>
 <script src="/namecard-assets/cardbg-cosmania.js"></script>
@@ -504,9 +505,9 @@ html body #authGate#authGate .auth-gate-box{background:rgba(255,255,255,.94)!imp
     <h2 id="agTitle">เข้าสู่ระบบ HR รวมศูนย์</h2>
     <p class="auth-gate-sub" id="agSub">ล็อกอินด้วยอีเมล HR เพื่อเข้าสู่ฐานข้อมูลกลาง</p>
     <div class="ag-pane" data-pane="login">
-    <div class="field ag-field"><label for="authGateEmail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>อีเมล</label><input id="authGateEmail" type="email" autocomplete="username" placeholder="example@company.com"></div>
+    <div class="field ag-field"><label for="authGateEmail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>อีเมล</label><input id="authGateEmail" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="example@company.com"></div>
     <div class="field ag-field"><label for="authGatePassword"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5M12 14.5v2.5"/></svg>รหัสผ่าน</label>
-      <div class="ag-pw"><input id="authGatePassword" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน"><button type="button" class="ag-eye" id="authGateEye" aria-label="แสดงรหัสผ่าน" aria-pressed="false" onclick="var i=document.getElementById('authGatePassword'),h=i.type==='password';i.type=h?'text':'password';this.setAttribute('aria-pressed',h);this.setAttribute('aria-label',h?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');this.classList.toggle('on',h)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div></div>
+      <div class="ag-pw"><input id="authGatePassword" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="กรอกรหัสผ่าน"><button type="button" class="ag-eye" id="authGateEye" aria-label="แสดงรหัสผ่าน" aria-pressed="false" onclick="var i=document.getElementById('authGatePassword'),h=i.type==='password';i.type=h?'text':'password';this.setAttribute('aria-pressed',h);this.setAttribute('aria-label',h?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');this.classList.toggle('on',h)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div></div>
     <div class="ag-row"><label class="ag-check" for="authGateRemember"><input type="checkbox" id="authGateRemember" checked><span class="ag-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>จดจำการเข้าสู่ระบบ</label><button type="button" class="ag-link" onclick="authGateMode('forgot')">ลืมรหัสผ่าน?</button></div>
     </div>
     <div class="ag-pane" data-pane="forgot">
@@ -7248,7 +7249,8 @@ body{background:transparent!important}
           try{ var prev = JSON.parse(localStorage.getItem(DB_KEY + '_ctrescue')||'[]'); var ids = {}; prev.forEach(function(d){ ids[d.id]=1; });
             localStorage.setItem(DB_KEY + '_ctrescue', JSON.stringify(prev.concat(lost.filter(function(d){ return !ids[d.id]; })))); }catch(e){}
         }
-        localStorage.setItem(DB_KEY, JSON.stringify(DB));
+        /* พื้นที่เก็บในเครื่องเต็ม/โหมดส่วนตัวของ Safari ต้องไม่ทำให้เข้าสู่ระบบค้าง (ข้อมูลหลักอยู่บนคลาวด์อยู่แล้ว) */
+        try{ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }catch(e){ console.warn('localStorage เต็ม/ใช้ไม่ได้ — ใช้ข้อมูลในหน่วยความจำ', e); }
         cloudReady = true;
         hideAuthGate();
         refreshAllViews();
@@ -7262,18 +7264,28 @@ body{background:transparent!important}
         setSyncLabel('⚠️ บัญชีนี้ไม่มีสิทธิ์ใช้ฐานข้อมูลกลาง — ข้อมูลที่เห็นเป็นสำเนาในเครื่องนี้เท่านั้น');
         alert('บัญชีนี้ยังไม่มีสิทธิ์ใช้ฐานข้อมูล HR กลาง\nข้อมูลที่เห็นเป็นสำเนาในเครื่องนี้เท่านั้น และจะไม่ถูกบันทึกขึ้นระบบ\n\nให้ผู้ดูแลตั้งสิทธิ์บัญชีนี้เป็น admin หรือ hr ที่ ระบบเงินเดือน › ผู้ใช้');
       }
+    }, function(err){
+      setSyncLabel('ซิงก์ล้มเหลว: ' + ((err && err.message) || 'เชื่อมต่อไม่ได้'));
+      setAuthError('เข้าสู่ระบบแล้ว แต่ดึงข้อมูลไม่สำเร็จ: ' + ((err && err.message) || 'เครือข่ายขัดข้อง') + ' — ลองใหม่อีกครั้ง');
     });
   }
 
   window.authGateLogin = function(){
-    var email = (document.getElementById('authGateEmail')||{}).value || '';
+    /* มือถือมักเติมช่องว่างท้ายอีเมล/ขึ้นต้นด้วยตัวใหญ่ → ตัดช่องว่างและแปลงเป็นตัวพิมพ์เล็กก่อนส่ง */
+    var email = ((document.getElementById('authGateEmail')||{}).value || '').trim().toLowerCase();
     var password = (document.getElementById('authGatePassword')||{}).value || '';
-    setAuthError(''); setAuthStatus('กำลังเข้าสู่ระบบ...');
+    setAuthError('');
+    if(!email || !password){ setAuthError('กรุณากรอกอีเมลและรหัสผ่าน'); return; }
+    if(!supabaseClient || !supabaseClient.auth){ setAuthError('โหลดระบบเข้าสู่ระบบไม่สำเร็จ (เครือข่ายอาจบล็อกไฟล์) — ลองรีเฟรชหน้า หรือสลับระหว่าง Wi-Fi กับเน็ตมือถือ'); return; }
+    setAuthStatus('กำลังเข้าสู่ระบบ...');
     supabaseClient.auth.signInWithPassword({email:email, password:password}).then(function(res){
       setAuthStatus('');
       if(res.error){ setAuthError('เข้าสู่ระบบไม่สำเร็จ: ' + res.error.message); return; }
-      authGateRememberApply();
+      try{ authGateRememberApply(); }catch(e){}
       onAuthenticated();
+    }, function(err){
+      setAuthStatus('');
+      setAuthError('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: ' + ((err && err.message) || 'ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'));
     });
   };
 
@@ -7321,6 +7333,7 @@ body{background:transparent!important}
   });
 
   document.getElementById('authGatePassword').addEventListener('keydown', function(e){ if(e.key==='Enter') authGateLogin(); });
+  document.getElementById('authGateEmail').addEventListener('keydown', function(e){ if(e.key==='Enter'){ var pw=document.getElementById('authGatePassword'); if(pw && !pw.value) pw.focus(); else authGateLogin(); } });
 
   /* ---------- ลืมรหัสผ่าน (Supabase: ส่งลิงก์ทางอีเมล → เปิดลิงก์ → ตั้งรหัสผ่านใหม่) ---------- */
   var AG_TEXT = {
