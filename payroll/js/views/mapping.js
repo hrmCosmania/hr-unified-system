@@ -173,6 +173,9 @@
           ${r.adjs.length || r.leaves.length ? `<span>คำขอที่อนุมัติแล้ว</span><span>${reqPills(r, ix)}</span>` : ''}</div>
           <h4 style="margin:16px 0 8px;font-size:13.5px">เวลาสแกนทั้งหมดในช่วงของวันนี้ (${r.p.length})</h4>
           ${r.p.length ? `<div class="row">${r.p.map((m) => UI.pill(U.fmtDT(U.tstr(m)), m === r.in || m === r.out ? 'brand' : 'off')).join('')}</div>` : '<div class="muted">ไม่มี</div>'}
+          ${!Store.isLocked() ? `<div style="margin-top:16px;padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:10px"><div style="font-size:13px;margin-bottom:8px"><b>แก้กะของวันนี้</b> <span class="muted">· เวลาไม่ตรงกับกะ? เลือกกะที่ถูกต้องแล้วระบบจับคู่เวลาใหม่ให้ทันที</span></div>
+            <div class="row"><select class="input" data-shift>${r.code ? '' : '<option value="">— ไม่มีกะ —</option>'}${Store.s.shifts.map((c) => `<option value="${esc(c.code)}" ${r.code === c.code ? 'selected' : ''}>${esc(c.code)} · ${esc(c.name)}${c.start ? ` (${esc(c.start)}–${esc(c.end)})` : ''}</option>`).join('')}</select>
+            <button class="btn primary sm" data-saveshift>${UI.icon('check', 15)} บันทึกกะ</button></div></div>` : ''}
           ${(r.type === 'WORK' || r.in != null || r.out != null) && !Store.isLocked()
             ? r.type === 'WORK' && r.in == null && r.out == null && !r.leaves.length
               ? `<div style="margin-top:16px"><div class="muted" style="font-size:12.5px;margin-bottom:8px">วันนี้ไม่มีเวลาเข้า-ออกเลย เลือกว่าจะทำอะไร (ถ้าเป็นการขาดงานจริงไม่ต้องทำอะไร)</div>
@@ -182,6 +185,20 @@
         footer: `<button class="btn" data-close>ปิด</button><button class="btn" data-tc>${UI.icon('calendar', 15)} บัตรลงเวลาทั้งเดือน</button>`,
       });
       m.el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-saveshift]')) {
+          const code = m.el.querySelector('[data-shift]').value;
+          if (!code || code === r.code) return UI.toast('เลือกกะที่ต้องการเปลี่ยน', 'warn');
+          if (!Store.guard([r.d])) return;
+          const s = Store.s, pk = Store.pk, P = Store.P();
+          const clean = P.publishedSeq > 0 && !E.pipeline(s, pk).rosterDirty;
+          s.roster[r.e + '|' + r.d] = code;
+          Store.touch('roster', [r.d]);
+          if (clean && P.stamps && P.stamps.roster) P.publishedSeq = P.stamps.roster;
+          Store.commit('แก้กะรายวัน', `${emp.code} ${r.d} ${r.code || '-'} → ${code}`);
+          m.close();
+          this.run();
+          return;
+        }
         if (e.target.closest('[data-fix]')) {
           m.close();
           PL.Forms.request('ADJ', { e: r.e, date: r.d, inT: r.in != null ? U.clock(r.in) : '', outT: r.out != null ? U.clock(r.out) : '', approveNow: true });
