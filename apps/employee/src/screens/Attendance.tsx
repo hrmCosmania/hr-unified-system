@@ -170,7 +170,7 @@ export function PunchCard(ctx: Ctx & { compact?: boolean }) {
   );
 }
 
-const DOT: Record<string, string> = { ontime: "bg-leaf-500", late: "bg-amber-500", absent: "bg-rose-500", leave: "bg-violet-500", off: "bg-slate-300", future: "bg-transparent ring-1 ring-line", "nopunch-today": "bg-brand-500", pending: "bg-amber-300" };
+const DOT: Record<string, string> = { ontime: "bg-leaf-500", late: "bg-amber-500", absent: "bg-rose-500", leave: "bg-violet-500", off: "bg-sky-400", future: "bg-transparent ring-1 ring-line", "nopunch-today": "bg-brand-500", pending: "bg-amber-300" };
 const LABEL: Record<string, string> = { ontime: "ตรงเวลา", late: "สาย", absent: "ไม่พบเวลาเข้า", leave: "ลา", off: "วันหยุด", future: "", "nopunch-today": "ยังไม่ลงเวลา", pending: "รอแก้เวลา" };
 
 export function Attendance(ctx: Ctx) {
@@ -228,9 +228,9 @@ export function Attendance(ctx: Ctx) {
             {week.map((d) => {
               const s = dayStatus(me, d).status, on = d === me.today;
               return (
-                <button key={d} onClick={() => d <= me.today && setDay(d)} className={`rounded-2xl py-2 ${on ? "bg-brand-600 text-white" : "hover:bg-canvas"}`}>
-                  <div className={`text-[11px] ${on ? "text-white/80" : "text-ink-3"}`}>{TH_DOW_S[dow(d)]}</div>
-                  <div className="font-semibold">{+d.slice(8)}</div>
+                <button key={d} onClick={() => d <= me.today && setDay(d)} className={`rounded-2xl py-2 ${on ? "bg-brand-600 text-white" : s === "off" ? "bg-sky-50 hover:bg-sky-100" : "hover:bg-canvas"}`}>
+                  <div className={`text-[11px] ${on ? "text-white/80" : s === "off" ? "text-sky-700" : "text-ink-3"}`}>{TH_DOW_S[dow(d)]}</div>
+                  <div className={`font-semibold ${!on && s === "off" ? "text-sky-700" : ""}`}>{+d.slice(8)}</div>
                   <div className={`mx-auto mt-1 h-1.5 w-1.5 rounded-full ${on ? "bg-white" : DOT[s]}`} />
                 </button>
               );
@@ -266,8 +266,8 @@ export function Attendance(ctx: Ctx) {
               const st = dayStatus(view, d), io = dayTimes(view, d), issue = dayIssue(view, d);
               return (
                 <li key={d}>
-                  <button className={`flex w-full items-center gap-3 py-2.5 text-left ${issue && !issue.waiting ? "-mx-2 rounded-xl bg-rose-50 px-2" : ""}`} style={issue && !issue.waiting ? { width: "calc(100% + 1rem)" } : undefined} onClick={() => setDay(d)}>
-                    <div className="w-12 shrink-0 text-center"><div className="text-[11px] text-ink-3">{TH_DOW_S[dow(d)]}</div><div className="font-semibold">{+d.slice(8)}</div><div className="text-[10px] text-ink-3">{TH_MONTH[+d.slice(5, 7) - 1]}</div></div>
+                  <button className={`flex w-full items-center gap-3 py-2.5 text-left ${issue && !issue.waiting ? "-mx-2 rounded-xl bg-rose-50 px-2" : st.status === "off" ? "-mx-2 rounded-xl border-l-4 border-sky-400 bg-sky-50 px-2" : ""}`} style={(issue && !issue.waiting) || st.status === "off" ? { width: "calc(100% + 1rem)" } : undefined} onClick={() => setDay(d)}>
+                    <div className="w-12 shrink-0 text-center"><div className={`text-[11px] ${st.status === "off" ? "text-sky-700" : "text-ink-3"}`}>{TH_DOW_S[dow(d)]}</div><div className={`font-semibold ${st.status === "off" ? "text-sky-700" : ""}`}>{+d.slice(8)}</div><div className="text-[10px] text-ink-3">{TH_MONTH[+d.slice(5, 7) - 1]}</div></div>
                     <div className="flex-1">
                       <div className="flex gap-4 text-sm tabular-nums">
                         <span className="inline-flex items-center gap-1"><LogIn size={14} className="text-leaf-600" />{io.in ?? "--:--"}</span>
@@ -276,7 +276,7 @@ export function Attendance(ctx: Ctx) {
                       {st.shift && <div className="mt-0.5 text-[11px] text-ink-3">กะ {st.shift.name || st.shift.code}{st.shift.start ? ` ${st.shift.start}–${st.shift.end}` : ""}</div>}
                     </div>
                     {issue ? <span className={`text-right text-xs font-semibold ${issue.waiting ? "text-amber-600" : "text-rose-600"}`}>{issue.label}{!issue.waiting && <span className="block text-[10px] font-normal">แตะเพื่อแก้/ลา</span>}</span>
-                      : <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{st.status === "off" ? (holName(d) ? `วันหยุด · ${holName(d)}` : "วันหยุด") : LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}{st.status === "off" && io.in && <b className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700">ทำงานวันหยุด</b>}</span>}
+                      : <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{st.status === "off" ? <b className="text-sky-700">{holName(d) ? `วันหยุด · ${holName(d)}` : "วันหยุด"}</b> : LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}{st.status === "off" && io.in && <b className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700">ทำงานวันหยุด</b>}</span>}
                   </button>
                 </li>
               );
