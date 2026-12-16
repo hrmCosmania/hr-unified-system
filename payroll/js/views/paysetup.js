@@ -193,6 +193,16 @@
       });
     },
     empForm(emp) {
+      const loanRow = (l, i) => `<div class="form-grid g3" data-loan="${i}" style="padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px">
+        <label class="field"><span class="lbl">ประเภท</span><select class="input" data-lf="type"><option value="LOAN" ${l.type !== 'STU' ? 'selected' : ''}>เงินกู้สวัสดิการ</option><option value="STU" ${l.type === 'STU' ? 'selected' : ''}>กยศ.</option></select></label>
+        <label class="field"><span class="lbl">ชื่อ/อ้างอิง</span><input class="input" data-lf="name" value="${esc(l.name || '')}"></label>
+        <label class="field"><span class="lbl">ยอดเงินกู้ทั้งหมด</span><input class="input" type="number" min="0" step="any" data-lf="principal" value="${esc(l.principal || 0)}"></label>
+        <label class="field"><span class="lbl">หักงวดละ</span><input class="input" type="number" min="0" step="any" data-lf="perPeriod" value="${esc(l.perPeriod || 0)}"></label>
+        <label class="field"><span class="lbl">เริ่มหักงวด</span><input class="input" type="month" data-lf="from" value="${esc(l.from || Store.pk)}"></label>
+        <label class="field"><span class="lbl">หักไปแล้วก่อนใช้ระบบ</span><input class="input" type="number" min="0" step="any" data-lf="paid0" value="${esc(l.paid0 || 0)}"></label>
+        <label class="check"><input type="checkbox" data-lf="stopped" ${l.stopped ? 'checked' : ''}> หยุดหักชั่วคราว</label>
+        <button type="button" class="btn sm" data-delloan="${i}">${UI.icon('trash', 15)} ลบ</button>
+        <span class="hint">${l.id ? `หักแล้ว ${U.num(PL.Payroll.loanState(Store.s, Store.pk, emp, l).paid, 2)} · คงเหลือ ${U.num(PL.Payroll.loanState(Store.s, Store.pk, emp, l).left, 2)}` : 'รายการใหม่'}</span></div>`;
       const s = Store.s, p = Object.assign(Pay.profile(), emp.pay);
       const recurItems = s.pay.items.filter((x) => x.mode === 'RECUR');
       const num = (name, label, val, hint = '') => `<label class="field"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="any" name="${name}" value="${esc(val || 0)}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
@@ -211,6 +221,9 @@
           ${emp.start || emp.end ? `<div class="hint" style="margin:-4px 0 8px">${emp.start ? `เริ่มงาน ${U.fmtDate(emp.start)}` : ''}${emp.end ? ` · ทำงานวันสุดท้าย ${U.fmtDate(emp.end)}` : ''} (แก้ที่ ตั้งค่า > พนักงาน)</div>` : ''}
           <div class="form-sec">เงินได้ / เงินหักประจำทุกเดือน</div><div class="form-grid g3">
             ${recurItems.map((it) => num('r_' + it.code, `${esc(it.name)} ${it.kind === 'DED' ? '<span class="muted">(หัก)</span>' : ''}`, (p.recur || {})[it.code])).join('')}</div>
+          <div class="form-sec">เงินกู้ / กยศ. (หักงวดละเท่ากันจนครบ แล้วหยุดเอง)</div>
+          <div data-loans>${(p.loans || []).map((l, i) => loanRow(l, i)).join('')}</div>
+          <div class="row" style="margin:-2px 0 10px"><button type="button" class="btn sm" data-addloan>${UI.icon('plus', 15)} เพิ่มเงินกู้ / กยศ.</button><span class="hint">คงเหลือคำนวณจากยอดที่หักในงวดที่ปิดแล้ว · ถ้าผ่อนมาก่อนใช้ระบบ ใส่ "หักไปแล้ว"</span></div>
           <div class="form-sec">ภาษีและค่าลดหย่อน</div><div class="form-grid g3">
             <label class="field"><span class="lbl">เลขประจำตัวผู้เสียภาษี (13 หลัก)</span><input class="input" name="taxId" maxlength="17" value="${esc(p.taxId)}"></label>
             ${num('children', 'บุตร (คน)', p.children, '30,000 บาท/คน')}
@@ -232,6 +245,25 @@
             <label class="field"><span class="lbl">เลขที่บัญชี</span><input class="input" name="acct" value="${esc(p.acct)}" placeholder="xxx-x-xxxxx-x"></label></div>`,
         footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok>บันทึก</button>`,
       });
+      const loansEl = m.$('[data-loans]');
+      const readLoans = () => [...loansEl.querySelectorAll('[data-loan]')].map((row) => {
+        const g = (k) => row.querySelector(`[data-lf="${k}"]`);
+        return { type: g('type').value, name: g('name').value.trim(), principal: +g('principal').value || 0, perPeriod: +g('perPeriod').value || 0, from: g('from').value, paid0: +g('paid0').value || 0, stopped: g('stopped').checked, id: row.dataset.id || '' };
+      });
+      const drawLoans = (arr) => {
+        loansEl.innerHTML = arr.map((l, i) => loanRow(l, i)).join('');
+        loansEl.querySelectorAll('[data-loan]').forEach((row, i) => (row.dataset.id = arr[i].id || ''));
+      };
+      drawLoans(p.loans || []);
+      m.el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-addloan]')) drawLoans(readLoans().concat([{ type: 'LOAN', from: Store.pk }]));
+        const d = e.target.closest('[data-delloan]');
+        if (d) {
+          const arr = readLoans();
+          arr.splice(+d.dataset.delloan, 1);
+          drawLoans(arr);
+        }
+      });
       m.$('[data-ok]').addEventListener('click', () => {
         const f = UI.formData(m.el);
         const taxId = f.taxId.replace(/\D/g, '');
@@ -240,8 +272,9 @@
         if (+emp.salary !== +f.salary && !f.rateFrom) return UI.toast('กรุณาระบุวันที่อัตราใหม่มีผล', 'warn');
         const recur = {};
         recurItems.forEach((it) => +f['r_' + it.code] > 0 && (recur[it.code] = U.r2(+f['r_' + it.code])));
+        const loans = readLoans().filter((l) => l.principal > 0 && l.perPeriod > 0).map((l) => Object.assign(l, { id: l.id || 'LN' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }));
         emp.pay = Object.assign(p, {
-          recur, sso: f.sso, dilig: f.dilig, pvd: Math.min(15, +f.pvd || 0), taxId, spouse: f.spouse,
+          loans, recur, sso: f.sso, dilig: f.dilig, pvd: Math.min(15, +f.pvd || 0), taxId, spouse: f.spouse,
           children: +f.children || 0, parents: Math.min(4, +f.parents || 0), life: +f.life || 0, health: +f.health || 0, otherDed: +f.otherDed || 0,
           bank: f.bank, acct: f.acct, address: (f.address || '').trim(),
           prevYear: +f.prevYear ? String(+f.prevYear) : '', prevIncome: +f.prevIncome || 0, prevTax: +f.prevTax || 0, prevSso: +f.prevSso || 0, prevPvd: +f.prevPvd || 0,
@@ -372,6 +405,8 @@
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('timer', 18)} สวัสดิการและการจ่าย</h3></div><div class="form-grid">
           ${num('nightRate', 'ค่ากะดึก (บาท/คืน)')}${txt('nightCodes', 'รหัสกะที่ได้ค่ากะดึก', 'คั่นด้วยจุลภาค เช่น N')}
           ${num('diligAmount', 'เบี้ยขยัน (บาท/เดือน)', 'ได้เมื่อไม่สาย ไม่ขาด ไม่กลับก่อน ไม่ลา')}
+          ${txt('diligTiers', 'เบี้ยขยันขั้นบันได (เดือนต่อเนื่อง:บาท)', 'เช่น 1:300,3:500,6:800 = เดือนแรก 300 · ต่อเนื่อง 3 เดือน 500 · 6 เดือนขึ้นไป 800 · ว่าง = ใช้ยอดเท่ากันทุกเดือนด้านบน · ขาดเบี้ยขยันเดือนไหนนับใหม่')}
+          <label class="check full"><input type="checkbox" name="retroFull" ${S.retroFull !== false ? 'checked' : ''}> ตกเบิกรวมส่วนต่าง OT และเงินหักขาด/สาย/กลับก่อน เมื่อปรับอัตราย้อนหลัง (ปิด = ตกเบิกเฉพาะเงินเดือน)</label>
           <div class="field"><span class="lbl">ประเภทลาที่ไม่ตัดเบี้ยขยัน</span><div class="row">${s.leaveTypes.map((l) => `<label class="check"><input type="checkbox" data-dl="${l.code}" ${(S.diligAllowLeave || []).includes(l.code) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('')}</div></div>
           ${num('payDay', 'วันที่จ่ายเงินเดือน', '0 = วันสุดท้ายของรอบ', '1')}
           <label class="check"><input type="checkbox" name="pvdErMatch" ${S.pvdErMatch ? 'checked' : ''}> นายจ้างสมทบกองทุนฯ เท่ากับลูกจ้าง</label>

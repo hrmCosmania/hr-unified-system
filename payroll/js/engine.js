@@ -838,7 +838,7 @@
         let paid = 0;
         if (r.type === 'HOLIDAY') paid = 1;
         else if (r.type === 'WORK') {
-          if ((r.in != null || r.out != null) && r.leave < 1) paid += 1 - r.leave - (r.absent || 0);
+          if ((r.in != null || r.out != null || r.nt) && r.leave < 1) paid += 1 - r.leave - (r.absent || 0);
           for (const [lt, v] of E.leaveParts(r)) if (!unpaid.has(lt)) paid += v;
         }
         if (!paid) continue;

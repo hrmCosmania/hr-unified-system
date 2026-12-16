@@ -277,6 +277,7 @@
           <label class="field" style="min-width:160px;flex:1"><span class="lbl">หมายเหตุ</span><input class="input" data-f="note"></label>
           <button class="btn primary" data-add>${UI.icon('plus', 16)} เพิ่ม</button>
           <button class="btn" data-xl title="นำเข้าหลายคนพร้อมกันจากไฟล์ Excel (.xlsx) — มีตัวอย่างให้ตรวจก่อนบันทึก">${UI.icon('upload', 16)} นำเข้าจาก Excel</button>
+          <button class="btn" data-exit title="คำนวณค่าชดเชยเลิกจ้าง (ม.118) และค่าพักร้อนคงเหลือของคนที่ออกงาน แล้วเพิ่มเป็นรายการประจำงวด">${UI.icon('calculator', 16)} ค่าชดเชย/พักร้อนเมื่อออก</button>
         </div>`}
         <div data-tbl></div>
         <p class="muted" style="font-size:12.5px;margin:12px 0 0">รายการประจำงวด เช่น โบนัส ค่าคอมมิชชั่น เงินเบิกล่วงหน้า — เงินได้/เงินหักประจำทุกเดือน (ค่าตำแหน่ง เงินกู้) ตั้งที่ <a href="#/paysetup">ตั้งค่าเงินเดือน</a><br>
@@ -341,6 +342,49 @@
         PL.App.rerender();
       });
       body.querySelector('[data-xl]').addEventListener('click', () => this.importXlsx());
+      body.querySelector('[data-exit]').addEventListener('click', () => this.exitPay());
+    },
+
+    /* ---------- ค่าชดเชยเลิกจ้าง + ค่าพักร้อนคงเหลือ เมื่อออกงาน ---------- */
+    exitPay() {
+      const s = Store.s, pk = Store.pk, ix = Store.ix();
+      const leavers = s.employees.filter((e) => e.end);
+      const m = UI.modal({
+        title: 'ค่าชดเชย / ค่าพักร้อนคงเหลือ เมื่อออกงาน',
+        sub: 'คำนวณให้เป็นข้อเสนอ ตรวจแก้ได้ก่อนเพิ่มเป็นรายการประจำงวด',
+        body: `<div class="form-grid">
+          <label class="field full"><span class="lbl req">พนักงานที่มีวันพ้นสภาพ</span><select class="input" data-e>${leavers.length ? leavers.map((e) => `<option value="${esc(e.id)}">${esc(e.code)} ${esc(e.name)} · ออก ${U.fmtDate(e.end)}</option>`).join('') : '<option value="">— ยังไม่มีพนักงานที่ระบุวันพ้นสภาพ (ตั้งที่ ตั้งค่า > พนักงาน) —</option>'}</select></label>
+          <label class="check full"><input type="checkbox" data-dis> เป็นการเลิกจ้าง (บริษัทเลิกจ้าง) — คิดค่าชดเชยตามกฎหมาย (ลาออกเองไม่มีค่าชดเชย)</label>
+          <div class="full" data-calc></div>
+          <label class="field"><span class="lbl">ค่าชดเชย (บาท)</span><input class="input" type="number" min="0" step="0.01" data-sev></label>
+          <label class="field"><span class="lbl">ค่าพักร้อนคงเหลือ (บาท)</span><input class="input" type="number" min="0" step="0.01" data-vac></label>
+          <span class="hint full">ค่าชดเชยตั้งต้น "ไม่คิดภาษี" (กฎหมายยกเว้นภาษีส่วนที่ไม่เกินเพดาน — ตรวจกับฝ่ายบัญชี) · ค่าพักร้อนคิดภาษีเป็นเงินได้ไม่แน่นอน · ปรับแต่ละบรรทัดได้ในตารางรายการประจำงวด</span></div>`,
+        footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok>เพิ่มเป็นรายการประจำงวด</button>`,
+      });
+      const sync = () => {
+        const emp = ix.emps[m.$('[data-e]').value];
+        if (!emp) return;
+        const x = Pay.exitPay(s, pk, emp, { dismissed: m.$('[data-dis]').checked });
+        m.$('[data-calc]').innerHTML = `<div class="kv"><span>อายุงาน</span><span>${U.num(x.svcYears, 2)} ปี (ถึง ${U.fmtDate(x.end)})</span><span>ค่าจ้างต่อวัน</span><span>${m2(x.perDay)}</span>
+          <span>ค่าชดเชยตามกฎหมาย</span><span>${x.sevDays} วัน = ${m2(x.sev)}</span><span>พักร้อนคงเหลือ</span><span>${U.num(x.vac.left, 1)} วัน (สิทธิ์ ${U.num(x.vac.quota)} ใช้แล้ว ${U.num(x.vac.used, 1)}) = ${m2(x.vacPay)}</span></div>`;
+        m.$('[data-sev]').value = x.sev;
+        m.$('[data-vac]').value = x.vacPay;
+      };
+      m.$('[data-e]').addEventListener('change', sync);
+      m.$('[data-dis]').addEventListener('change', sync);
+      sync();
+      m.$('[data-ok]').addEventListener('click', () => {
+        const e = m.$('[data-e]').value, sev = U.r2(+m.$('[data-sev]').value), vac = U.r2(+m.$('[data-vac]').value);
+        if (!e || !(sev > 0 || vac > 0)) return UI.toast('ไม่มียอดให้เพิ่ม', 'warn');
+        const list = (s.pay.inputs[pk] = s.pay.inputs[pk] || []);
+        if (sev > 0) list.push({ id: E.nextId(s, 'PI'), e, code: 'SEV', amount: sev, note: 'ค่าชดเชยเลิกจ้าง' });
+        if (vac > 0) list.push({ id: E.nextId(s, 'PI'), e, code: 'VACPAY', amount: vac, note: 'ค่าพักร้อนคงเหลือ' });
+        Pay.touch(s, pk);
+        Store.commit('เพิ่มค่าชดเชย/พักร้อนเมื่อออก', `${(ix.emps[e] || {}).code} ชดเชย ${sev} พักร้อน ${vac}`);
+        m.close();
+        UI.toast('เพิ่มแล้ว — กดคำนวณใหม่เพื่ออัปเดตเงินเดือน');
+        PL.App.rerender();
+      });
     },
 
     /* ---------- นำเข้ารายการประจำงวดจาก Excel (ตรวจก่อน แล้วจึงบันทึก) ---------- */

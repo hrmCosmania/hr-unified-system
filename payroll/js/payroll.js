@@ -21,6 +21,8 @@
     { code: 'TRAVEL', name: 'ค่าเดินทาง', kind: 'EARN', mode: 'RECUR', taxable: true, sso: false, regular: true },
     { code: 'BONUS', name: 'โบนัส', kind: 'EARN', mode: 'ONCE', taxable: true, sso: false, regular: false },
     { code: 'COMM', name: 'ค่าคอมมิชชั่น', kind: 'EARN', mode: 'ONCE', taxable: true, sso: false, regular: false },
+    { code: 'SEV', name: 'ค่าชดเชยเลิกจ้าง', kind: 'EARN', mode: 'ONCE', taxable: false, sso: false, regular: false },
+    { code: 'VACPAY', name: 'ค่าพักร้อนคงเหลือ (จ่ายเมื่อออก)', kind: 'EARN', mode: 'ONCE', taxable: true, sso: false, regular: false },
     { code: 'INC', name: 'รายได้อื่น', kind: 'EARN', mode: 'ONCE', taxable: true, sso: false, regular: false },
     { code: 'LOAN', name: 'หักเงินกู้สวัสดิการ', kind: 'DED', mode: 'RECUR' },
     { code: 'STU', name: 'หักเงินกู้ กยศ.', kind: 'DED', mode: 'RECUR' },
@@ -36,6 +38,9 @@
     brackets: [[150000, 0], [300000, 5], [500000, 10], [750000, 15], [1000000, 20], [2000000, 25], [5000000, 30], [0, 35]],
     nightRate: 60, nightCodes: 'N',
     diligAmount: 500, diligAllowLeave: ['VACATION'],
+    // เบี้ยขยันขั้นบันได: '1:300,3:500,6:800' = ครบเดือนที่ 1 ได้ 300 · ต่อเนื่อง 3 เดือนได้ 500 · 6 เดือนขึ้นไปได้ 800 (ว่าง = ใช้ diligAmount เท่ากันทุกเดือน)
+    diligTiers: '',
+    retroFull: true, // ตกเบิกรวมส่วนต่าง OT และเงินหักขาด/สาย/กลับก่อน (ไม่ใช่แค่เงินเดือน)
     payDay: 0, // 0 = วันสุดท้ายของรอบ
     pvdErMatch: true,
     // วิธีหักภาษีรายเดือน: ANNUAL12 = เงินได้แน่นอน × 12 ÷ 12 · YTD = สะสมจริงตั้งแต่ต้นปี + ประมาณการเดือนที่เหลือ
@@ -61,7 +66,7 @@
   /* ---------------- state ---------------- */
   // extra[pk] = คนที่ดึงกลับเข้ารอบจ่าย (ลาออก/ปิดใช้งานก่อนเริ่มงวด แต่ยังมีเงินค้างจ่าย)
   Pay.base = () => ({ settings: JSON.parse(JSON.stringify(DEFAULTS)), items: ITEMS.map((x) => ({ ...x })), runs: {}, inputs: {}, extra: {}, stamps: {}, configSeq: 0 });
-  Pay.profile = () => ({ recur: {}, sso: true, pvd: 0, dilig: false, taxId: '', bank: '', acct: '', spouse: false, children: 0, parents: 0, life: 0, health: 0, otherDed: 0,
+  Pay.profile = () => ({ recur: {}, loans: [], sso: true, pvd: 0, dilig: false, taxId: '', bank: '', acct: '', spouse: false, children: 0, parents: 0, life: 0, health: 0, otherDed: 0,
     address: '', // ที่อยู่ผู้ถูกหักภาษี (50 ทวิ / ภ.ง.ด.1ก)
     // เงินได้จากนายจ้างเดิมในปีเดียวกัน (เข้างานระหว่างปี) ใช้กับวิธีสะสมและการปรับปลายปี
     prevYear: '', prevIncome: 0, prevTax: 0, prevSso: 0, prevPvd: 0 });
@@ -70,6 +75,7 @@
     p.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), p.settings);
     p.items = p.items && p.items.length ? p.items : ITEMS.map((x) => ({ ...x }));
     ITEMS.filter((x) => x.sys && !p.items.some((y) => y.code === x.code)).forEach((x) => p.items.unshift({ ...x }));
+    ITEMS.filter((x) => (x.code === 'SEV' || x.code === 'VACPAY') && !p.items.some((y) => y.code === x.code)).forEach((x) => p.items.push({ ...x })); // รายการที่เพิ่มภายหลัง
     ['runs', 'inputs', 'extra', 'stamps'].forEach((k) => (p[k] = p[k] || {}));
     p.configSeq = p.configSeq || 0;
     s.employees.forEach((e) => (e.pay = Object.assign(Pay.profile(), e.pay)));
@@ -178,6 +184,72 @@
     return t;
   };
 
+  /* ---------------- เงินกู้ / เบี้ยขยันขั้นบันได / ค่าชดเชย-พักร้อนเมื่อออก ---------------- */
+  // ยอดที่หักไปแล้วจากงวดที่ปิด (อนุมัติ) ก่อนงวดนี้ + ยอดตั้งต้นที่หักไปก่อนใช้ระบบ (paid0)
+  Pay.loanPaid = (s, pk, empId, loanId) => {
+    let t = 0;
+    for (const [k, run] of Object.entries(s.pay.runs)) {
+      if (k >= pk || run.status !== 'APPROVED') continue;
+      const r = run.rows.find((x) => x.e === empId);
+      if (r) for (const d of r.deductions || []) if (d.loanId === loanId) t += d.amount;
+    }
+    return U.r2(t);
+  };
+  // สถานะเงินกู้ ณ งวด pk: due = ยอดที่หักงวดนี้ (ไม่เกินคงเหลือ), left = คงเหลือก่อนหักงวดนี้
+  Pay.loanState = (s, pk, emp, ln) => {
+    const paid = U.r2((+ln.paid0 || 0) + Pay.loanPaid(s, pk, emp.id, ln.id));
+    const left = Math.max(0, U.r2((+ln.principal || 0) - paid));
+    const on = !ln.stopped && (!ln.from || pk >= ln.from) && (!ln.to || pk <= ln.to);
+    const due = on ? Math.min(left, U.r2(+ln.perPeriod || 0)) : 0;
+    return { paid, left, due, done: left <= 0, on };
+  };
+  Pay.parseTiers = (txt) => String(txt || '').split(/[,\s;]+/).map((t) => t.split(':')).filter((a) => a.length === 2 && +a[0] > 0 && +a[1] >= 0).map((a) => ({ months: +a[0], amount: +a[1] })).sort((a, b) => a.months - b.months);
+  // เบี้ยขยันขั้นบันได: นับเดือนต่อเนื่องที่ได้เบี้ยขยันในงวดที่ปิดแล้วติดกันก่อนงวดนี้ + งวดนี้
+  Pay.diligAmount = (s, pk, emp) => {
+    const S = s.pay.settings, tiers = Pay.parseTiers(S.diligTiers);
+    if (!tiers.length) return { amount: +S.diligAmount || 0, streak: 1, tiered: false };
+    let streak = 1;
+    const prev = Object.keys(s.pay.runs).filter((k) => k < pk).sort().reverse();
+    for (const k of prev) {
+      const run = s.pay.runs[k];
+      const r = run.status === 'APPROVED' && run.rows.find((x) => x.e === emp.id);
+      if (!r || !r.dilig) break;
+      streak++;
+    }
+    let amount = 0;
+    for (const t of tiers) if (streak >= t.months) amount = t.amount;
+    return { amount, streak, tiered: true };
+  };
+  // อายุงานเป็นวัน ณ วันที่ end
+  const svcDays = (emp, end) => (emp.start ? Math.max(0, U.dnum(end) - U.dnum(emp.start)) : 0);
+  // ค่าชดเชยตาม พ.ร.บ.คุ้มครองแรงงาน ม.118: 120 วัน=30 · 1 ปี=90 · 3 ปี=180 · 6 ปี=240 · 10 ปี=300 · 20 ปี=400 (วันค่าจ้างล่าสุด)
+  Pay.severanceDays = (emp, end) => {
+    const d = svcDays(emp, end), y = d / 365.25;
+    return d < 120 ? 0 : y < 1 ? 30 : y < 3 ? 90 : y < 6 ? 180 : y < 10 ? 240 : y < 20 ? 300 : 400;
+  };
+  // พักร้อนคงเหลือ (วัน) = สิทธิ์ต่อปี − ใช้ไปแล้วในปีของงวดนี้ (นับจากผลคำนวณทุกงวดของปีนั้น)
+  Pay.vacationLeft = (s, pk, emp, code) => {
+    code = code || 'VACATION';
+    const lt = s.leaveTypes.find((l) => l.code === code);
+    const quota = lt ? +lt.quota || 0 : 0;
+    const y = pk.slice(0, 4);
+    let used = 0;
+    for (const [k, P] of Object.entries(s.periods)) {
+      if (k.slice(0, 4) !== y || !P.calc) continue;
+      for (const r of P.calc) if (r.e === emp.id && r.leave) for (const [t, v] of E.leaveParts(r)) if (t === code) used += v;
+    }
+    return { quota, used, left: Math.max(0, U.r2(quota - used)) };
+  };
+  // ข้อเสนอจ่ายเมื่อออกงาน: ค่าชดเชย (กรณีเลิกจ้าง) และพักร้อนคงเหลือ — ผู้ใช้ยืนยันก่อนเพิ่มเป็นรายการประจำงวด
+  Pay.exitPay = (s, pk, emp, o) => {
+    o = o || {};
+    const end = emp.end || E.range(s, pk).end;
+    const perDay = emp.payType === 'D' ? E.rateOn(emp, end) : E.rateOn(emp, end) / (+s.settings.monthDivisor || 30);
+    const sevDays = o.dismissed ? Pay.severanceDays(emp, end) : 0;
+    const vac = Pay.vacationLeft(s, pk, emp, o.vacCode);
+    return { end, perDay: U.r2(perDay), sevDays, sev: U.r2(sevDays * perDay), vac, vacPay: U.r2(vac.left * perDay), svcYears: U.r2(svcDays(emp, end) / 365.25) };
+  };
+
   /* ---------------- คำนวณรายคน ---------------- */
   Pay.nights = (s, pk, empId, codes) => {
     const P = s.periods[pk];
@@ -210,7 +282,10 @@
     const breakingLeave = Object.entries(x.leave).reduce((t, [lt, v]) => t + (allowLeave.has(lt) ? 0 : v), 0);
     const off = !!tp.offCycle; // จ่ายเฉพาะเงินค้าง: ไม่มีเบี้ยขยันและรายการประจำเดือน
     const dilig = !off && !!prof.dilig && !x.lateCnt && !x.earlyCnt && !x.absent && !x.inc && !breakingLeave;
-    if (dilig && +S.diligAmount) add(earn, 'DILIG', S.diligAmount);
+    if (dilig) {
+      const dl = Pay.diligAmount(s, pk, emp);
+      if (dl.amount) add(earn, 'DILIG', dl.amount, dl.streak > 1 || dl.tiered ? `เบี้ยขยัน (ต่อเนื่อง ${dl.streak} เดือน)` : undefined);
+    }
     for (const [code, amt] of Object.entries(off ? {} : prof.recur || {})) {
       const it = items[code];
       if (it && !it.sys && +amt) add(it.kind === 'DED' ? ded : earn, code, amt, undefined, { recur: true });
@@ -222,6 +297,13 @@
       const tx = Pay.inputTaxable(inp, it);
       const flag = tx === Pay.itemTaxable(it) ? '' : it.kind === 'DED' ? (tx ? ' · หักก่อนภาษี' : ' · หักหลังภาษี') : tx ? ' · คิดภาษี' : ' · ไม่คิดภาษี';
       add(it.kind === 'DED' ? ded : earn, inp.code, inp.amount, it.name + (inp.note ? ` (${inp.note})` : '') + flag, { input: inp.id, taxable: tx });
+    }
+    // เงินกู้/กยศ. แบบมีตารางผ่อน: หักงวดละ perPeriod จนยอดคงเหลือหมด แล้วหยุดเอง
+    if (!off) {
+      for (const ln of prof.loans || []) {
+        const st = Pay.loanState(s, pk, emp, ln);
+        if (st.due > 0) add(ded, ln.type === 'STU' ? 'STU' : 'LOAN', st.due, `${ln.name || (ln.type === 'STU' ? 'กยศ.' : 'เงินกู้')} (คงเหลือหลังหัก ${U.num(st.left - st.due, 2)})`, { loanId: ln.id });
+      }
     }
     // หักตามเวลา (ลดฐานเงินได้ ประกันสังคม และภาษี)
     const time = [];
@@ -380,7 +462,16 @@
         const r2 = run2.rows.find((r) => r.e === emp.id);
         ((r2 && r2.retro) || []).forEach((x) => x.pk === k && (settled += x.amount));
       }
-      const diff = U.r2(E.payBase(s, k, emp).base - paid - settled);
+      let diff = U.r2(E.payBase(s, k, emp).base - paid - settled);
+      // ตกเบิกเต็ม: รวมส่วนต่าง OT และเงินหักขาด/สาย/กลับก่อน ที่เปลี่ยนไปตามอัตราใหม่
+      if (s.pay.settings.retroFull !== false) {
+        const tp = E.payroll(s, k).find((t) => t.emp.id === emp.id);
+        if (tp) {
+          const paidOt = row.otPay != null ? row.otPay : U.sum(row.earn.filter((x) => x.code === 'OT'), (x) => x.amount);
+          const paidTd = row.timeDed != null ? row.timeDed : 0;
+          diff = U.r2(diff + (tp.otPay - paidOt) - (tp.dAbsent + tp.dUnpaid + tp.dLate + tp.dEarly - paidTd));
+        }
+      }
       if (Math.abs(diff) >= 0.01) out.push({ pk: k, amount: diff });
     }
     return out.sort((a, b) => a.pk.localeCompare(b.pk));

@@ -176,10 +176,13 @@
       const s = Store.s, pk = Store.pk;
       if (!Store.guard([Store.range().start])) return;
       if (!E.pipeline(s, pk).punches) return UI.toast('ยังไม่มีบันทึกเวลาในรอบนี้', 'warn');
+      const T0 = s.periods[pk] && s.periods[pk].calc ? Object.assign({}, (E.summary(s, pk) || {}).T) : null; // ก่อนคำนวณใหม่ (ไว้เทียบผลต่าง)
       const res = E.calcPeriod(s, pk);
       const T = E.summary(s, pk).T;
+      const dl = (a, b, f) => { const d = (b || 0) - (a || 0); return d ? ` ${d > 0 ? '+' : ''}${f ? f(d) : U.num(d, 1)}` : ' ±0'; };
+      const diff = T0 && T0.sched != null ? ` · เทียบก่อนหน้า: สาย${dl(T0.lateCnt, T.lateCnt)} ขาด${dl(T0.absent, T.absent)} OT${dl(T0.ot, T.ot, (d) => U.hrs(d, 1))} ชม.` : '';
       Store.commit('คำนวณบันทึกเวลา', `รอบ ${U.fmtPeriodShort(pk)}`);
-      UI.toast(`${res.remapped ? 'โอนเทียบกะใหม่และ' : ''}คำนวณเสร็จ · สาย ${U.num(T.lateCnt)} ครั้ง · ขาด ${U.num(T.absent, 1)} วัน · OT ${U.hrs(T.ot, 1)} ชม.${T.inc ? ` · ไม่สมบูรณ์ ${T.inc} รายการ` : ''}`, T.inc ? 'info' : 'ok', 5000);
+      UI.toast(`${res.remapped ? 'โอนเทียบกะใหม่และ' : ''}คำนวณเสร็จ · สาย ${U.num(T.lateCnt)} ครั้ง · ขาด ${U.num(T.absent, 1)} วัน · OT ${U.hrs(T.ot, 1)} ชม.${T.inc ? ` · ไม่สมบูรณ์ ${T.inc} รายการ` : ''}${diff}`, T.inc ? 'info' : 'ok', 7000);
       PL.App.rerender();
     },
   };

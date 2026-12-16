@@ -324,6 +324,7 @@ t('daily worker: each paid day at that day\'s rate', () => {
 });
 t('retro pay for closed period, paid once only', () => {
   const st = fresh(), e = monthly(st), old = e.salary;
+  st.pay.settings.retroFull = false; // เฉพาะส่วนต่างเงินเดือน
   Pay.setRate(e, old + 1000, '2026-09-01'); // ย้อนไป ก.ย. ที่ปิดงวดแล้ว
   const P = st.periods['2026-10'];
   P.transfers.push({ at: U.nowISO(), seq: P.calcSeq, rows: 48 });
@@ -339,6 +340,18 @@ t('retro pay for closed period, paid once only', () => {
   assert.deepStrictEqual(Pay.retro(st, '2026-11', e), []);
   const others = run.rows.filter((x) => x.e !== e.id && x.retro.length);
   assert.strictEqual(others.length, 0);
+});
+t('retro เต็ม: รวมส่วนต่าง OT ตามอัตราใหม่ และจ่ายครั้งเดียว', () => {
+  const st = fresh(), e = monthly(st), old = e.salary;
+  Pay.setRate(e, old + 1000, '2026-09-01');
+  const P = st.periods['2026-10'];
+  P.transfers.push({ at: U.nowISO(), seq: P.calcSeq, rows: 48 });
+  P.locked = true;
+  const run = Pay.run(st, '2026-10');
+  const retro = run.rows.find((x) => x.e === e.id).earn.find((x) => x.code === 'RETRO');
+  assert.ok(retro && retro.amount > 1000, 'ควรมีส่วนต่าง OT เพิ่มจาก 1,000');
+  Object.assign(run, { status: 'APPROVED', approvedAt: U.nowISO() });
+  assert.deepStrictEqual(Pay.retro(st, '2026-11', e), []);
 });
 t('approval check flags invalid tax ID', () => {
   const st = fresh(), e = monthly(st);
@@ -573,5 +586,53 @@ t('deductOn: สวิตช์รวมและปิดรายบริษ�
   assert.equal(E.deductOn(S, {}, 'Late'), true);
   assert.equal(E.deductOn({ deductLate: false }, { company: 'CIL' }, 'Late'), false);
   assert.equal(E.deductOn({ deductEarly: true }, { company: 'CIL' }, 'Early'), true);
+});
+
+console.log('เงินกู้ · เบี้ยขยันขั้นบันได · ค่าชดเชย/พักร้อน · ตกเบิกเต็ม');
+t('loan: หักงวดละ perPeriod จนหมดแล้วหยุดเอง', () => {
+  const st = baseState({ id: 'L1', code: 'L1', name: 'ผู้กู้', dept: 'x', payType: 'M', salary: 30000, start: '2020-01-01', pay: Object.assign(Pay.profile(), { loans: [{ id: 'LN1', type: 'LOAN', name: 'เงินกู้สวัสดิการ', principal: 2500, perPeriod: 1000, from: '2026-01' }] }) });
+  const e = st.employees[st.employees.length - 1];
+  const r1 = calcAt(st, e, '2026-01');
+  assert.strictEqual(r1.deductions.find((d) => d.loanId === 'LN1').amount, 1000);
+  st.pay.runs['2026-01'] = { status: 'APPROVED', rows: [r1] };
+  st.pay.runs['2026-02'] = { status: 'APPROVED', rows: [calcAt(st, e, '2026-02')] };
+  const r3 = calcAt(st, e, '2026-03');
+  assert.strictEqual(r3.deductions.find((d) => d.loanId === 'LN1').amount, 500); // งวดสุดท้ายหักเท่าที่คงเหลือ
+  st.pay.runs['2026-03'] = { status: 'APPROVED', rows: [r3] };
+  assert.ok(!calcAt(st, e, '2026-04').deductions.some((d) => d.loanId === 'LN1')); // ครบแล้วไม่หัก
+  assert.ok(!calcAt(st, e, '2025-12').deductions.some((d) => d.loanId === 'LN1')); // ก่อนเริ่มไม่หัก
+  e.pay.loans[0].stopped = true;
+  assert.ok(!calcAt(st, e, '2026-03').deductions.some((d) => d.loanId === 'LN1'));
+});
+t('loan: ยอดที่หักไปก่อนใช้ระบบ (paid0) ถูกหักออกจากคงเหลือ', () => {
+  const st = baseState({ id: 'L2', code: 'L2', name: 'x', dept: 'x', payType: 'M', salary: 30000, start: '2020-01-01', pay: Object.assign(Pay.profile(), { loans: [{ id: 'S1', type: 'STU', principal: 3000, paid0: 2500, perPeriod: 1000, from: '2026-01' }] }) });
+  const e = st.employees[st.employees.length - 1];
+  const d = calcAt(st, e, '2026-01').deductions.find((x) => x.loanId === 'S1');
+  assert.strictEqual(d.amount, 500);
+  assert.strictEqual(d.code, 'STU');
+});
+t('เบี้ยขยันขั้นบันได: ต่อเนื่องแล้วเพิ่ม ขาดแล้วเริ่มใหม่', () => {
+  const st = baseState({ id: 'D1', code: 'D1', name: 'x', dept: 'x', payType: 'M', salary: 30000, start: '2020-01-01', pay: Object.assign(Pay.profile(), { dilig: true }) });
+  const e = st.employees[st.employees.length - 1];
+  st.pay.settings.diligTiers = '1:300,3:500,6:800';
+  const dil = (pk) => (calcAt(st, e, pk).earn.find((x) => x.code === 'DILIG') || {}).amount;
+  assert.strictEqual(dil('2026-01'), 300);
+  for (const m of [1, 2]) st.pay.runs[`2026-0${m}`] = { status: 'APPROVED', rows: [{ e: e.id, dilig: true, earn: [], deductions: [] }] };
+  assert.strictEqual(dil('2026-03'), 500); // เดือนที่ 3 ต่อเนื่อง
+  st.pay.runs['2026-02'].rows[0].dilig = false; // เดือน ก.พ. ไม่ได้เบี้ยขยัน → นับใหม่
+  assert.strictEqual(dil('2026-03'), 300);
+  st.pay.settings.diligTiers = '';
+  assert.strictEqual(dil('2026-03'), st.pay.settings.diligAmount);
+});
+t('ค่าชดเชยตามกฎหมาย และพักร้อนคงเหลือ', () => {
+  const emp = { start: '2020-01-01', end: '2026-10-31', payType: 'M', salary: 30000 };
+  assert.strictEqual(Pay.severanceDays(emp, '2026-10-31'), 240); // 6 ปี 10 เดือน
+  assert.strictEqual(Pay.severanceDays({ start: '2026-08-01' }, '2026-10-31'), 0); // ไม่ครบ 120 วัน
+  assert.strictEqual(Pay.severanceDays({ start: '2026-01-01' }, '2026-10-31'), 30); // เกิน 120 วัน ไม่ครบปี
+  assert.strictEqual(Pay.severanceDays({ start: '2000-01-01' }, '2026-10-31'), 400);
+  const st = fresh(), e = monthly(st);
+  const x = Pay.exitPay(st, '2026-10', e, { dismissed: false });
+  assert.strictEqual(x.sev, 0);
+  assert.ok(x.vac.left <= x.vac.quota && x.vacPay === U.r2(x.vac.left * x.perDay));
 });
 console.log(`\n${pass} passed`);

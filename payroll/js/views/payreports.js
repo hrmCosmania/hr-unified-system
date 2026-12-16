@@ -78,6 +78,8 @@
         { key: 'sso', label: 'ประกันสังคม (สปส.1-10)', icon: 'users' },
         { key: 'pnd1', label: 'ภาษี ภ.ง.ด.1', icon: 'file' },
         { key: 'bank', label: 'ไฟล์โอนเงินเดือน', icon: 'send' },
+        { key: 'pvd', label: 'กองทุนสำรองเลี้ยงชีพ', icon: 'users' },
+        { key: 'loan', label: 'เงินกู้ / กยศ.', icon: 'list' },
         { key: 'dept', label: 'สรุปตามแผนก', icon: 'bars' },
         { key: 'year', label: 'สรุปรายปี', icon: 'calendar' },
         { key: 'pnd1k', label: 'ภ.ง.ด.1ก', icon: 'file' },
@@ -306,6 +308,58 @@
           { label: 'ชื่อ', get: (r) => r.first }, { label: 'สกุล', get: (r) => r.last }, { label: 'ค่าจ้างที่จ่ายจริง', get: (r) => r.ssoWage },
           { label: 'ค่าจ้างที่ใช้คำนวณ', get: (r) => r.ssoBase }, { label: 'เงินสมทบผู้ประกันตน', get: (r) => r.sso }, { label: 'เงินสมทบนายจ้าง', get: (r) => r.ssoEr },
         ],
+      };
+    },
+
+    pvd(body, run) {
+      const rows = run.rows.filter((r) => r.pvd > 0 || r.pvdEr > 0).map((r, i) => ({ ...r, no: i + 1, pct: (r.pvdPct != null ? r.pvdPct : ((Store.ix().emps[r.e] || {}).pay || {}).pvd) || 0 }));
+      const sum = (f) => U.sum(rows, f);
+      body.innerHTML = `<div class="card">${this.head('รายงานนำส่งกองทุนสำรองเลี้ยงชีพ', [
+        ['งวด', U.fmtPeriod(run.pk)], ['จำนวนสมาชิก', `${rows.length} คน`],
+        ['ลูกจ้างสะสม', m2(sum((r) => r.pvd))], ['นายจ้างสมทบ', m2(sum((r) => r.pvdEr))], ['รวมที่ต้องนำส่ง', `<b>${m2(sum((r) => r.pvd + r.pvdEr))}</b>`],
+      ], 'นำส่งให้ผู้จัดการกองทุนตามกำหนดของกองทุน · ฐานคำนวณ = เงินเดือน (รายวัน = ค่าแรงที่ได้รับ)')}<div data-tbl></div></div>`;
+      const cols = [
+        { key: 'no', label: 'ลำดับ', align: 'r' },
+        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'pct', label: '% สะสม', align: 'r', render: (r) => U.num(r.pct, 1) },
+        { key: 'pvd', label: 'ลูกจ้างสะสม', align: 'r', render: (r) => m2(r.pvd) },
+        { key: 'pvdEr', label: 'นายจ้างสมทบ', align: 'r', render: (r) => m2(r.pvdEr) },
+        { key: 'tot', label: 'รวม', align: 'r', sv: (r) => r.pvd + r.pvdEr, render: (r) => m2(r.pvd + r.pvdEr) },
+      ];
+      const table = this.table(body, cols, rows, (rs) => `<tr><td colspan="3">รวม ${rs.length} คน</td><td class="r">${m2(U.sum(rs, (r) => r.pvd))}</td><td class="r">${m2(U.sum(rs, (r) => r.pvdEr))}</td><td class="r">${m2(U.sum(rs, (r) => r.pvd + r.pvdEr))}</td></tr>`);
+      return {
+        table, rows, file: `pvd_${run.pk}.csv`,
+        cols: [{ label: 'ลำดับ', get: (r) => r.no }, { label: 'รหัสพนักงาน', get: (r) => r.code }, { label: 'ชื่อ-สกุล', get: (r) => r.name }, { label: '% สะสม', get: (r) => r.pct },
+          { label: 'ลูกจ้างสะสม', get: (r) => r.pvd }, { label: 'นายจ้างสมทบ', get: (r) => r.pvdEr }, { label: 'รวม', get: (r) => U.r2(r.pvd + r.pvdEr) }],
+      };
+    },
+
+    // หักเงินกู้สวัสดิการ / กยศ. ของงวด + ยอดคงเหลือ (กยศ. ใช้ส่งให้กองทุนตามรอบ)
+    loan(body, run) {
+      const emps = Store.ix().emps;
+      const rows = [];
+      run.rows.forEach((r) => (r.deductions || []).filter((d) => d.loanId).forEach((d) => {
+        const emp = emps[r.e], ln = emp && ((emp.pay || {}).loans || []).find((l) => l.id === d.loanId);
+        const left = ln ? Math.max(0, U.r2((+ln.principal || 0) - (+ln.paid0 || 0) - Pay.loanPaid(Store.s, run.pk, r.e, ln.id) - d.amount)) : null;
+        rows.push({ code: r.code, name: r.name, taxId: r.taxId, type: d.code === 'STU' ? 'กยศ.' : 'เงินกู้สวัสดิการ', ref: (ln && ln.name) || '', amount: d.amount, left });
+      }));
+      rows.forEach((r, i) => (r.no = i + 1));
+      const tot = (t) => U.sum(rows.filter((r) => r.type === t), (r) => r.amount);
+      body.innerHTML = `<div class="card">${this.head('รายงานหักเงินกู้ / กยศ.', [
+        ['งวด', U.fmtPeriod(run.pk)], ['จำนวนรายการ', `${rows.length} รายการ`], ['กยศ.', m2(tot('กยศ.'))], ['เงินกู้สวัสดิการ', m2(tot('เงินกู้สวัสดิการ'))],
+      ], 'ตั้งยอดกู้/งวดละ/เริ่มหักได้ที่ ตั้งค่าเงินเดือน > ข้อมูลพนักงาน · หยุดหักเองเมื่อครบยอด')}<div data-tbl></div></div>`;
+      const cols = [
+        { key: 'no', label: 'ลำดับ', align: 'r' }, { key: 'taxId', label: 'เลขประจำตัวประชาชน', render: (r) => `<span class="mono">${esc(r.taxId || '—')}</span>` },
+        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'type', label: 'ประเภท' }, { key: 'ref', label: 'อ้างอิง' },
+        { key: 'amount', label: 'หักงวดนี้', align: 'r', render: (r) => m2(r.amount) },
+        { key: 'left', label: 'คงเหลือ', align: 'r', render: (r) => (r.left == null ? '—' : m2(r.left)) },
+      ];
+      const table = this.table(body, cols, rows, (rs) => `<tr><td colspan="5">รวม ${rs.length} รายการ</td><td class="r">${m2(U.sum(rs, (r) => r.amount))}</td><td></td></tr>`);
+      return {
+        table, rows, file: `loans_${run.pk}.csv`,
+        cols: [{ label: 'ลำดับ', get: (r) => r.no }, { label: 'เลขประจำตัวประชาชน', get: (r) => r.taxId }, { label: 'รหัสพนักงาน', get: (r) => r.code }, { label: 'ชื่อ-สกุล', get: (r) => r.name },
+          { label: 'ประเภท', get: (r) => r.type }, { label: 'อ้างอิง', get: (r) => r.ref }, { label: 'หักงวดนี้', get: (r) => r.amount }, { label: 'คงเหลือ', get: (r) => r.left }],
       };
     },
 

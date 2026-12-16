@@ -59,7 +59,7 @@
       const chip = (key, label, n, cls) => `<div class="mini clickable ${cls} ${st.f === key ? 'active' : ''}" data-f="${key}"><div class="m-label">${label}</div><div class="m-val">${U.num(n || 0)}</div></div>`;
       const ms = P.mapStats || {};
 
-      el.innerHTML = `${UI.stepHeader('mapping', `<button class="btn primary" data-act="run" ${locked ? 'disabled' : ''}>${UI.icon('play', 16)} โอนบันทึกเวลาเทียบกะ</button>`)}
+      el.innerHTML = `${UI.stepHeader('mapping', `<button class="btn" data-act="runcalc" ${locked ? 'disabled' : ''} title="โอนบันทึกเวลาเทียบกะ แล้วคำนวณบันทึกเวลาต่อให้ทันที พร้อมสรุปผลต่างจากเดิม">${UI.icon('calculator', 16)} โอน + คำนวณ</button><button class="btn primary" data-act="run" ${locked ? 'disabled' : ''}>${UI.icon('play', 16)} โอนบันทึกเวลาเทียบกะ</button>`)}
         ${banner}
         <div class="card" style="padding:14px 18px;margin-bottom:18px">
           <div class="row" style="font-size:13px;color:var(--text-2)">${UI.icon('info', 16)} กติกาการจับคู่:
@@ -143,7 +143,8 @@
         el.querySelector('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), apply()), 150));
       }
       el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-act="run"]')) this.run();
+        if (e.target.closest('[data-act="runcalc"]')) PL.Views.calc.run();
+        else if (e.target.closest('[data-act="run"]')) this.run();
       });
     },
     run() {
