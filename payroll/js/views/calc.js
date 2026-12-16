@@ -6,6 +6,18 @@
   const esc = U.esc;
   const st = { dept: '', q: '', only: '' };
 
+  const COS = ['CMN', 'CIL'];
+  /* สวิตช์เปิด/ปิดหักมาสาย–กลับก่อน: มีผลตอนคำนวณเงินเดือน (ไม่ต้องโอนบันทึกเวลาใหม่) */
+  function deductCard(S, locked) {
+    const row = (kind, label) => {
+      const on = !!S['deduct' + kind], co = S['deduct' + kind + 'Co'] || {};
+      return `<div class="row" style="gap:14px;flex-wrap:wrap"><label class="check" style="min-width:150px"><input type="checkbox" data-dd="${kind}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}> <b>${label}</b></label>
+        ${COS.map((c) => `<label class="check ${on ? '' : 'muted'}"><input type="checkbox" data-dd="${kind}" data-co="${c}" ${on && co[c] !== false ? 'checked' : ''} ${locked || !on ? 'disabled' : ''}> ${c}</label>`).join('')}
+        ${UI.pill(on ? (COS.every((c) => co[c] !== false) ? 'หักทุกบริษัท' : 'หักบางบริษัท') : 'ไม่หัก (บันทึกเวลายังแสดงตามจริง)', on ? 'ok' : 'off')}</div>`;
+    };
+    return `<div class="card" style="padding:14px 18px;margin-bottom:18px" data-ddcard><div class="row" style="font-size:13px;margin-bottom:8px">${UI.icon('info', 16)} <b>เปิด/ปิดการหักเงิน</b> <span class="muted">· ปิดแล้วระบบยังนับสาย/กลับก่อนไว้ในรายงาน แต่ไม่หักค่าจ้าง</span></div>${row('Late', 'หักมาสาย')}<div style="height:6px"></div>${row('Early', 'หักกลับก่อน')}</div>`;
+  }
+
   PL.Views.calc = {
     render(el) {
       const s = Store.s, pk = Store.pk, S = s.settings, ix = Store.ix();
@@ -32,6 +44,7 @@
           ${UI.pill(`OT ปัดลง ${S.otRoundBlock} นาที ขั้นต่ำ ${S.otMinMinutes} นาที`, 'brand')}
           ${UI.pill('วันทำงาน 1.5× · วันหยุด 1× (รายเดือน) / 2× (รายวัน) · OT วันหยุด 3×', 'brand')}
           <a href="#/settings?tab=rules">แก้ไขกฎ</a></div></div>
+        ${deductCard(S, locked)}
         ${
           T
             ? `<div class="mini-stats">
@@ -124,6 +137,23 @@
           apply();
         });
       }
+      el.addEventListener('change', (e) => {
+        const c = e.target.closest('[data-dd]');
+        if (!c || !Store.guard([Store.range().start])) return;
+        const k = c.dataset.dd, key = 'deduct' + k, ck = key + 'Co';
+        if (c.dataset.co) {
+          S[ck] = Object.assign({}, S[ck]);
+          if (c.checked) delete S[ck][c.dataset.co];
+          else S[ck][c.dataset.co] = false;
+        } else {
+          S[key] = c.checked;
+          if (c.checked) delete S[ck];
+        }
+        PL.Pay.touch(s);
+        Store.commit('เปิด/ปิดการหัก' + (k === 'Late' ? 'มาสาย' : 'กลับก่อน'), `${key}=${S[key]}${S[ck] ? ' ' + JSON.stringify(S[ck]) : ''}`);
+        UI.toast('บันทึกแล้ว — มีผลเมื่อคำนวณเงินเดือนใหม่', 'ok', 3500);
+        PL.App.rerender();
+      });
       el.addEventListener('click', (e) => {
         if (e.target.closest('[data-act="run"]')) this.run();
         if (e.target.closest('[data-act="runsel"]') && this._table) this.runEmployees(this._table.selected().map((r) => r.emp.id));

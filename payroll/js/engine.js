@@ -22,6 +22,7 @@
     HOLIDAY: { label: 'นักขัตฤกษ์', cls: 'hol' },
     HOLIDAY_WORK: { label: 'ทำงานวันหยุด', cls: 'purple' },
     NO_SHIFT: { label: 'ไม่มีกะ', cls: 'orange' },
+    NOTRACK: { label: 'ไม่ต้องลงเวลา', cls: 'info' },
   };
   const MAP_STATUS = {
     OK: { label: 'ครบเข้า-ออก', cls: 'ok' },
@@ -85,6 +86,12 @@
     return v;
   };
   // บันทึกว่าข้อมูลประเภทใดเปลี่ยน เพื่อรู้ว่าขั้นตอนไหนต้องทำซ้ำ (kind: punches | roster | requests | config)
+  /* เปิด/ปิดการหักมาสาย (kind='Late') / กลับก่อน ('Early'): สวิตช์รวม + ปิดรายบริษัทได้ (S.deductLateCo = { CMN:false }) */
+  E.deductOn = (S, emp, kind) => {
+    if (!S['deduct' + kind]) return false;
+    const co = S['deduct' + kind + 'Co'];
+    return !(co && emp && emp.company && co[emp.company] === false);
+  };
   E.touch = (s, kind, dates) => {
     const seq = E.bump(s);
     const pks = dates && dates.length ? [...new Set(dates.map((d) => E.periodOf(s, d)))] : [...new Set(Object.keys(s.periods).concat(s.settings.period))];
@@ -377,6 +384,7 @@
         }
         let st;
         if (di.type === 'NONE') st = 'NO_SHIFT';
+        else if (it.work && emp.noTime && !(inM != null && outM != null)) st = 'NOTRACK';
         else if (it.work) st = inM != null && outM != null ? 'OK' : inM != null ? 'MISS_OUT' : outM != null ? 'MISS_IN' : 'NO_PUNCH';
         else st = inM != null && outM != null ? 'OFF_WORK' : inM != null || outM != null ? 'OFF_PARTIAL' : 'OFF';
         rows.push({
@@ -668,6 +676,15 @@
           if (inM != null || outM != null) r.notes.push('มีการสแกนเพียงครั้งเดียวในวันหยุด');
         }
       }
+      // พนักงานที่ไม่ต้องลงเวลา (Time & Control): ไม่หัก สาย/กลับก่อน/ขาด/ลืมสแกน — นับมาทำงานเต็มวันตามกะ · ลาที่ขอไว้ยังนับตามจริง
+      if (emp.noTime && m.type === 'WORK' && r.st !== 'LEAVE') {
+        r.late = r.early = r.absent = 0;
+        r.inc = '';
+        r.ot15 = 0;
+        r.nt = 1;
+        if (r.st !== 'HALF_LEAVE') r.st = 'NORMAL';
+        if (r.in == null || r.out == null) r.notes.push('ไม่ต้องลงเวลา — นับมาทำงานตามกะ');
+      }
       if (r.pend) r.notes.push(`มีคำขอรออนุมัติ ${r.pend} รายการ`);
       rows.push(r);
     }
@@ -733,7 +750,7 @@
         dd.sched++;
       }
       if (r.type === 'HOLIDAY') x.holidays++;
-      const attended = r.type === 'WORK' && (r.in != null || r.out != null) && r.leave < 1;
+      const attended = r.type === 'WORK' && (r.in != null || r.out != null || r.nt) && r.leave < 1;
       if (attended) {
         x.attended++;
         x.present += 1 - r.leave - r.absent;
@@ -861,8 +878,8 @@
         const otPay = ((x.ot1 * 1 + x.ot15 * 1.5 + x.ot2 * 2 + x.ot3 * 3) / 60) * hourly;
         const dAbsent = daily ? 0 : x.absent * perDay;
         const dUnpaid = daily ? 0 : unpaid * perDay;
-        const dLate = S.deductLate ? (x.lateMin / 60) * hourly : 0;
-        const dEarly = S.deductEarly ? (x.earlyMin / 60) * hourly : 0;
+        const dLate = E.deductOn(S, emp, 'Late') ? (x.lateMin / 60) * hourly : 0;
+        const dEarly = E.deductOn(S, emp, 'Early') ? (x.earlyMin / 60) * hourly : 0;
         const payDays = pb.payDays;
         const base = pb.base;
         const deduct = dAbsent + dUnpaid + dLate + dEarly;

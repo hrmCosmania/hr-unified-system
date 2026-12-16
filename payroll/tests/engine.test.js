@@ -252,6 +252,19 @@ t('Oct summary sane', () => {
   assert.ok(T.completeRate > 95);
 });
 t('Sep has no incomplete', () => assert.strictEqual(E.summary(demo, '2026-09').T.inc, 0));
+t('noTime: ไม่สแกนไม่หักขาด/สาย และนับมาทำงาน', () => {
+  const st = JSON.parse(JSON.stringify(demo));
+  const pk = '2026-10';
+  const P = st.periods[pk];
+  const emp = st.employees.find((e) => P.mapping.some((m) => m.e === e.id && m.type === 'WORK'));
+  const days = P.mapping.filter((m) => m.e === emp.id && m.type === 'WORK');
+  P.mapping = P.mapping.map((m) => (m.e === emp.id ? Object.assign({}, m, { in: null, out: null, n: 0, p: [], st: 'NO_PUNCH' }) : m));
+  emp.noTime = true;
+  const rows = E.runCalc(st, pk).filter((r) => r.e === emp.id && r.type === 'WORK' && r.st !== 'LEAVE');
+  assert.ok(rows.length && rows.every((r) => !r.absent && !r.late && !r.early && !r.inc && r.st === 'NORMAL' && r.nt === 1));
+  emp.noTime = false;
+  assert.ok(E.runCalc(st, pk).some((r) => r.e === emp.id && r.absent > 0));
+});
 const size = JSON.stringify(demo).length;
 console.log(`     state size ${(size / 1024).toFixed(0)} KB, seed ${ms} ms`);
 console.log(`\n${pass} passed`);

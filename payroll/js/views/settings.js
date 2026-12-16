@@ -240,6 +240,7 @@
           <label class="field"><span class="lbl">กะประจำ</span><select class="input" name="shift">${work.map((y) => `<option value="${esc(y.code)}" ${x.shift === y.code ? 'selected' : ''}>${esc(y.code)} · ${esc(y.name)} ${UI.shiftTime(y)}</option>`).join('')}</select></label>
           <label class="field"><span class="lbl">รูปแบบการจัดกะ</span><select class="input" name="pattern">${Object.entries(E.PATTERNS).map(([k, v]) => `<option value="${k}" ${x.pattern === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
           <label class="field"><span class="lbl">ทีม (กะหมุนเวียน)</span><select class="input" name="team"><option ${x.team !== 'B' ? 'selected' : ''}>A</option><option ${x.team === 'B' ? 'selected' : ''}>B</option></select></label>
+          <label class="check full"><input type="checkbox" name="noTime" ${x.noTime ? 'checked' : ''}> <b>ไม่ต้องลงเวลา (Time &amp; Control)</b> — ไม่ต้องสแกนนิ้ว/ส่งคำขอลา ระบบนับมาทำงานเต็มตามกะ ไม่หักสาย/ขาด/ลืมสแกน (ผู้บริหาร/พนักงานที่ได้รับยกเว้น)</label>
           <label class="check"><input type="checkbox" name="active" ${x.active !== false ? 'checked' : ''}> ใช้งานอยู่</label></div>`,
         footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" data-ok>บันทึก</button>`,
       });

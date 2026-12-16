@@ -566,4 +566,12 @@ t('pending earlier period flagged in checks', () => {
   const c = Pay.checks(st, '2026-10').checks.find((x) => /งวดก่อนหน้า/.test(x.label));
   assert.ok(c && !c.ok && /ก.ย./.test(c.detail));
 });
+t('deductOn: สวิตช์รวมและปิดรายบริษัท', () => {
+  const S = { deductLate: true, deductLateCo: { CMN: false } };
+  assert.equal(E.deductOn(S, { company: 'CMN' }, 'Late'), false);
+  assert.equal(E.deductOn(S, { company: 'CIL' }, 'Late'), true);
+  assert.equal(E.deductOn(S, {}, 'Late'), true);
+  assert.equal(E.deductOn({ deductLate: false }, { company: 'CIL' }, 'Late'), false);
+  assert.equal(E.deductOn({ deductEarly: true }, { company: 'CIL' }, 'Early'), true);
+});
 console.log(`\n${pass} passed`);
