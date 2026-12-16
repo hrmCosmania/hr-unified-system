@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CalendarDays, ClipboardEdit, Inbox, Plus, Repeat, Timer } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
-import { addDays, balances, dayCode, fmtDays, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
+import { addDays, balances, dayCode, dayShift, fmtDays, leaveDays, lockedOn, reqTitle, reqWhen, thDate, type Req, type ReqKind } from "../lib/logic";
 import { Empty, Header, Label, Pill, Sheet, useToast } from "../ui";
 import { PhotoGallery, PhotoPicker, type Shot } from "../photos";
 
@@ -41,6 +41,8 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
   const workCode = me.shifts.some((s) => s.code === me.emp?.shift) ? me.emp!.shift! : choices.find((s) => (s.type || "WORK") === "WORK")?.code || "";
   const nameOf = (c: string) => choices.find((s) => s.code === c)?.name || c || "-";
   const current = (d: string) => (d ? nameOf(dayCode(me, d)) : "-");
+  const curFull = (d: string) => { const sh = d ? dayShift(me, d) : null; return sh ? `${sh.name || sh.code}${sh.start && (sh.type || "WORK") === "WORK" ? ` · ${sh.start}–${sh.end} น.` : ""}` : "ยังไม่มีตารางกะ"; };
+  const oldBox = (d: string, label: string) => d ? <div className="rounded-2xl border border-line bg-canvas px-4 py-2.5 text-sm"><span className="text-ink-3">{label} {thDate(d)}:</span> <b>{curFull(d)}</b></div> : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,12 +140,15 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
             {f.mode === "swap" ? (
               <>
                 <label className="block"><Label hint={`(ตอนนี้: ${current(f.date)})`}>วันที่ขอหยุด</Label><input type="date" className="field" min={min} value={f.date} onChange={set("date")} required /></label>
+                {oldBox(f.date, "กะเดิมวันที่ขอหยุด")}
                 <label className="block"><Label hint={f.date2 ? `(ตอนนี้: ${current(f.date2)})` : ""}>วันที่จะมาทำงานแทน</Label><input type="date" className="field" min={min} value={f.date2} onChange={set("date2")} /></label>
+                {oldBox(f.date2, "กะเดิมวันที่มาแทน")}
                 <div className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-600">เมื่ออนุมัติ: วันแรกเป็นวันหยุด · วันที่สองเป็น {nameOf(workCode)}</div>
               </>
             ) : (
               <>
                 <label className="block"><Label hint={`(ตอนนี้: ${current(f.date)})`}>วันที่</Label><input type="date" className="field" min={min} value={f.date} onChange={set("date")} required /></label>
+                {oldBox(f.date, "กะเดิมวันที่")}
                 <label className="block"><Label>กะใหม่</Label>
                   <select className="field" value={f.shift} onChange={set("shift")}>
                     <option value="">— เลือกกะ —</option>
