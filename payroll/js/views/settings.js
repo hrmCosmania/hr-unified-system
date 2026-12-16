@@ -281,6 +281,7 @@
           ${num('mapBefore', 'รับเวลาก่อนเข้ากะได้', 'สแกนก่อนเวลาเข้ากะไม่เกินนี้ นับเป็นของวันนั้น')}
           ${num('mapAfter', 'รับเวลาหลังเลิกกะได้', 'รองรับการทำ OT ต่อเนื่อง')}
           ${num('dupMinutes', 'สแกนซ้ำภายใน', 'นับเป็นการสแกนครั้งเดียว')}
+          <label class="field"><span class="lbl">ลืมสแกน หักขาดงาน</span><div class="row" style="flex-wrap:nowrap"><input class="input" type="number" min="0" max="1" step="0.25" name="incompleteAbsent" value="${esc(S.incompleteAbsent)}" style="flex:1"><span class="muted">วัน/ครั้ง</span></div><span class="hint">0.5 = ครึ่งวัน (ตาม HumanSoft) · 0 = ไม่หัก · HR แก้เวลาด้วยคำขอแก้เวลาแล้วจะไม่หัก</span></label>
           ${num('minPairGap', 'เข้า-ออกต้องห่างกันอย่างน้อย', 'ถ้าห่างน้อยกว่านี้ ถือว่าสแกนครั้งเดียว')}</div></div>
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('timer', 18)} การทำงานล่วงเวลา (OT)</h3></div><div class="form-grid">
           <label class="check full"><input type="checkbox" name="otRequireApproval" ${S.otRequireApproval ? 'checked' : ''}> นับ OT เฉพาะที่มีคำขอ OT อนุมัติแล้ว (แนะนำ)</label>

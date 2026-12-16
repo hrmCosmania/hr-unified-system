@@ -614,6 +614,9 @@
           if (inM == null || outM == null) {
             r.inc = inM == null ? 'IN' : 'OUT';
             r.st = 'INCOMPLETE';
+            // ลืมสแกน: หักเป็นขาดงานครึ่งวันอัตโนมัติ (ตั้งได้ที่ incompleteAbsent · 0 = ไม่หัก) · HR แก้ด้วยคำขอแก้เวลา → inc หาย การหักก็หาย
+            r.absent = Math.min(Math.max(0, +S.incompleteAbsent || 0), 1 - frac);
+            if (r.absent) r.notes.push(`ลืมสแกน${r.inc === 'IN' ? 'เข้า' : 'ออก'} หักขาดงาน ${r.absent} วัน`);
           } else {
             r.work = Math.max(0, U.overlap(inM, outM, es, ee) - (hasBr ? U.overlap(inM, outM, Math.max(m.bs, es), Math.min(m.be, ee)) : 0));
             r.st = r.late && r.early ? 'LATE_EARLY' : r.late ? 'LATE' : r.early ? 'EARLY' : frac ? 'HALF_LEAVE' : 'NORMAL';
@@ -733,7 +736,7 @@
       const attended = r.type === 'WORK' && (r.in != null || r.out != null) && r.leave < 1;
       if (attended) {
         x.attended++;
-        x.present += 1 - r.leave;
+        x.present += 1 - r.leave - r.absent;
         dd.attended++;
         if (!r.inc) {
           x.complete++;
@@ -818,7 +821,7 @@
         let paid = 0;
         if (r.type === 'HOLIDAY') paid = 1;
         else if (r.type === 'WORK') {
-          if ((r.in != null || r.out != null) && r.leave < 1) paid += 1 - r.leave;
+          if ((r.in != null || r.out != null) && r.leave < 1) paid += 1 - r.leave - (r.absent || 0);
           for (const [lt, v] of E.leaveParts(r)) if (!unpaid.has(lt)) paid += v;
         }
         if (!paid) continue;

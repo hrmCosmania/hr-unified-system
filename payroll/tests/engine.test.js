@@ -62,6 +62,15 @@ const { s, get } = mini();
 t('normal day + dedupe', () => { const r = get('E1', '2026-10-01'); assert.strictEqual(r.st, 'NORMAL'); assert.strictEqual(r.work, 480); });
 t('late 20 + OT 120 approved', () => { const r = get('E1', '2026-10-02'); assert.strictEqual(r.late, 20); assert.strictEqual(r.ot15, 120); assert.strictEqual(r.st, 'LATE'); });
 t('missing out → incomplete', () => { const r = get('E1', '2026-10-03'); assert.strictEqual(r.st, 'INCOMPLETE'); assert.strictEqual(r.inc, 'OUT'); });
+t('ลืมสแกน → หักขาดงานครึ่งวันอัตโนมัติ (incompleteAbsent) · ตั้ง 0 = ไม่หัก · รายวันได้ค่าแรงครึ่งวัน', () => {
+  assert.strictEqual(get('E1', '2026-10-03').absent, 0.5);
+  const x = E.summary(s, '2026-10').emps.E1;
+  assert.ok(x.absent >= 1.5, 'absent total ' + x.absent); // 5 ต.ค. ขาด 1 + 3 ต.ค. ครึ่งวัน
+  s.settings.incompleteAbsent = 0; E.touch(s, 'requests'); E.calcPeriod(s, '2026-10');
+  assert.strictEqual(get('E1', '2026-10-03').absent, 0);
+  s.settings.incompleteAbsent = 0.5; E.touch(s, 'requests'); E.calcPeriod(s, '2026-10');
+  assert.strictEqual(get('E1', '2026-10-03').absent, 0.5);
+});
 t('no punches → absent', () => { const r = get('E1', '2026-10-05'); assert.strictEqual(r.st, 'ABSENT'); assert.strictEqual(r.absent, 1); });
 t('half-day AM leave, late after 13:00', () => { const r = get('E1', '2026-10-06'); assert.strictEqual(r.leave, 0.5); assert.strictEqual(r.late, 10); assert.strictEqual(r.absent, 0); });
 t('hourly leave at start of shift: 3h = 0.375 day, arriving after the leave is not late', () => { const r = get('E1', '2026-10-07'); assert.strictEqual(r.leave, 0.375); assert.strictEqual(r.lt, 'UNPAID'); assert.strictEqual(r.late, 0); assert.strictEqual(r.absent, 0); });

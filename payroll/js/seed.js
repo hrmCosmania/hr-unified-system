@@ -47,6 +47,7 @@
     mapAfter: 360, // นาทีหลังเลิกกะที่ยอมรับเป็นเวลาออก
     dupMinutes: 3, // สแกนซ้ำภายใน x นาที นับเป็นครั้งเดียว
     minPairGap: 30, // เข้า-ออกต้องห่างกันอย่างน้อย x นาที
+    incompleteAbsent: 0.5, // ลืมสแกนเข้าหรือออก หักขาดงานกี่วันต่อครั้ง (0 = ไม่หัก)
     otRequireApproval: true,
     otMinMinutes: 30,
     otRoundBlock: 15,
