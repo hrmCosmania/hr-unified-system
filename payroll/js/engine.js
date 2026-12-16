@@ -79,7 +79,8 @@
   E.rateOn = (emp, d) => {
     const h = (emp.rates || []).slice().sort((a, b) => a.from.localeCompare(b.from));
     if (!h.length) return +emp.salary || 0;
-    let v = +h[0].old || 0;
+    // ก่อนมีผลของอัตราแรก: ใช้อัตราเดิม (old) · ถ้าเดิมเป็น 0 = ยังไม่เคยมีอัตรา → ใช้อัตราแรกย้อนไปทั้งงวด ไม่ปล่อยให้วันก่อนวันมีผลได้ค่าจ้าง 0
+    let v = +h[0].old || +h[0].salary || 0;
     for (const x of h) if (x.from <= d) v = +x.salary || 0;
     return v;
   };
@@ -606,8 +607,10 @@
           r.absent = 1 - frac;
           r.st = 'ABSENT';
         } else {
-          if (inM != null && inM - es > grace) r.late = inM - es;
-          if (outM != null && ee - outM > 0) r.early = ee - outM;
+          // สาย/กลับก่อน = นาทีทำงานที่ขาดไป → ไม่นับช่วงพักกลางวันเป็นเวลาที่ขาด (เข้าบ่าย 13:10 ของกะ 08:30 = สาย 10 นาที ไม่ใช่ 280)
+          const brIn = (x, y) => (hasBr && y > x ? U.overlap(x, y, m.bs, m.be) : 0);
+          if (inM != null && inM - es > grace) r.late = Math.max(0, inM - es - brIn(es, inM));
+          if (outM != null && ee - outM > 0) r.early = Math.max(0, ee - outM - brIn(outM, ee));
           if (inM == null || outM == null) {
             r.inc = inM == null ? 'IN' : 'OUT';
             r.st = 'INCOMPLETE';

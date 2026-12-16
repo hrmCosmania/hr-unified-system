@@ -264,6 +264,11 @@ t('rateOn follows history', () => {
   assert.strictEqual(E.rateOn(e, '2026-10-16'), 20000);
   assert.strictEqual(E.rateOn({ salary: 15000 }, '2026-01-01'), 15000);
 });
+t('rateOn: first rate with no previous rate applies to the whole period (no zero-pay days before the effective date)', () => {
+  const e = { salary: 20000, rates: [{ from: '2026-11-01', old: 0, salary: 20000 }] };
+  assert.strictEqual(E.rateOn(e, '2026-10-26'), 20000);
+  assert.strictEqual(E.rateOn(e, '2026-11-01'), 20000);
+});
 t('new hire mid-period: salary × days ÷ calendar days, no absence before start', () => {
   const st = fresh(), e = monthly(st), R = E.range(st, '2026-10');
   e.start = R.days[15];

@@ -47,6 +47,9 @@ function mini() {
   s.requests.push({ id: 'LV-H1', kind: 'LEAVE', e: 'E1', date: '2026-10-07', dateTo: '2026-10-07', part: 'HOUR', lvStart: '08:00', lvEnd: '11:00', leaveType: 'UNPAID', status: 'APPROVED' });
   s.requests.push({ id: 'LV-H2', kind: 'LEAVE', e: 'E1', date: '2026-10-08', dateTo: '2026-10-08', part: 'HOUR', lvStart: '11:00', lvEnd: '14:00', leaveType: 'UNPAID', status: 'APPROVED' });
   s.requests.push({ id: 'LV-H3', kind: 'LEAVE', e: 'E1', date: '2026-10-09', dateTo: '2026-10-09', part: 'HOUR', lvStart: '15:00', lvEnd: '17:00', leaveType: 'UNPAID', status: 'APPROVED' });
+  // มาสาย/กลับก่อนข้ามพักเที่ยง: นับเฉพาะนาทีทำงานที่ขาด ไม่นับชั่วโมงพัก
+  P('A1', '2026-10-12 12:45'); P('A1', '2026-10-12 17:30'); // เข้า 12:45 (กะ 08:00–17:00 พัก 12–13) → ขาดงาน 08:00–12:00 = 240
+  P('A1', '2026-10-14 07:55'); P('A1', '2026-10-14 12:00'); // ออก 12:00 → ขาด 13:00–17:00 = 240
   // E2 กะดึก: 1 ต.ค. 19:55 → 2 ต.ค. 05:02 ; 2 ต.ค. 20:10 → 3 ต.ค. 05:00
   P('2', '2026-10-01 19:55'); P('2', '2026-10-02 05:02');
   P('2', '2026-10-02 20:10'); P('2', '2026-10-03 05:00');
@@ -72,6 +75,8 @@ t('leaveDays for hourly leave (E.leaveDays) matches the calc', () => {
   assert.ok(Math.abs(sm.leave.UNPAID - 0.875) < 1e-9, 'unpaid leave total ' + sm.leave.UNPAID);
 });
 t('holiday work monthly → OT1 8h', () => { const r = get('E1', '2026-10-04'); assert.strictEqual(r.st, 'HOLIDAY_WORK'); assert.strictEqual(r.ot1, 480); assert.strictEqual(r.ot3, 0); });
+t('late after lunch counts only working minutes (not the lunch hour)', () => { const r = get('E1', '2026-10-12'); assert.strictEqual(r.late, 240); });
+t('early out at lunch counts only working minutes (not the lunch hour)', () => { const r = get('E1', '2026-10-14'); assert.strictEqual(r.early, 240); });
 t('night shift crosses midnight', () => { const r = get('E2', '2026-10-01'); assert.strictEqual(r.st, 'NORMAL'); assert.strictEqual(U.clock(r.out), '05:02'); });
 t('night shift late 10', () => { const r = get('E2', '2026-10-02'); assert.strictEqual(r.late, 10); assert.strictEqual(r.st, 'LATE'); });
 t('approve ADJ fixes incomplete', () => {
@@ -115,9 +120,9 @@ t('กะดึกลืมสแกนออก: คำขอที่บัน
   r = run('N', { adjOut: '2026-10-07 05:00' }, ['2026-10-06 19:55']);
   assert.deepStrictEqual([r.st, r.early], ['NORMAL', 0]);
   r = run('N', { adjIn: '2026-10-06 00:30', adjOut: '2026-10-06 05:00' });
-  assert.deepStrictEqual([r.late, r.early, U.tstr(r.in), U.tstr(r.out)], [270, 0, '2026-10-07 00:30', '2026-10-07 05:00']);
+  assert.deepStrictEqual([r.late, r.early, U.tstr(r.in), U.tstr(r.out)], [240, 0, '2026-10-07 00:30', '2026-10-07 05:00']); // เข้า 00:30 (กะ 20:00 พัก 00:00–01:00) ขาดงาน 4 ชม. ไม่นับพัก
   r = run('N', { adjOut: '2026-10-06 23:00' }, ['2026-10-06 19:55']); // กลับก่อนจริง ไม่เลื่อนวัน
-  assert.strictEqual(r.early, 360);
+  assert.strictEqual(r.early, 300); // ออก 23:00 ของกะ 20:00–05:00 พัก 00:00–01:00 ขาด 23–24 + 01–05 = 5 ชม.
   r = run('D', { adjOut: '2026-10-06 16:00' }, ['2026-10-06 07:55']);
   assert.strictEqual(r.early, 60);
   r = run('D', { adjOut: '2026-10-06 02:00' }, ['2026-10-06 07:55']); // ใช้ไม่ได้ → ไม่สมบูรณ์ ไม่หักเกินจริง
