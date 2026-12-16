@@ -265,13 +265,11 @@
           { key: '_', label: '', sort: false, align: 'r', render: (r) => {
             const k = r.e + '|' + r.d;
             if (locked) return '';
-            if (pendAdj[k]) return `<a class="btn xs" href="#/requests?kind=ADJ">ไปอนุมัติ</a>`;
-            if (doneAdj[k]) return `<a class="btn xs" href="#/calc">คำนวณใหม่</a>`;
-            return `<button class="btn xs primary" data-act="fix">${UI.icon('edit', 13)} แก้ไขเวลา</button>`;
+            return `<button class="btn xs primary" data-act="fix">${UI.icon('edit', 13)} ${pendAdj[k] || doneAdj[k] ? 'แก้ไขอีกครั้ง' : 'แก้ไข กะ/เวลา'}</button>`;
           } },
         ],
         onAction: (a, r) => {
-          if (a === 'fix') PL.Forms.request('ADJ', { e: r.e, date: r.d });
+          if (a === 'fix') this.quickFix(r);
         },
       });
       el.querySelector('[data-tbl]').appendChild(t.el);
@@ -313,6 +311,81 @@
       const bulk = el.querySelector('[data-act="bulk"]');
       if (bulk) bulk.addEventListener('click', () => this.bulk(t.selected()));
     },
+    // แก้ไขกะและเวลาเข้า-ออกของวันนั้นได้ที่หน้านี้เลย: เปลี่ยนกะ → แก้ตารางกะ · เปลี่ยนเวลา → สร้าง/ปรับคำขอแก้ไขเวลาและอนุมัติให้ → คำนวณใหม่ทันที
+    quickFix(r) {
+      const s = Store.s, ix = Store.ix(), pk = Store.pk;
+      const emp = ix.emps[r.e];
+      const P = s.periods[E.periodOf(s, r.d)];
+      const mrow = P && P.mapping ? P.mapping.find((m) => m.e === r.e && m.d === r.d) : null;
+      const hhmm = (v) => (v == null ? '' : U.clock(v));
+      const shiftOpts = s.shifts.filter((c) => (c.type || 'WORK') === 'WORK');
+      const sh0 = ix.shifts[r.code];
+      const existing = s.requests.find((q) => q.kind === 'ADJ' && q.e === r.e && q.date === r.d && (q.status === 'PENDING' || q.status === 'APPROVED'));
+      const m = UI.modal({
+        title: `แก้ไขกะ / เวลา · ${esc(emp.name)}`,
+        sub: `${esc(emp.code)} · ${U.fmtDate(r.d, true)}`,
+        body: `<div class="form-grid">
+          <div class="full">${mrow && mrow.p && mrow.p.length ? `<div class="muted" style="font-size:12.5px;margin-bottom:6px">เวลาสแกนจริงของวันนี้ (${mrow.p.length})</div><div class="row">${mrow.p.map((x) => UI.pill(U.fmtDT(U.tstr(x)), 'off')).join('')}</div>` : '<div class="muted">วันนี้ไม่มีเวลาสแกนเลย</div>'}</div>
+          <label class="field full"><span class="lbl">กะของวันนี้</span><select class="input" data-shift>${shiftOpts.map((c) => `<option value="${esc(c.code)}" ${c.code === r.code ? 'selected' : ''}>${esc(c.code)} · ${esc(c.name)} (${esc(c.start)}–${esc(c.end)})</option>`).join('')}</select>
+            <span class="hint">เปลี่ยนกะ = แก้ตารางกะของวันนี้ (วันเดียว)</span></label>
+          <label class="field"><span class="lbl">เวลาเข้า</span><input class="input" type="time" data-in value="${esc(hhmm(r.in))}"></label>
+          <label class="field"><span class="lbl">เวลาออก</span><input class="input" type="time" data-out value="${esc(hhmm(r.out))}"></label>
+          <div class="full"><button type="button" class="btn xs" data-fill>${UI.icon('timer', 13)} ใส่เวลาตามกะ (${esc(sh0 ? sh0.start + '–' + sh0.end : '')})</button></div>
+          <label class="field full"><span class="lbl req">เหตุผล</span><input class="input" data-reason value="${esc(existing ? existing.reason || '' : 'ลืมสแกนนิ้ว (HR แก้ไขที่หน้ารายงานไม่สมบูรณ์)')}"></label>
+          <span class="hint full">ระบบสร้างคำขอแก้ไขเวลาและอนุมัติให้ทันที แล้วคำนวณบันทึกเวลาใหม่ · ถ้าวันนี้ลา ให้ใช้ปุ่ม "บันทึกการลา"</span></div>`,
+        footer: `<button class="btn" data-close>ยกเลิก</button><button class="btn" data-leave>${UI.icon('calendar', 15)} บันทึกการลา</button><button class="btn primary" data-ok>${UI.icon('check', 15)} บันทึกและคำนวณใหม่</button>`,
+      });
+      const shiftOf = () => ix.shifts[m.$('[data-shift]').value];
+      m.$('[data-fill]').addEventListener('click', () => {
+        const sh = shiftOf();
+        m.$('[data-in]').value = sh.start;
+        m.$('[data-out]').value = sh.end;
+      });
+      m.$('[data-shift]').addEventListener('change', () => {
+        const sh = shiftOf();
+        m.$('[data-fill]').innerHTML = `${UI.icon('timer', 13)} ใส่เวลาตามกะ (${esc(sh.start + '–' + sh.end)})`;
+      });
+      m.$('[data-leave]').addEventListener('click', () => {
+        m.close();
+        PL.Forms.request('LEAVE', { e: r.e, date: r.d, dateTo: r.d, approveNow: true });
+      });
+      m.$('[data-ok]').addEventListener('click', () => {
+        const code = m.$('[data-shift]').value, inT = m.$('[data-in]').value, outT = m.$('[data-out]').value, reason = m.$('[data-reason]').value.trim();
+        const shiftChanged = code !== r.code;
+        const inChanged = inT && inT !== hhmm(r.in), outChanged = outT && outT !== hhmm(r.out);
+        if (!shiftChanged && !inChanged && !outChanged) return UI.toast('ยังไม่ได้แก้อะไร — เปลี่ยนกะหรือกรอกเวลาเข้า/ออก', 'warn');
+        if (!reason) return UI.toast('กรุณาระบุเหตุผล', 'warn');
+        if (!Store.guard([r.d])) return;
+        const sh = ix.shifts[code];
+        // หาวันของเวลา (กะข้ามเที่ยงคืน / ออกน้อยกว่าเข้า → วันถัดไป)
+        const resolveT = (t, ref) => {
+          const crosses = sh && sh.start && U.hm(sh.end) <= U.hm(sh.start);
+          let day = r.d;
+          if (ref && U.hm(t) <= U.hm(ref)) day = U.addDays(r.d, 1);
+          else if (!ref && crosses && U.hm(t) < U.hm(sh.start) - 180) day = U.addDays(r.d, 1);
+          return `${day} ${t}`;
+        };
+        if (shiftChanged) {
+          s.roster[r.e + '|' + r.d] = code;
+          Store.touch('roster', [r.d]);
+        }
+        let req = null;
+        if (inChanged || outChanged) {
+          const upd = { adjIn: inT ? resolveT(inT, null) : (existing && existing.adjIn) || '', adjOut: outT ? resolveT(outT, inT || sh.start) : (existing && existing.adjOut) || '', reason };
+          const now = U.nowISO();
+          req = existing || { id: E.nextId(s, 'ADJ'), kind: 'ADJ', e: r.e, date: r.d, createdAt: now, createdBy: s.user.name };
+          Object.assign(req, upd, { status: 'APPROVED', decidedAt: now, decidedBy: s.user.name });
+          if (!existing) s.requests.push(req);
+          Store.touch('requests', [r.d]);
+        }
+        E.calcPeriod(s, pk); // โอนเทียบกะใหม่ (ถ้ากะ/เวลาเปลี่ยน) และคำนวณ
+        Store.commit('แก้ไขกะ/เวลาที่หน้ารายงานไม่สมบูรณ์', `${emp.code} ${r.d}${shiftChanged ? ` กะ ${r.code}→${code}` : ''}${req ? ` ${req.id}` : ''}`);
+        m.close();
+        UI.toast(`บันทึกแล้ว${shiftChanged ? ` · เปลี่ยนกะเป็น ${code}` : ''}${req ? ` · คำขอ ${req.id} อนุมัติแล้ว` : ''} · คำนวณใหม่เรียบร้อย`, 'ok', 4500);
+        PL.App.rerender();
+      });
+    },
+
     bulk(list) {
       if (!list.length) return;
       const s = Store.s, ix = Store.ix();

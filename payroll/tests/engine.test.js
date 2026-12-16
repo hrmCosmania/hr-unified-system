@@ -265,6 +265,21 @@ t('noTime: ไม่สแกนไม่หักขาด/สาย และ�
   emp.noTime = false;
   assert.ok(E.runCalc(st, pk).some((r) => r.e === emp.id && r.absent > 0));
 });
+t('แก้กะ+เวลาที่หน้าไม่สมบูรณ์: ปรับกะ เพิ่มคำขอ แล้วคำนวณใหม่ ผลไม่ขึ้นไม่สมบูรณ์', () => {
+  E._cache = {};
+  const st = JSON.parse(JSON.stringify(demo));
+  const pk = '2026-10';
+  const P = st.periods[pk];
+  const row = P.calc.find((r) => r.type === 'WORK' && r.in != null && r.out == null && !r.leave);
+  if (!row) return; // ชุดทดสอบไม่มีวันขาดขาออก
+  const ix = E.idx(st);
+  const sh = ix.shifts[row.code];
+  st.requests.push({ id: E.nextId(st, 'ADJ'), kind: 'ADJ', e: row.e, date: row.d, adjIn: '', adjOut: `${row.d} ${sh.end}`, reason: 't', status: 'APPROVED', createdAt: U.nowISO(), createdBy: 't' });
+  E.touch(st, 'requests', [row.d]);
+  E.calcPeriod(st, pk);
+  const after = st.periods[pk].calc.find((r) => r.e === row.e && r.d === row.d);
+  assert.ok(!after.inc && after.out != null);
+});
 const size = JSON.stringify(demo).length;
 console.log(`     state size ${(size / 1024).toFixed(0)} KB, seed ${ms} ms`);
 console.log(`\n${pass} passed`);
