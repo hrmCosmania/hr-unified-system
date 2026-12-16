@@ -21,12 +21,15 @@ const COLORS = [
   "bg-gradient-to-br from-slate-50 to-slate-100 border-slate-200",
 ];
 
-function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind; date?: string; onClose: () => void }) {
+function Compose({ ctx, kind: k0, date: d0, edit, onClose }: { ctx: Ctx; kind: ReqKind; date?: string; edit?: Req; onClose: () => void }) {
   const { me } = ctx;
   const toast = useToast();
   const [kind, setKind] = useState<ReqKind>(k0);
   const firstType = me.leaveTypes[0]?.code || "";
-  const [f, setF] = useState({ leaveType: firstType, date: d0 || (k0 === "LEAVE" ? addDays(me.today, 1) : me.today), dateTo: "", part: "FULL", lvStart: "", lvEnd: "", start: "", end: "", inT: "", outT: "", reason: "", date2: "", shift: "", mode: "swap" });
+  const [f, setF] = useState({ leaveType: firstType, date: d0 || (k0 === "LEAVE" ? addDays(me.today, 1) : me.today), dateTo: "", part: "FULL", lvStart: "", lvEnd: "", start: "", end: "", inT: "", outT: "", reason: "", date2: "", shift: "", mode: "swap",
+    /* แก้ไขคำขอเดิม: ใส่ค่าเดิมลงฟอร์ม */
+    ...(edit ? { leaveType: edit.leaveType || firstType, date: edit.date, dateTo: edit.dateTo && edit.dateTo !== edit.date ? edit.dateTo : "", part: edit.part || "FULL", lvStart: edit.lvStart || "", lvEnd: edit.lvEnd || "",
+      start: edit.otStart?.slice(11, 16) || "", end: edit.otEnd?.slice(11, 16) || "", inT: edit.adjIn?.slice(11, 16) || "", outT: edit.adjOut?.slice(11, 16) || "", reason: edit.reason || "" } : {}) });
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -66,8 +69,14 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
         : kind === "ADJ" ? { date: f.date, inT: f.inT, outT: f.outT, reason: f.reason, files }
         : f.mode === "swap" ? { date: f.date, shift: offCode, date2: f.date2, shift2: workCode, reason: f.reason, files }
         : { date: f.date, shift: f.shift, reason: f.reason, files };
-      const r = await api.request(kind, data);
-      toast(`ส่งคำขอ ${r.id} แล้ว — รอ${me.manager ? " " + me.manager.name + " " : "หัวหน้า"}อนุมัติ`);
+      if (edit) {
+        const r = await api.edit(edit.id, kind, data);
+        if ("conflict" in r) { toast("คำขอนี้ถูกพิจารณาแล้ว แก้ไขไม่ได้", "bad"); await ctx.reload(); onClose(); setBusy(false); return; }
+        toast(`แก้ไขแล้ว (${r.id}) — รอ${me.manager ? " " + me.manager.name + " " : "หัวหน้า"}อนุมัติอีกครั้ง`);
+      } else {
+        const r = await api.request(kind, data);
+        toast(`ส่งคำขอ ${r.id} แล้ว — รอ${me.manager ? " " + me.manager.name + " " : "หัวหน้า"}อนุมัติ`);
+      }
       await ctx.reload();
       onClose();
     } catch (x) { setErr(friendly(x)); }
@@ -75,12 +84,13 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
   };
 
   return (
-    <Sheet title="ยื่นคำขอ" onClose={onClose}>
-      <div className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-canvas p-1">
+    <Sheet title={edit ? `แก้ไขคำขอ ${edit.id}` : "ยื่นคำขอ"} onClose={onClose}>
+      {edit && <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">คำขอเดิมจะถูกยกเลิกและส่งฉบับที่แก้ไขให้หัวหน้าอนุมัติใหม่ · รูปที่แนบไว้เดิมยังอยู่ (เลือกรูปใหม่เพื่อแทนที่)</p>}
+      {!edit && <div className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-canvas p-1">
         {KINDS.map(({ k, label, icon: I }) => (
           <button key={k} type="button" onClick={() => { setKind(k); setErr(""); }} className={`flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl py-2 text-xs font-semibold ${kind === k ? "bg-white text-brand-600 shadow-sm" : "text-ink-3"}`}><I size={16} />{label}</button>
         ))}
-      </div>
+      </div>}
       <form onSubmit={submit} className="space-y-4 pb-4">
         {kind === "LEAVE" && (
           <>
@@ -163,7 +173,7 @@ function Compose({ ctx, kind: k0, date: d0, onClose }: { ctx: Ctx; kind: ReqKind
           <textarea className="field min-h-20" maxLength={500} value={f.reason} onChange={set("reason")} placeholder={kind === "ADJ" ? "เช่น ลืมสแกน / GPS ไม่ขึ้น" : kind === "SHIFT" ? "เช่น สลับวันหยุดกับเพื่อน / ห้างมีโปรโมชั่น" : ""} /></label>
         <div><Label hint="(ไม่บังคับ)">แนบรูปประกอบ</Label><PhotoPicker code={me.code} value={shots} onChange={setShots} disabled={busy} /></div>
         {err && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
-        <button className="btn btn-primary w-full" disabled={busy}>{busy ? "กำลังส่ง…" : `ส่งคำขอ${me.manager ? " ให้ " + me.manager.name : ""}`}</button>
+        <button className="btn btn-primary w-full" disabled={busy}>{busy ? "กำลังส่ง…" : edit ? "บันทึกการแก้ไข" : `ส่งคำขอ${me.manager ? " ให้ " + me.manager.name : ""}`}</button>
         {!me.manager && <p className="text-center text-xs text-amber-700">ยังไม่ได้กำหนดหัวหน้าในฐานข้อมูลพนักงาน — คำขอจะไปที่ฝ่ายบุคคล</p>}
       </form>
     </Sheet>
@@ -188,7 +198,9 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
   const [open, setOpen] = useState<Req | null>(null);
   const [busy, setBusy] = useState(false);
   const bal = useMemo(() => balances(me).filter((b) => b.quota > 0 || b.used > 0 || b.pending > 0), [me]);
-  const list = me.requests.filter((r) => filter === "ALL" || (filter === "OTHER" ? r.status === "REJECTED" || r.status === "CANCELLED" : r.status === filter));
+  const mine = me.requests.filter((r) => !r.replacedBy);
+  const [editing, setEditing] = useState<Req | null>(null);
+  const list = mine.filter((r) => filter === "ALL" || (filter === "OTHER" ? r.status === "REJECTED" || r.status === "CANCELLED" : r.status === filter));
   const cancel = async (r: Req) => {
     if (!confirm(`ยกเลิกคำขอ ${r.id}?`)) return;
     setBusy(true);
@@ -233,7 +245,7 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
         <button className="btn btn-primary w-full rounded-[1.2rem] py-4 text-base" onClick={() => setCompose("LEAVE")}><Plus size={20} />ยื่นคำร้องขอลา / OT / แก้เวลา / เปลี่ยนกะ</button>
 
         <section className="card p-5">
-          <div className="mb-2 flex items-center justify-between"><h2 className="font-display font-semibold">คำขอของฉัน</h2><span className="text-xs text-ink-3">{me.requests.length} รายการ</span></div>
+          <div className="mb-2 flex items-center justify-between"><h2 className="font-display font-semibold">คำขอของฉัน</h2><span className="text-xs text-ink-3">{mine.length} รายการ</span></div>
           <div className="mb-1 flex flex-wrap gap-1.5 text-xs">
             {([["ALL", "ทั้งหมด"], ["PENDING", "รออนุมัติ"], ["APPROVED", "อนุมัติ"], ["OTHER", "ไม่อนุมัติ/ยกเลิก"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setFilter(k)} className={`shrink-0 rounded-full px-3 py-1.5 font-medium ${filter === k ? "bg-navy-800 text-white" : "bg-canvas text-ink-2"}`}>{l}{k === "PENDING" ? ` (${me.requests.filter((r) => r.status === "PENDING").length})` : ""}</button>
@@ -244,6 +256,7 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
       </main>
 
       {compose && <Compose ctx={ctx} kind={compose} date={composeDate} onClose={() => setCompose(null)} />}
+      {editing && <Compose ctx={ctx} kind={editing.kind} edit={editing} onClose={() => setEditing(null)} />}
       {open && (
         <Sheet title={`${reqTitle(open, me.leaveTypes)} · ${open.id}`} onClose={() => setOpen(null)}>
           <dl className="mb-5 grid grid-cols-[6rem_1fr] gap-y-2.5 text-sm">
@@ -254,6 +267,7 @@ export function Leave(ctx: Ctx & { compose: ReqKind | null; composeDate?: string
             {open.createdAt && <><dt className="text-ink-3">ยื่นเมื่อ</dt><dd>{thDate(open.createdAt.slice(0, 10))} {new Date(open.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" })}</dd></>}
             {open.decidedBy && <><dt className="text-ink-3">ผู้พิจารณา</dt><dd>{open.decidedBy}{open.decideNote ? ` — “${open.decideNote}”` : ""}</dd></>}
           </dl>
+          {open.status === "PENDING" && ["LEAVE", "OT", "ADJ"].includes(open.kind) && <button className="btn btn-primary mb-3 w-full" disabled={busy} onClick={() => { setEditing(open); setOpen(null); }}>แก้ไขคำขอนี้</button>}
           {open.status === "PENDING" && <button className="btn mb-4 w-full bg-rose-50 text-rose-700" disabled={busy} onClick={() => cancel(open)}>ยกเลิกคำขอนี้</button>}
         </Sheet>
       )}

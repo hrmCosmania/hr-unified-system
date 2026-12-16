@@ -10,7 +10,7 @@ export interface Req {
   id: string; kind: ReqKind; e: string; date: string; dateTo?: string; leaveType?: string; part?: "FULL" | "AM" | "PM" | "HOUR"; lvStart?: string; lvEnd?: string;
   otStart?: string; otEnd?: string; adjIn?: string; adjOut?: string;
   shift?: string; shiftName?: string; date2?: string; shift2?: string; shift2Name?: string; reason?: string; status: ReqStatus;
-  createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string; files?: string[];
+  createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string; files?: string[]; replacedBy?: string;
   /* ฝั่งหัวหน้า */ code?: string; name?: string; nick?: string; position?: string; dept?: string;
 }
 export interface Site { name: string; lat: number; lng: number; radius: number }

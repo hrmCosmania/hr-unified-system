@@ -28,6 +28,8 @@ export interface Api {
   punch(lat: number, lng: number, acc: number, photo?: string, at?: string): Promise<PunchResult>;
   request(kind: ReqKind, data: Record<string, unknown>): Promise<Req>;
   cancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
+  /** แก้ไขคำขอที่รออนุมัติ (ลา/OT/แก้เวลา) — คำขอเดิมถูกยกเลิกและแทนด้วยฉบับใหม่ */
+  edit(id: string, kind: ReqKind, data: Record<string, unknown>): Promise<Req | { conflict: true }>;
   team(): Promise<Team>;
   decide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   /** รูปแนบคำขอ: อัปโหลด (คืนเส้นทางไฟล์) · ลิงก์ดูรูปชั่วคราว · ลบรูปที่ยังไม่ได้แนบกับคำขอ */
@@ -76,6 +78,7 @@ function realApi(): Api {
     punch: (lat, lng, acc, photo, at) => rpc<PunchResult>("ess_punch", { p_lat: lat, p_lng: lng, p_acc: acc, ...(photo ? { p_photo: photo } : {}), ...(at ? { p_at: at } : {}) }),
     request: async (kind, data) => (await rpc<{ request: Req }>("ess_request", { p_kind: kind, p_data: data })).request,
     cancel: (id) => rpc("ess_cancel", { p_id: id }),
+    edit: async (id, _kind, data) => { const x = await rpc<{ request?: Req; conflict?: boolean }>("ess_edit", { p_id: id, p_data: data }); return x.request ?? { conflict: true as const }; },
     team: () => rpc<Team>("ess_team"),
     payslips: () => rpc<SlipSummary[]>("ess_payslips"),
     payslip: (pk) => rpc<Slip>("ess_payslip", { p_pk: pk }),
@@ -192,6 +195,14 @@ function demoApi(): Api {
       return r;
     },
     async cancel(id) { const r = me.requests.find((x) => x.id === id); if (r && r.status === "PENDING") { r.status = "CANCELLED"; return wait({ ok: true }); } return wait({ conflict: true }); },
+    async edit(id, kind, data) {
+      const r = me.requests.find((x) => x.id === id);
+      if (!r || r.status !== "PENDING") return wait({ conflict: true as const });
+      r.status = "CANCELLED";
+      const nr = await (this as unknown as Api).request(kind, data);
+      r.replacedBy = nr.id;
+      return nr;
+    },
     team: () => wait(team),
     payslips: () => wait(DEMO_SLIPS.map((x) => ({ pk: x.pk, payDate: x.payDate, net: x.net, gross: x.gross, totalDed: x.totalDed }))),
     async payslip(pk) { const x = DEMO_SLIPS.find((y) => y.pk === pk); if (!x) throw new Error("ยังไม่มีสลิปงวดนี้"); return wait(x); },

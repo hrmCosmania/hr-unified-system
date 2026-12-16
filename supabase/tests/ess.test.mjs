@@ -73,6 +73,7 @@ await pg.exec(read('supabase/migrations/20261216000100_ess_punch_offline.sql'));
 await pg.exec(read('supabase/migrations/20261216000200_ess_profile_and_pw_requests.sql'));
 await pg.exec(read('supabase/migrations/20261216000300_ess_holidays_company.sql'));
 await pg.exec(read('supabase/migrations/20261216000400_ess_week_template.sql'));
+await pg.exec(read('supabase/migrations/20261216000500_ess_edit.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -458,6 +459,33 @@ ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ไม่พ�
       ok(bad === 0 && n === 121, `week template ${c.pattern}${c.team || ''}${c.week ? ' custom' : ''}${c.weekAlt ? '+alt' : ''}: ess_me = E.codeOn (${bad} diffs)`);
     }
     await put('roster', {});
+  }
+
+  /* แก้ไขคำขอที่รออนุมัติ */
+  {
+    await put('roster', {});
+    await as(U1);
+    const dE = shift(today, 40), dE2 = shift(today, 41);
+    const ot = (await j(`select public.ess_request('OT', '{"date":"${dE}","start":"18:00","end":"20:00","reason":"งานด่วน"}')`)).request;
+    let ed = await j(`select public.ess_edit('${ot.id}', '{"date":"${dE}","start":"18:00","end":"21:00","reason":"งานด่วน แก้เวลา"}')`);
+    const rq = (await doc('requests')).data;
+    ok(ed.ok && ed.request.otEnd.endsWith('21:00') && ed.replaced === ot.id && rq[ot.id].status === 'CANCELLED' && rq[ot.id].replacedBy === ed.request.id && rq[ed.request.id].status === 'PENDING', 'edit OT: old cancelled + replacedBy, new pending');
+    const lv = (await j(`select public.ess_request('LEAVE', '{"date":"${dE}","dateTo":"${dE}","leaveType":"VACATION","part":"FULL"}')`)).request;
+    ed = await j(`select public.ess_edit('${lv.id}', '{"date":"${dE}","dateTo":"${dE2}","leaveType":"VACATION","part":"FULL"}')`);
+    ok(ed.ok && ed.request.dateTo === dE2, 'edit leave: extend to 2 days (overlap with itself allowed)');
+    const lv2 = (await j(`select public.ess_request('LEAVE', '{"date":"${shift(today, 50)}","dateTo":"${shift(today, 50)}","leaveType":"VACATION","part":"FULL"}')`)).request;
+    const msg = await fails(`select public.ess_edit('${lv2.id}', '{"date":"${dE}","dateTo":"${dE}","leaveType":"VACATION","part":"FULL"}')`);
+    ok(msg.includes('มีคำขอลา') && (await doc('requests')).data[lv2.id].status === 'PENDING', 'edit into an overlapping leave refused and the original is untouched');
+    ok((await fails(`select public.ess_edit('${lv2.id}', '{"date":"${shift(today, 50)}","dateTo":"${shift(today, 50)}","leaveType":"NOPE"}')`)).includes('ประเภทการลา') && (await doc('requests')).data[lv2.id].status === 'PENDING', 'invalid edit rolls back');
+    await as(UM);
+    await j(`select public.ess_decide('${ed.request.id}', true, '')`);
+    await as(U1);
+    ok((await j(`select public.ess_edit('${ed.request.id}', '{"date":"${dE}","dateTo":"${dE}","leaveType":"VACATION"}')`)).conflict, 'cannot edit a decided request');
+    await as(UX);
+    ok((await fails(`select public.ess_edit('${lv2.id}', '{"date":"${shift(today, 50)}","leaveType":"VACATION"}')`)).includes('ไม่พบ'), 'cannot edit someone else');
+    await as(U1);
+    const sc = (await j(`select public.ess_request('SHIFT', '{"date":"${shift(today, 45)}","shift":"D","reason":"x"}')`)).request;
+    ok((await fails(`select public.ess_edit('${sc.id}', '{"date":"${shift(today, 45)}","shift":"D"}')`)).includes('แก้ไขไม่ได้'), 'shift requests: cancel and re-file instead');
   }
 
   /* ลืมรหัสผ่าน */
