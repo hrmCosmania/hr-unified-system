@@ -95,6 +95,8 @@ for (const c of [0, 20, 25, 28, 30]) ok(L.daysBetween("2026-11-01", "2027-04-30"
   const mat = { code: "MATERNITY", name: "ลาคลอด", calendar: true, quota: 98 };
   const vac = { code: "VACATION", name: "ลาพักผ่อน", quota: 6, tiers: [{ years: 0, days: 0 }, { years: 1, days: 6 }, { years: 3, days: 10 }] };
   const sx = { ...s, leaveTypes: [mat, vac, { code: "SICK", name: "ลาป่วย" }], roster: {} as Record<string, string> };
+  // แอพส่งตารางกะที่รวมแม่แบบแล้ว (ess_me) — ในเทสใส่เซลล์ให้ครบทั้งสองฝั่ง
+  for (const d of L.daysBetween("2026-12-01", "2027-03-08")) sx.roster["E1|" + d] = L.dow(d) === 0 ? "OFF" : "D";
   const ix = E.idx(sx);
   const r = { e: "E1", kind: "LEAVE", leaveType: "MATERNITY", date: "2026-12-01", dateTo: "2027-03-08" }; // 98 วันปฏิทิน
   ok(L.leaveDays(sx as any, r as any, true) === 98 && E.leaveDays(sx, r, ix) === 98, "ลาคลอดนับ 98 วันรวมวันหยุด");

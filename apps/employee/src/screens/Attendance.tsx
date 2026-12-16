@@ -265,9 +265,12 @@ export function Attendance(ctx: Ctx) {
                 <li key={d}>
                   <button className={`flex w-full items-center gap-3 py-2.5 text-left ${issue && !issue.waiting ? "-mx-2 rounded-xl bg-rose-50 px-2" : ""}`} style={issue && !issue.waiting ? { width: "calc(100% + 1rem)" } : undefined} onClick={() => setDay(d)}>
                     <div className="w-12 shrink-0 text-center"><div className="text-[11px] text-ink-3">{TH_DOW_S[dow(d)]}</div><div className="font-semibold">{+d.slice(8)}</div><div className="text-[10px] text-ink-3">{TH_MONTH[+d.slice(5, 7) - 1]}</div></div>
-                    <div className="flex flex-1 gap-4 text-sm tabular-nums">
-                      <span className="inline-flex items-center gap-1"><LogIn size={14} className="text-leaf-600" />{io.in ?? "--:--"}</span>
-                      <span className="inline-flex items-center gap-1"><LogOut size={14} className="text-brand-600" />{io.out ?? "--:--"}</span>
+                    <div className="flex-1">
+                      <div className="flex gap-4 text-sm tabular-nums">
+                        <span className="inline-flex items-center gap-1"><LogIn size={14} className="text-leaf-600" />{io.in ?? "--:--"}</span>
+                        <span className="inline-flex items-center gap-1"><LogOut size={14} className="text-brand-600" />{io.out ?? "--:--"}</span>
+                      </div>
+                      {st.shift && <div className="mt-0.5 text-[11px] text-ink-3">กะ {st.shift.name || st.shift.code}{st.shift.start ? ` ${st.shift.start}–${st.shift.end}` : ""}</div>}
                     </div>
                     {issue ? <span className={`text-right text-xs font-semibold ${issue.waiting ? "text-amber-600" : "text-rose-600"}`}>{issue.label}{!issue.waiting && <span className="block text-[10px] font-normal">แตะเพื่อแก้/ลา</span>}</span>
                       : <span className="inline-flex items-center gap-1.5 text-xs text-ink-2"><i className={`h-2 w-2 rounded-full ${DOT[st.status]}`} />{LABEL[st.status]}{st.status === "late" ? ` ${st.lateMin}น.` : ""}</span>}
