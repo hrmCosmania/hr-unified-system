@@ -74,6 +74,7 @@ await pg.exec(read('supabase/migrations/20261216000200_ess_profile_and_pw_reques
 await pg.exec(read('supabase/migrations/20261216000300_ess_holidays_company.sql'));
 await pg.exec(read('supabase/migrations/20261216000400_ess_week_template.sql'));
 await pg.exec(read('supabase/migrations/20261216000500_ess_edit.sql'));
+await pg.exec(read('supabase/migrations/20261216000600_ess_amend.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -486,6 +487,63 @@ ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ไม่พ�
     await as(U1);
     const sc = (await j(`select public.ess_request('SHIFT', '{"date":"${shift(today, 45)}","shift":"D","reason":"x"}')`)).request;
     ok((await fails(`select public.ess_edit('${sc.id}', '{"date":"${shift(today, 45)}","shift":"D"}')`)).includes('แก้ไขไม่ได้'), 'shift requests: cancel and re-file instead');
+  }
+
+  /* ขอแก้ไข/ยกเลิก คำขอที่อนุมัติแล้ว */
+  {
+    await put('roster', {});
+    await as(U1);
+    const a1 = shift(today, 60), a2 = shift(today, 61), a3 = shift(today, 62);
+    const mk = async (k, d) => { const q = (await j(`select public.ess_request('OT', '{"date":"${d}","start":"18:00","end":"20:00","reason":"งาน"}')`)).request; await as(UM); await j(`select public.ess_decide('${q.id}', true, '')`); await as(U1); return q; };
+    const o1 = await mk('OT', a1);
+    ok((await fails(`select public.ess_amend('${o1.id}', 'EDIT', '{"date":"${a1}","start":"18:00","end":"21:00"}', '')`)).includes('เหตุผล'), 'amend: reason required');
+    let am = await j(`select public.ess_amend('${o1.id}', 'EDIT', '{"date":"${a1}","start":"18:00","end":"21:00","reason":"x"}', 'ทำเกินเวลา')`);
+    let rq = (await doc('requests')).data;
+    ok(am.ok && rq[o1.id].status === 'APPROVED' && rq[o1.id].amend.status === 'PENDING' && rq[o1.id].otEnd.endsWith('20:00'), 'amend: original stays APPROVED and unchanged while pending');
+    ok((await fails(`select public.ess_amend('${o1.id}', 'CANCEL', '{}', 'อีกที')`)).includes('รออนุมัติอยู่แล้ว'), 'amend: only one pending at a time');
+    await as(UM);
+    ok((await j('select public.ess_me()')).pendingApprovals >= 1, 'amend counts in pendingApprovals');
+    ok((await j('select public.ess_team()')).requests.some((r) => r.id === o1.id && r.amend.status === 'PENDING'), 'amend visible to supervisor');
+    await as(UX);
+    ok((await fails(`select public.ess_amend_decide('${o1.id}', true, '')`)).includes('ไม่ใช่หัวหน้า'), 'amend: non-supervisor cannot decide');
+    await as(UM);
+    const dd = await j(`select public.ess_amend_decide('${o1.id}', true, 'ok')`);
+    rq = (await doc('requests')).data;
+    const nw = rq[rq[o1.id].replacedBy];
+    ok(dd.ok && rq[o1.id].status === 'CANCELLED' && nw && nw.status === 'APPROVED' && nw.otEnd.endsWith('21:00') && nw.amendOf === o1.id && nw.e === o1.e, 'amend EDIT approved: old cancelled, new APPROVED');
+    ok((await j(`select public.ess_amend_decide('${o1.id}', true, '')`)).conflict, 'amend: second decision refused');
+    await as(U1);
+    // ยกเลิก
+    const o2 = await mk('OT', a2);
+    await j(`select public.ess_amend('${o2.id}', 'CANCEL', '{}', 'ไม่ได้ทำ')`);
+    await as(UM);
+    await j(`select public.ess_amend_decide('${o2.id}', true, '')`);
+    rq = (await doc('requests')).data;
+    ok(rq[o2.id].status === 'CANCELLED' && !rq[o2.id].replacedBy, 'amend CANCEL approved: request cancelled');
+    // ไม่อนุมัติ + ถอน
+    await as(U1);
+    const o3 = await mk('OT', a3);
+    await j(`select public.ess_amend('${o3.id}', 'CANCEL', '{}', 'ลองดู')`);
+    await as(UM);
+    await j(`select public.ess_amend_decide('${o3.id}', false, 'ต้องใช้')`);
+    rq = (await doc('requests')).data;
+    ok(rq[o3.id].status === 'APPROVED' && rq[o3.id].amend.status === 'REJECTED' && rq[o3.id].amend.decideNote === 'ต้องใช้', 'amend rejected: request stays approved with note');
+    await as(U1);
+    await j(`select public.ess_amend('${o3.id}', 'CANCEL', '{}', 'ขออีกครั้ง')`);
+    ok((await j(`select public.ess_amend_cancel('${o3.id}')`)).ok && !(await doc('requests')).data[o3.id].amend, 'amend withdrawn by employee');
+    // แก้ไขที่ซ้อนกับลาเดิมต้องถูกปฏิเสธและไม่แตะของเดิม
+    const l1 = (await j(`select public.ess_request('LEAVE', '{"date":"${shift(today, 70)}","dateTo":"${shift(today, 70)}","leaveType":"VACATION","part":"FULL"}')`)).request;
+    await as(UM); await j(`select public.ess_decide('${l1.id}', true, '')`); await as(U1);
+    ok((await j(`select public.ess_amend('${l1.id}', 'EDIT', '{"date":"${shift(today, 70)}","dateTo":"${shift(today, 71)}","leaveType":"VACATION","part":"FULL"}', 'ต่อวัน')`)).ok && (await doc('requests')).data[l1.id].status === 'APPROVED', 'amend leave: extend validates against itself and rolls back test state');
+    ok((await fails(`select public.ess_amend('${l1.id}', 'EDIT', '{"date":"${shift(today, 70)}","leaveType":"NOPE"}', 'x')`)).length > 0, 'amend: invalid data refused');
+    // นำเข้า HumanSoft / ไม่ใช่ของตัวเอง / ไม่ใช่ APPROVED
+    await as(UX);
+    ok((await fails(`select public.ess_amend('${l1.id}', 'CANCEL', '{}', 'x')`)).includes('ไม่พบ'), 'amend: not someone else’s');
+    await as(U1);
+    const pend = (await j(`select public.ess_request('OT', '{"date":"${shift(today, 80)}","start":"18:00","end":"19:00"}')`)).request;
+    ok((await j(`select public.ess_amend('${pend.id}', 'CANCEL', '{}', 'x')`)).conflict, 'amend: pending requests use cancel/edit instead');
+    await pg.query(`update public.plfl_doc set data = jsonb_set(data, '{${pend.id},status}', '"APPROVED"') || jsonb_build_object('${pend.id}', jsonb_set(jsonb_set(data -> '${pend.id}', '{status}', '"APPROVED"'), '{src}', '"humansoft"')) where key='requests'`);
+    ok((await fails(`select public.ess_amend('${pend.id}', 'CANCEL', '{}', 'x')`)).includes('นำเข้า'), 'amend: HumanSoft imports refused');
   }
 
   /* ลืมรหัสผ่าน */

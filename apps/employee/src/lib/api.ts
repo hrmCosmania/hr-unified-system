@@ -30,6 +30,10 @@ export interface Api {
   cancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   /** แก้ไขคำขอที่รออนุมัติ (ลา/OT/แก้เวลา) — คำขอเดิมถูกยกเลิกและแทนด้วยฉบับใหม่ */
   edit(id: string, kind: ReqKind, data: Record<string, unknown>): Promise<Req | { conflict: true }>;
+  /** ขอแก้ไข/ยกเลิก คำขอที่อนุมัติแล้ว (ต้องให้หัวหน้าอนุมัติอีกครั้ง) · ถอนคำขอแก้ไข · หัวหน้าพิจารณา */
+  amend(id: string, type: "EDIT" | "CANCEL", data: Record<string, unknown>, reason: string): Promise<Req | { conflict: true }>;
+  amendCancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
+  amendDecide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   team(): Promise<Team>;
   decide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   /** รูปแนบคำขอ: อัปโหลด (คืนเส้นทางไฟล์) · ลิงก์ดูรูปชั่วคราว · ลบรูปที่ยังไม่ได้แนบกับคำขอ */
@@ -79,6 +83,9 @@ function realApi(): Api {
     request: async (kind, data) => (await rpc<{ request: Req }>("ess_request", { p_kind: kind, p_data: data })).request,
     cancel: (id) => rpc("ess_cancel", { p_id: id }),
     edit: async (id, _kind, data) => { const x = await rpc<{ request?: Req; conflict?: boolean }>("ess_edit", { p_id: id, p_data: data }); return x.request ?? { conflict: true as const }; },
+    amend: async (id, type, data, reason) => { const x = await rpc<{ request?: Req; conflict?: boolean }>("ess_amend", { p_id: id, p_type: type, p_data: data, p_reason: reason }); return x.request ?? { conflict: true as const }; },
+    amendCancel: (id) => rpc("ess_amend_cancel", { p_id: id }),
+    amendDecide: (id, approve, note) => rpc("ess_amend_decide", { p_id: id, p_approve: approve, p_note: note }),
     team: () => rpc<Team>("ess_team"),
     payslips: () => rpc<SlipSummary[]>("ess_payslips"),
     payslip: (pk) => rpc<Slip>("ess_payslip", { p_pk: pk }),
@@ -202,6 +209,21 @@ function demoApi(): Api {
       const nr = await (this as unknown as Api).request(kind, data);
       r.replacedBy = nr.id;
       return nr;
+    },
+    async amend(id, type, data, reason) {
+      const r = me.requests.find((x) => x.id === id);
+      if (!r || r.status !== "APPROVED") return wait({ conflict: true as const });
+      if (!reason.trim()) throw new Error("กรุณาระบุเหตุผล");
+      r.amend = { type, reason, status: "PENDING", createdAt: new Date().toISOString() };
+      if (type === "EDIT") { const d = data as { date?: string; reason?: string }; r.amend.rec = { ...r, date: d.date || r.date, reason: d.reason ?? r.reason }; }
+      return wait(r);
+    },
+    async amendCancel(id) { const r = me.requests.find((x) => x.id === id); if (r?.amend?.status === "PENDING") { delete r.amend; return wait({ ok: true }); } return wait({ conflict: true }); },
+    async amendDecide(id, approve) {
+      const r = team.requests.find((x) => x.id === id);
+      if (!r?.amend || r.amend.status !== "PENDING") return wait({ conflict: true });
+      if (approve) { r.status = "CANCELLED"; delete r.amend; } else r.amend.status = "REJECTED";
+      return wait({ ok: true });
     },
     team: () => wait(team),
     payslips: () => wait(DEMO_SLIPS.map((x) => ({ pk: x.pk, payDate: x.payDate, net: x.net, gross: x.gross, totalDed: x.totalDed }))),

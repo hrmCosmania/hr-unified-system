@@ -20,7 +20,7 @@ export function Approvals(ctx: Ctx) {
     if (!approve && !note.trim()) return toast("กรุณาระบุเหตุผลที่ไม่อนุมัติ", "bad");
     setBusy(true);
     try {
-      const x = await api.decide(r.id, approve, note.trim());
+      const x = isAm(r) ? await api.amendDecide(r.id, approve, note.trim()) : await api.decide(r.id, approve, note.trim());
       toast(x.conflict ? "คำขอนี้ถูกพิจารณาหรือยกเลิกไปแล้ว" : approve ? `อนุมัติ ${r.id} แล้ว` : `ไม่อนุมัติ ${r.id}`, x.conflict ? "info" : "ok");
       setOpen(null); setNote("");
       await Promise.all([load(), ctx.reload()]);
@@ -34,7 +34,7 @@ export function Approvals(ctx: Ctx) {
     setBusy(true);
     let ok = 0, skip = 0, fail = 0;
     for (const id of ids) {
-      try { const x = await api.decide(id, true, ""); if (x.conflict) skip++; else ok++; } catch { fail++; }
+      try { const rr = team?.requests.find((q) => q.id === id); const x = rr && isAm(rr) ? await api.amendDecide(id, true, "") : await api.decide(id, true, ""); if (x.conflict) skip++; else ok++; } catch { fail++; }
     }
     setSel(new Set()); setBusy(false);
     toast(`อนุมัติแล้ว ${ok} รายการ${skip ? ` · ข้าม ${skip} (ถูกพิจารณาแล้ว)` : ""}${fail ? ` · ผิดพลาด ${fail}` : ""}`, fail ? "bad" : "ok");
@@ -42,8 +42,9 @@ export function Approvals(ctx: Ctx) {
   };
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  const pending = team?.requests.filter((r) => r.status === "PENDING") ?? [];
-  const done = team?.requests.filter((r) => r.status !== "PENDING") ?? [];
+  const isAm = (r: Req) => r.status === "APPROVED" && r.amend?.status === "PENDING";
+  const pending = team?.requests.filter((r) => r.status === "PENDING" || isAm(r)) ?? [];
+  const done = team?.requests.filter((r) => r.status !== "PENDING" && !isAm(r)) ?? [];
   const list = view === "PENDING" ? pending : done;
 
   return (
@@ -77,19 +78,20 @@ export function Approvals(ctx: Ctx) {
               <article key={r.id} className="card p-4">
                 <button className="w-full text-left" onClick={() => { setOpen(r); setNote(""); }}>
                   <div className="flex items-center gap-3">
-                    {r.status === "PENDING" && pending.length > 1 && <input type="checkbox" aria-label="เลือก" className="h-4 w-4 shrink-0 accent-brand-600" checked={sel.has(r.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(r.id)} />}
+                    {(r.status === "PENDING" || isAm(r)) && pending.length > 1 && <input type="checkbox" aria-label="เลือก" className="h-4 w-4 shrink-0 accent-brand-600" checked={sel.has(r.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(r.id)} />}
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 font-semibold text-brand-600">{initial(r.nick || r.name || "?")}</span>
                     <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{r.name}{r.nick ? ` (${r.nick})` : ""}</div><div className="truncate text-xs text-ink-3">{r.position || r.code}</div></div>
-                    <Pill status={r.status} />
+                    {isAm(r) ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">ขอ{r.amend!.type === "EDIT" ? "แก้ไข" : "ยกเลิก"}</span> : <Pill status={r.status} />}
                   </div>
                   <div className="mt-3 rounded-2xl bg-canvas px-3 py-2.5 text-sm">
                     <div className="font-semibold">{reqTitle(r, ctx.me.leaveTypes)}</div>
                     <div className="text-ink-2">{reqWhen(r)}</div>
                     {r.reason && <div className="mt-1 text-xs text-ink-3">“{r.reason}”</div>}
+                    {isAm(r) && <div className="mt-1.5 rounded-xl bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">ขอ{r.amend!.type === "EDIT" ? "แก้ไขเป็น: " : "ยกเลิก"}{r.amend!.type === "EDIT" && r.amend!.rec ? reqWhen(r.amend!.rec as Req) : ""} · เหตุผล: {r.amend!.reason}</div>}
                     {!!r.files?.length && <div className="mt-1 text-xs text-brand-600">📎 แนบรูป {r.files.length} รูป</div>}
                   </div>
                 </button>
-                {r.status === "PENDING" && (
+                {(r.status === "PENDING" || isAm(r)) && (
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button className="btn bg-rose-50 text-rose-700" onClick={() => { setOpen(r); setNote(""); }}><X size={18} />ไม่อนุมัติ</button>
                     <button className="btn bg-gradient-to-r from-leaf-500 to-leaf-600 text-white shadow-sm" disabled={busy} onClick={() => decide(r, true)}><Check size={18} />อนุมัติ</button>
@@ -110,9 +112,10 @@ export function Approvals(ctx: Ctx) {
             <dt className="text-ink-3">วันที่/เวลา</dt><dd>{reqWhen(open)}</dd>
             <dt className="text-ink-3">เหตุผล</dt><dd>{open.reason || "–"}</dd>
             {!!open.files?.length && <><dt className="text-ink-3">รูปแนบ</dt><dd><PhotoGallery paths={open.files} /></dd></>}
-            <dt className="text-ink-3">สถานะ</dt><dd><Pill status={open.status} /></dd>
+            <dt className="text-ink-3">สถานะ</dt><dd>{isAm(open) ? `อนุมัติแล้ว · ขอ${open.amend!.type === "EDIT" ? "แก้ไข" : "ยกเลิก"}` : <Pill status={open.status} />}</dd>
+            {isAm(open) && <><dt className="text-ink-3">ขอ{open.amend!.type === "EDIT" ? "แก้ไข" : "ยกเลิก"}</dt><dd>{open.amend!.type === "EDIT" && open.amend!.rec ? <>เป็น {reqWhen(open.amend!.rec as Req)}<br /></> : null}เหตุผล: {open.amend!.reason}</dd></>}
           </dl>
-          {open.status === "PENDING" && (
+          {(open.status === "PENDING" || isAm(open)) && (
             <div className="space-y-3 pb-4">
               <label className="block"><Label hint="(บังคับเมื่อไม่อนุมัติ)">หมายเหตุถึงพนักงาน</Label><textarea className="field min-h-16" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>
               <div className="grid grid-cols-2 gap-2">

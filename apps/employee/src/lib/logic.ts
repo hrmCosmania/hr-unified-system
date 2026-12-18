@@ -6,11 +6,13 @@ export interface LeaveType { code: string; name: string; quota?: number; paid?: 
 export interface Punch { c: string; t: string; dv?: string; src?: string; geo?: { lat: number; lng: number; acc: number; d: number } }
 export type ReqKind = "LEAVE" | "OT" | "ADJ" | "SHIFT";
 export type ReqStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+/** ขอแก้ไข/ยกเลิก คำขอที่อนุมัติแล้ว — คำขอเดิมยังมีผลจนกว่าหัวหน้าจะอนุมัติ */
+export interface Amend { type: "EDIT" | "CANCEL"; reason: string; status: "PENDING" | "REJECTED"; createdAt?: string; decideNote?: string; rec?: Partial<Req> }
 export interface Req {
   id: string; kind: ReqKind; e: string; date: string; dateTo?: string; leaveType?: string; part?: "FULL" | "AM" | "PM" | "HOUR"; lvStart?: string; lvEnd?: string;
   otStart?: string; otEnd?: string; adjIn?: string; adjOut?: string;
   shift?: string; shiftName?: string; date2?: string; shift2?: string; shift2Name?: string; reason?: string; status: ReqStatus;
-  createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string; files?: string[]; replacedBy?: string;
+  createdAt?: string; createdBy?: string; decidedAt?: string | null; decidedBy?: string | null; decideNote?: string; src?: string; files?: string[]; replacedBy?: string; amendOf?: string; amend?: Amend;
   /* ฝั่งหัวหน้า */ code?: string; name?: string; nick?: string; position?: string; dept?: string;
 }
 export interface Site { name: string; lat: number; lng: number; radius: number }
