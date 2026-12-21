@@ -14172,6 +14172,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 </style>
 <script src="/shared/probation-print.js"></script>
 <script src="/shared/transfer-print.js"></script>
+<script src="/shared/cert-print.js"></script>
 <script id="probation-eval-script">
 /* ผลประเมินทดลองงานจากหัวหน้างาน (ตาราง hr_probation_evals — supabase/migrations/20261210000100_probation_eval.sql)
    - หน้าต่าง "ประเมินผลทดลองงาน": สร้างลิงก์ใช้ครั้งเดียว (?t=) ให้ผลเข้าระบบทันที
@@ -14674,10 +14675,10 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       var files = (r.files||[]).map(function(f,i){ return '<div class="small"><a href="#" onclick="scFileOpen(\''+attr(r.id)+'\','+i+');return false">📎 '+esc(f.name)+'</a> <a href="#" title="ลบไฟล์" onclick="scFileDel(\''+attr(r.id)+'\','+i+');return false">✕</a></div>'; }).join('');
       var chg = ['position','level','department','division'].filter(function(k){ var v = (r.rows||{})[k]; return v && norm(v.n)!=='' && norm(v.n)!==norm(v.o); })
         .map(function(k){ var v = r.rows[k]; return '<div class="small">'+esc(ROWS.find(function(x){return x.k===k;}).label)+': '+esc(v.o||'-')+' → <b>'+esc(v.n)+'</b></div>'; }).join('');
-      var canApply = (r.status==='อนุมัติแล้ว') && !r.appliedAt && r.empCode && emp(r.empCode);
+      var canApply = (r.status==='อนุมัติแล้ว') && !r.appliedAt && !r.transferId && r.empCode && emp(r.empCode);
       return '<tr><td><b>'+esc(r.no)+'</b><div class="small">'+esc(longDate(r.createdAt))+'</div></td>'
         + '<td><strong>'+esc(r.empName)+'</strong><div class="small">'+esc(r.empCode||'')+' · '+esc(r.company||'')+'</div></td>'
-        + '<td>'+(r.reasons||[]).map(function(x){ return '<span class="sc-pill">'+esc(x==='อื่นๆ'&&r.reasonOther?'อื่นๆ: '+r.reasonOther:x)+'</span>'; }).join('')+chg+'</td>'
+        + '<td>'+(r.reasons||[]).map(function(x){ return '<span class="sc-pill">'+esc(x==='อื่นๆ'&&r.reasonOther?'อื่นๆ: '+r.reasonOther:x)+'</span>'; }).join('')+chg+(r.transferNo?'<div class="small">🔄 ผูกกับโอนย้ายข้ามบริษัท <b>'+esc(r.transferNo)+'</b></div>':'')+'</td>'
         + '<td>'+esc(longDate(r.effective)||'-')+'</td>'
         + '<td><select onchange="scStatus(\''+attr(r.id)+'\',this.value)">'+STATUSES.map(function(s){ return '<option'+(s===r.status?' selected':'')+'>'+s+'</option>'; }).join('')+'</select><div style="margin-top:4px"><span class="sc-st '+stCls(r.status)+'">'+esc(r.status)+'</span></div></td>'
         + '<td>'+files+'<button class="btn-ghost btn-sm" onclick="scFileAdd(\''+attr(r.id)+'\')">+ แนบไฟล์ที่เซ็นแล้ว</button></td>'
@@ -14696,16 +14697,17 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       + '<div class="table-wrap"><table><thead><tr><th>เลขที่</th><th>พนักงาน</th><th>เหตุผล / สิ่งที่เปลี่ยน</th><th>มีผลวันที่</th><th>สถานะ</th><th>ไฟล์ที่ลงนาม</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>';
   }
   /* ขึ้นค่าจ้างที่อนุมัติแล้ว → ส่งอัตราใหม่เข้าระบบเงินเดือน */
-  function canPay(r){ return (r.reasons||[]).indexOf('ขึ้นค่าจ้าง')>=0 && (r.status==='อนุมัติแล้ว' || r.status==='ปรับข้อมูลพนักงานแล้ว') && r.empCode && emp(r.empCode); }
+  function canPay(r){ return !r.transferId && (r.reasons||[]).indexOf('ขึ้นค่าจ้าง')>=0 && (r.status==='อนุมัติแล้ว' || r.status==='ปรับข้อมูลพนักงานแล้ว') && r.empCode && emp(r.empCode); }
   window.scToPay = function(id){
     var r = list().find(function(x){ return x.id===id; }); if(!r || !canPay(r) || !window.plSendRate) return;
     window.plSendRate({ code:r.empCode, name:r.empName, salary:WAGE[r.id], from:r.effective, note:'FM-HR 015 เลขที่ '+r.no,
       onDone:function(){ var x = list().find(function(y){ return y.id===id; }); if(!x) return; x.payrollAt = new Date().toISOString(); x.updatedAt = x.payrollAt; saveDB(); renderHistory(); } });
   };
   window.scFilter = function(k,v){ filter[k] = v; renderHistory(); var i = document.querySelector('#scHistoryCard .sc-top input'); if(k==='q' && i){ i.focus(); i.setSelectionRange(v.length,v.length); } };
-  window.scStatus = function(id,s){ var r = list().find(function(x){ return x.id===id; }); if(!r) return; r.status = s; r.updatedAt = new Date().toISOString(); saveDB(); renderHistory(); };
+  window.scStatus = function(id,s){ var r = list().find(function(x){ return x.id===id; }); if(!r) return; if(r.transferId && window.ctMirror){ if(!window.ctMirror(r.transferId, s)){ renderHistory(); return; } } r.status = s; r.updatedAt = new Date().toISOString(); saveDB(); renderHistory(); };
   window.scDel = function(id){
     var r = list().find(function(x){ return x.id===id; }); if(!r) return;
+    if(r.transferId){ toast('ฟอร์มนี้ผูกกับรายการโอนย้ายข้ามบริษัท '+(r.transferNo||'')+' — ลบที่การ์ดโอนย้ายข้ามบริษัท'); return; }
     if(!confirm('ลบแบบฟอร์มเลขที่ '+r.no+' ของ '+r.empName+' ใช่ไหม? (ไฟล์ที่แนบไว้จะถูกลบด้วย กู้คืนไม่ได้)')) return;
     if(r.files && r.files.length){ try{ supabaseClient.storage.from('resumes').remove(r.files.map(function(f){ return f.path; })); }catch(e){} }
     DB.statusChanges = list().filter(function(x){ return x.id!==id; }); saveDB(); renderHistory();
@@ -14714,6 +14716,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   /* ---------- ปรับข้อมูลพนักงานตามแบบฟอร์มที่อนุมัติแล้ว ---------- */
   window.scApply = function(id){
     var r = list().find(function(x){ return x.id===id; }); if(!r) return;
+    if(r.transferId){ toast('ฟอร์มนี้ผูกกับรายการโอนย้ายข้ามบริษัท '+(r.transferNo||'')+' — กด "โอนย้ายพนักงาน" ที่การ์ดโอนย้ายข้ามบริษัทแทน (จะปรับบริษัท/ตำแหน่ง/ประวัติให้ครบในครั้งเดียว)'); return; }
     var e = emp(r.empCode); if(!e){ toast('ไม่พบพนักงานรหัส '+r.empCode); return; }
     var LB = {position:'ตำแหน่ง',level:'ระดับ',department:'แผนก',division:'ฝ่าย'}, ch = [];
     ['position','level','department','division'].forEach(function(k){
@@ -14797,6 +14800,43 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     TAB_RENDERERS['documents'] = function(){ prevDoc.apply(this, arguments); renderHistory(); };
   }
   document.addEventListener('keydown', function(ev){ if(ev.key==='Escape' && document.getElementById('scOverlay')) window.scClose(); });
+  /* ---------- ผูกกับการโอนย้ายข้ามบริษัท (company-transfer-script) ----------
+     แบบฟอร์ม FM-HR 015 ที่สร้างจากรายการโอนย้ายเป็นเอกสารหลักของการเปลี่ยนสถานะ: เหตุผล = โยกย้าย(+เปลี่ยนตำแหน่ง/ขึ้นค่าจ้าง)+อื่นๆ "โอนย้ายข้ามบริษัท"
+     ปรับข้อมูลพนักงานที่การ์ดโอนย้ายเท่านั้น (ปุ่มปรับข้อมูลของฟอร์มนี้ถูกซ่อน) · สถานะสองฝั่งสะท้อนกัน */
+  window.scLinkedUpsert = function(tr, wage){
+    var arr = list(), rec = tr.fm15Id ? arr.find(function(x){ return x.id===tr.fm15Id; }) : null;
+    if(rec && (rec.appliedAt || rec.status==='ปรับข้อมูลพนักงานแล้ว')) return rec;
+    var rows = {}; ['position','level','department','division'].forEach(function(k){
+      var v = (tr.rows||{})[k]||{o:'',n:''}; rows[k] = {o:v.o||'', n:(v.n||v.o||'')};
+    });
+    var coName = function(c){ return CO[c] || c; };
+    rows.condition = {o:'', n:'โอนย้ายจาก'+coName(tr.fromCo)+' ไป'+coName(tr.toCo)+' นับอายุงานและสิทธิวันลาต่อเนื่อง (หนังสือโอนย้ายเลขที่ '+(tr.no||'-')+')'};
+    var reasons = ['โยกย้าย'];
+    if(norm(rows.position.n)!=='' && norm(rows.position.n)!==norm(rows.position.o)) reasons.push('เปลี่ยนตำแหน่ง');
+    if(wage) reasons.push('ขึ้นค่าจ้าง');
+    reasons.push('อื่นๆ');
+    var sg = signers();
+    var data = { empCode:tr.empCode, empName:tr.empName, company:tr.fromCo, reasons:reasons, reasonOther:'โอนย้ายข้ามบริษัท '+tr.fromCo+' → '+tr.toCo,
+      rows:rows, extra:'', effective:tr.effective, supOld:tr.supOld||{code:'',name:'',title:''}, supNew:(tr.supNew&&tr.supNew.code)?tr.supNew:(tr.supOld||{code:'',name:'',title:''}),
+      hr:{name:sg.hr.name,title:sg.hr.title}, md:{name:sg.md.name,title:sg.md.title}, transferId:tr.id, transferNo:tr.no };
+    var now = new Date().toISOString();
+    if(!rec){
+      rec = Object.assign({ id:uid('sc_'), no:nextNo(), status:'ร่าง', files:[], createdAt:now, createdBy:'โอนย้ายข้ามบริษัท' }, data);
+      arr.push(rec);
+    } else {
+      var keep = {id:rec.id,no:rec.no,status:rec.status,files:rec.files||[],createdAt:rec.createdAt,createdBy:rec.createdBy,hr:rec.hr||data.hr,md:rec.md||data.md};
+      Object.keys(rec).forEach(function(k){ delete rec[k]; }); Object.assign(rec, data, keep);
+    }
+    rec.updatedAt = now;
+    if(wage) WAGE[rec.id] = wage;
+    saveDB(); renderHistory();
+    return rec;
+  };
+  window.scLinkedStatus = function(id, status){
+    var r = list().find(function(x){ return x.id===id; }); if(!r) return;
+    r.status = status; r.updatedAt = new Date().toISOString(); if(status==='ปรับข้อมูลพนักงานแล้ว') r.appliedAt = r.updatedAt; renderHistory();
+  };
+  window.scLinkedRemove = function(id){ DB.statusChanges = list().filter(function(x){ return x.id!==id; }); renderHistory(); };
   window.scRenderHistory = renderHistory;
 })();
 </script>
@@ -14913,7 +14953,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
         + '<div class="ct-warn">เช็คลิสต์ที่ระบบไม่ได้ทำให้: ① แจ้งออก/เข้าประกันสังคม (สปส.6-09 / 1-03) ภายใน 15 วัน ② ให้พนักงานแจ้งรายได้สะสมจากบริษัทเดิมเพื่อคำนวณภาษีต่อ (หรือขอ 50 ทวิ) ③ กองทุน PVD: แจ้งผู้จัดการกองทุนให้ย้ายนายจ้างโดยคงสมาชิกภาพ ④ ทำสัญญาจ้างฉบับใหม่ของบริษัทปลายทาง (เมนูสัญญาจ้าง) ⑤ ย้ายกล่องตำแหน่งในผังองค์กรเอง</div>';
     }
     h += '</div><div class="ct-ft">'
-      + (r.empCode ? '<button class="btn-ghost" onclick="ctPrint([\'notice\'])">🖨️ หนังสือแจ้ง</button><button class="btn-ghost" onclick="ctPrint([\'consent\'])">🖨️ หนังสือยินยอม</button><button class="btn-ghost" onclick="ctPrint([\'continuity\'])">🖨️ หนังสือรับรองอายุงาน</button><button class="btn-ghost" onclick="ctPrint([\'notice\',\'consent\',\'continuity\'])">🖨️ ครบ 3 ฉบับ</button>' : '')
+      + (r.empCode ? (r.fm15Id?'<button class="btn-ghost" onclick="ctOpenFm15(\''+attr(r.id)+'\')">📝 เปิด FM-HR 015 '+esc(r.fm15No||'')+'</button>':'')+'<button class="btn-ghost" onclick="ctPrint([\'notice\'])">🖨️ หนังสือแจ้ง</button><button class="btn-ghost" onclick="ctPrint([\'consent\'])">🖨️ หนังสือยินยอม</button><button class="btn-ghost" onclick="ctPrint([\'continuity\'])">🖨️ หนังสือรับรองอายุงาน</button><button class="btn-ghost" onclick="ctPrint([\'notice\',\'consent\',\'continuity\'])">🖨️ ครบ 3 ฉบับ</button>' : '')
       + '<button class="btn-primary" onclick="ctSave()">บันทึก</button></div></div></div>';
     document.body.insertAdjacentHTML('beforeend', h);
   }
@@ -14947,8 +14987,26 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       if(WAGE.new){ WAGE[S.id] = WAGE.new; delete WAGE.new; }
       list().push(S);
     }
-    var no = S.no; saveDB(); ctClose(); renderHistory(); toast('บันทึกแล้ว เลขที่ '+no);
+    var no = S.no, saved = list().find(function(x){ return x.id===S.id; }) || S, fm = linkFm15(saved);
+    saveDB(); ctClose(); renderHistory(); toast('บันทึกแล้ว เลขที่ '+no+(fm?' · ผูกกับ FM-HR 015 เลขที่ '+fm.no:''));
   };
+
+  /* ---------- ผูกกับแบบฟอร์ม FM-HR 015 (สร้าง/อัปเดตให้อัตโนมัติทุกครั้งที่บันทึก) ---------- */
+  var FM_MAP = {'ร่าง':'ร่าง','รอลงนาม':'รอลงนาม','อนุมัติแล้ว':'อนุมัติแล้ว','โอนย้ายแล้ว':'ปรับข้อมูลพนักงานแล้ว','ยกเลิก':'ยกเลิก'};
+  function linkFm15(tr){
+    if(!window.scLinkedUpsert) return null;
+    var fm = window.scLinkedUpsert(tr, WAGE[tr.id]||WAGE['new']||'');
+    if(fm){ tr.fm15Id = fm.id; tr.fm15No = fm.no; if(tr.status!=='โอนย้ายแล้ว' && fm.status!==FM_MAP[tr.status]) window.scLinkedStatus(fm.id, FM_MAP[tr.status]); }
+    return fm;
+  }
+  /* FM-HR 015 เปลี่ยนสถานะ → สะท้อนมาที่รายการโอนย้าย (คืน false = ไม่อนุญาต) */
+  window.ctMirror = function(trId, fmStatus){
+    var r = list().find(function(x){ return x.id===trId; }); if(!r) return true;
+    if(r.status==='โอนย้ายแล้ว'){ toast('โอนย้ายแล้ว เปลี่ยนสถานะไม่ได้'); return false; }
+    if(fmStatus==='ปรับข้อมูลพนักงานแล้ว'){ toast('สถานะนี้ตั้งโดยการกด "โอนย้ายพนักงาน" ที่การ์ดโอนย้ายข้ามบริษัท'); return false; }
+    r.status = fmStatus; r.updatedAt = new Date().toISOString(); renderHistory(); return true;
+  };
+  window.ctOpenFm15 = function(id){ var r = list().find(function(x){ return x.id===id; }); if(r && r.fm15Id && window.scEdit){ ctClose(); window.scEdit(r.fm15Id); } else toast('ยังไม่มีแบบฟอร์ม FM-HR 015 — กดบันทึกรายการโอนย้ายก่อน'); };
 
   /* ---------- โอนย้ายจริง ---------- */
   window.ctApply = function(id){
@@ -14982,6 +15040,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     e.companyHistory = hist; e.updatedAt = v4Now();
     if(window.hrdAudit) hrdAudit(e.empCode, au, 'โอนย้ายข้ามบริษัท '+r.no+' (มีผล '+r.effective+')');
     r.appliedAt = new Date().toISOString(); r.status = 'โอนย้ายแล้ว'; r.updatedAt = r.appliedAt;
+    if(r.fm15Id && window.scLinkedStatus) window.scLinkedStatus(r.fm15Id, 'ปรับข้อมูลพนักงานแล้ว');
     saveDB(); renderHistory(); if(window.epRerender) try{ window.epRerender(); }catch(x){}
     toast('โอนย้ายแล้ว — Payroll จะรับบริษัทใหม่เมื่อเปิดระบบเงินเดือนครั้งต่อไป · อย่าลืมเช็คลิสต์ประกันสังคม/ภาษี/PVD/สัญญาจ้างใหม่');
   };
@@ -14990,11 +15049,12 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     window.plSendRate({ code:r.empCode, name:r.empName, salary:WAGE[r.id], from:r.effective, note:'โอนย้ายข้ามบริษัท '+r.no,
       onDone:function(){ var x = list().find(function(y){ return y.id===id; }); if(!x) return; x.payrollAt = new Date().toISOString(); saveDB(); renderHistory(); } });
   };
-  window.ctStatus = function(id,s){ var r = list().find(function(x){ return x.id===id; }); if(!r) return; if(r.status==='โอนย้ายแล้ว'){ toast('โอนย้ายแล้วเปลี่ยนสถานะไม่ได้'); renderHistory(); return; } r.status = s; r.updatedAt = new Date().toISOString(); saveDB(); renderHistory(); };
+  window.ctStatus = function(id,s){ var r = list().find(function(x){ return x.id===id; }); if(!r) return; if(r.status==='โอนย้ายแล้ว'){ toast('โอนย้ายแล้วเปลี่ยนสถานะไม่ได้'); renderHistory(); return; } r.status = s; r.updatedAt = new Date().toISOString(); if(r.fm15Id && window.scLinkedStatus) window.scLinkedStatus(r.fm15Id, FM_MAP[s]); saveDB(); renderHistory(); };
   window.ctDel = function(id){
     var r = list().find(function(x){ return x.id===id; }); if(!r) return;
     if(r.status==='โอนย้ายแล้ว'){ toast('โอนย้ายแล้วลบไม่ได้ (เป็นหลักฐาน)'); return; }
     if(!confirm('ลบแบบฟอร์มเลขที่ '+r.no+' ของ '+r.empName+' ใช่ไหม?')) return;
+    if(r.fm15Id && window.scLinkedRemove) window.scLinkedRemove(r.fm15Id);
     DB.companyTransfers = list().filter(function(x){ return x.id!==id; }); saveDB(); renderHistory();
   };
   window.ctPrintRec = function(id, kinds){ var r = list().find(function(x){ return x.id===id; }); if(!r) return; var c = JSON.parse(JSON.stringify(r)); if(WAGE[id]) c.newWage = Number(WAGE[id]).toLocaleString('en-US'); T.print(c, kinds); };
@@ -15017,7 +15077,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
         + '<td>'+esc(r.fromCo)+' → <b>'+esc(r.toCo)+'</b>'+chg+'</td><td>'+esc(T.thaiDate(r.effective)||'-')+'</td>'
         + '<td><select onchange="ctStatus(\''+attr(r.id)+'\',this.value)"'+(r.status==='โอนย้ายแล้ว'?' disabled':'')+'>'+STATUSES.map(function(s){ return '<option'+(s===r.status?' selected':'')+'>'+s+'</option>'; }).join('')+'</select>'
         + '<div class="small">'+(r.consent&&r.consent.received?'✅ มีหนังสือยินยอมแล้ว':'⏳ ยังไม่ได้รับหนังสือยินยอม')+'</div></td>'
-        + '<td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick="ctEdit(\''+attr(r.id)+'\')">✏️ เปิด</button> <button class="btn-ghost btn-sm" onclick="ctPrintRec(\''+attr(r.id)+'\',[\'notice\',\'consent\',\'continuity\'])">🖨️ 3 ฉบับ</button>'
+        + '<td style="white-space:nowrap"><button class="btn-ghost btn-sm" onclick="ctEdit(\''+attr(r.id)+'\')">✏️ เปิด</button>'+(r.fm15Id?' <button class="btn-ghost btn-sm" title="แบบฟอร์มแจ้งเปลี่ยนแปลงสถานะ" onclick="ctOpenFm15(\''+attr(r.id)+'\')">📝 FM-HR 015 '+esc(r.fm15No||'')+'</button>':'')+' <button class="btn-ghost btn-sm" onclick="ctPrintRec(\''+attr(r.id)+'\',[\'notice\',\'consent\',\'continuity\'])">🖨️ 3 ฉบับ</button>'
         + (canApply?' <button class="btn-primary btn-sm" onclick="ctApply(\''+attr(r.id)+'\')">✅ โอนย้ายพนักงาน</button>':'')
         + (r.status==='โอนย้ายแล้ว'&&window.plSendRate?' <button class="btn-primary btn-sm" onclick="ctToPay(\''+attr(r.id)+'\')">💰 ส่งเงินเดือนใหม่</button>':'')
         + (r.appliedAt?'<div class="small">โอนย้ายเมื่อ '+esc(T.thaiDate(r.appliedAt))+'</div>':'')+(r.payrollAt?'<div class="small">ส่งเงินเดือนแล้ว '+esc(T.thaiDate(r.payrollAt))+'</div>':'')
@@ -15033,6 +15093,91 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   }
   document.addEventListener('keydown', function(ev){ if(ev.key==='Escape' && document.getElementById('ctOverlay')) window.ctClose(); });
   window.ctRenderHistory = renderHistory;
+})();
+</script>
+<style id="cert-style">
+.ce-note{font-size:12px;color:#60758A;margin-top:4px}
+</style>
+<script id="cert-script">
+/* หนังสือรับรอง (เงินเดือน/การทำงาน/การผ่านงาน) — หัวกระดาษเปลี่ยนตามบริษัทของพนักงาน; พิมพ์จาก /shared/cert-print.js
+   ตัวเลขเงินเดือนกรอกตอนออกเอกสารเท่านั้น ไม่เก็บใน HR; เก็บเฉพาะชื่อผู้ลงนามต่อบริษัท (settings.certSigners) */
+(function(){
+  'use strict';
+  var esc = function(s){ return escapeHtml(String(s==null?'':s)); };
+  var attr = function(s){ return v4EscapeAttr(s); };
+  var C = window.HRCertDoc, S = null;
+  function emp(c){ return (DB.employees||[]).find(function(e){ return e.empCode===c; }); }
+  function today(){ var d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function signers(){ DB.settings = DB.settings||{}; DB.settings.certSigners = DB.settings.certSigners||{}; return DB.settings.certSigners; }
+  function signer(co){ return signers()[co] || {name:'', title:'ผู้จัดการฝ่ายทรัพยากรบุคคล'}; }
+  function blank(){ return {kind:'salary', company:'', empCode:'', empName:'', position:'', startDate:'', endDate:'', baseSalary:'', travel:'', extras:[{label:'',amount:''}], docDate:today(), note:'', purpose:'', signer:{name:'',title:'ผู้จัดการฝ่ายทรัพยากรบุคคล'}}; }
+  window.certNew = function(){ S = blank(); view(); };
+  window.certClose = function(){ var o = document.getElementById('certOverlay'); if(o) o.remove(); S = null; };
+  window.certPick = function(v){
+    var c = String(v||'').split(' · ')[0].trim(), e = emp(c); if(!e) return;
+    S.empCode = e.empCode; S.empName = e.fullName||''; S.company = e.company||'CIL'; S.position = e.position||'';
+    S.startDate = e.startDate||''; S.endDate = e.status==='Inactive' ? (e.endDate||'') : ''; S.signer = Object.assign({}, signer(S.company)); view();
+  };
+  window.certSet = function(k,v,rerender){ S[k] = v; if(rerender) view(); };
+  window.certExtra = function(i,k,v){ S.extras[i][k] = v; };
+  window.certAddExtra = function(){ S.extras.push({label:'',amount:''}); view(); };
+  window.certSign = function(k,v){ S.signer[k] = v; };
+  window.certPrint = function(){
+    if(!S.empCode){ toast('กรุณาเลือกพนักงาน'); return; }
+    if(S.kind==='salary' && !C.money(S.baseSalary)){ toast('หนังสือรับรองเงินเดือนต้องกรอกฐานเงินเดือน'); return; }
+    if(S.signer.name){ signers()[S.company] = {name:S.signer.name, title:S.signer.title||'ผู้จัดการฝ่ายทรัพยากรบุคคล'}; saveDB(); }
+    C.print(JSON.parse(JSON.stringify(S)));
+  };
+  function inp(label, val, on, extra){ return '<div class="ct-f"><label>'+esc(label)+'</label><input value="'+attr(val)+'" onchange="'+on+'" '+(extra||'')+'></div>'; }
+  function view(){
+    var old = document.getElementById('certOverlay'); if(old) old.remove();
+    var r = S, cf = (typeof companyFilter!=='undefined') ? companyFilter : 'ALL';
+    var emps = (DB.employees||[]).filter(function(x){ return cf==='ALL' || x.company===cf; });
+    var h = '<div class="ct-overlay" id="certOverlay" onmousedown="if(event.target===this)certClose()"><div class="ct-box">'
+      + '<div class="ct-hd"><h2>📄 หนังสือรับรอง'+(r.company?' · หัวกระดาษ '+esc(r.company):'')+'</h2><button onclick="certClose()">ปิด</button></div><div class="ct-bd">'
+      + '<div class="ct-sec"><h3>1) พนักงานและประเภทเอกสาร</h3><div class="ct-grid">'
+      + '<div class="ct-f"><label>เลือกพนักงาน (ค้นหาด้วยรหัส ชื่อ หรือชื่อเล่น)</label><input list="certEmpList" value="'+attr(r.empCode?r.empCode+' · '+r.empName:'')+'" onchange="certPick(this.value)" placeholder="พิมพ์เพื่อค้นหา">'
+      + '<datalist id="certEmpList">'+emps.map(function(x){ return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · '))+'"></option>'; }).join('')+'</datalist></div>'
+      + '<div class="ct-f"><label>ประเภท</label><select onchange="certSet(\'kind\',this.value,true)">'+Object.keys(C.KINDS).map(function(k){ return '<option value="'+k+'"'+(k===r.kind?' selected':'')+'>'+esc(C.KINDS[k].title)+'</option>'; }).join('')+'</select></div>'
+      + (r.company ? '<div class="ct-f"><label>หัวกระดาษ/บริษัทที่ออกเอกสาร</label><select onchange="certSet(\'company\',this.value,true)"><option value="CMN"'+(r.company==='CMN'?' selected':'')+'>CMN — คอสเมเนีย</option><option value="CIL"'+(r.company==='CIL'?' selected':'')+'>CIL — คอสซูติค</option></select></div>' : '')
+      + '</div></div>';
+    if(r.empCode){
+      h += '<div class="ct-sec"><h3>2) รายละเอียดในหนังสือ</h3><div class="ct-grid">'
+        + inp('ตำแหน่ง', r.position, "certSet('position',this.value)")
+        + inp('วันที่เริ่มงาน', r.startDate, "certSet('startDate',this.value)", 'type="date"')
+        + inp('วันสุดท้ายของการทำงาน (เว้นว่าง = ยังทำงานอยู่)', r.endDate, "certSet('endDate',this.value)", 'type="date"')
+        + inp('วันที่ออกหนังสือ', r.docDate, "certSet('docDate',this.value)", 'type="date"')
+        + (r.kind==='salary' ? inp('ฐานเงินเดือน (บาท) — ไม่เก็บในระบบ', r.baseSalary, "certSet('baseSalary',this.value)", 'inputmode="decimal"')
+          + inp('ค่าเดินทาง (บาท) — เว้นว่างได้', r.travel, "certSet('travel',this.value)", 'inputmode="decimal"') : '')
+        + '</div>'
+        + (r.kind==='salary' ? r.extras.map(function(x,i){ return '<div class="ct-grid" style="margin-top:8px">'+inp('รายการเพิ่มเติม (เช่น ค่าตำแหน่ง)', x.label, "certExtra("+i+",'label',this.value)")+inp('จำนวนเงิน (บาท)', x.amount, "certExtra("+i+",'amount',this.value)", 'inputmode="decimal"')+'</div>'; }).join('')
+          + '<button class="btn-ghost btn-sm" style="margin-top:6px" onclick="certAddExtra()">+ เพิ่มรายการ</button>' : '')
+        + '<div class="ct-grid" style="margin-top:8px">'+inp('ข้อความเพิ่มเติม (ถ้ามี)', r.note, "certSet('note',this.value)")+inp('วัตถุประสงค์ท้ายหนังสือ (เว้นว่าง = ค่ามาตรฐาน)', r.purpose, "certSet('purpose',this.value)", 'placeholder="'+attr(C.KINDS[r.kind].purpose)+'"')+'</div></div>'
+        + '<div class="ct-sec"><h3>3) ผู้ลงนาม ('+esc(r.company)+')</h3><div class="ct-grid">'
+        + inp('ชื่อ-สกุลผู้ลงนาม', r.signer.name, "certSign('name',this.value)")+inp('ตำแหน่ง', r.signer.title, "certSign('title',this.value)")+'</div>'
+        + '<div class="ce-note">ช่องตราบริษัทเว้นว่างไว้ให้ประทับตราจริง · ชื่อผู้ลงนามจำไว้ต่อบริษัท · เงินเดือนที่กรอกไม่ถูกบันทึกใน HR</div></div>'
+        + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-primary" onclick="certPrint()">🖨️ พิมพ์ / บันทึก PDF</button></div>';
+    }
+    document.body.insertAdjacentHTML('beforeend', h + '</div></div></div>');
+  }
+  function ensureCard(){
+    var v = document.getElementById('view-documents'); if(!v) return null;
+    var c = document.getElementById('certCard');
+    if(!c){ c = document.createElement('section'); c.className = 'card'; c.id = 'certCard';
+      var a = document.getElementById('ctHistoryCard') || document.getElementById('scHistoryCard'); if(a) a.insertAdjacentElement('afterend', c); else v.appendChild(c); }
+    return c;
+  }
+  function render(){
+    var c = ensureCard(); if(!c) return;
+    c.innerHTML = '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">📄 หนังสือรับรอง <span class="small" style="font-weight:400">เงินเดือน · การทำงาน · การผ่านงาน</span></h2>'
+      + '<button class="btn-primary btn-sm" style="margin-left:auto" onclick="certNew()">+ ออกหนังสือรับรอง</button></div>'
+      + '<div class="sub">เลือกพนักงาน → ระบบใส่ชื่อ ตำแหน่ง วันเริ่มงาน และใช้หัว–ท้ายกระดาษของบริษัทที่พนักงานสังกัดให้เอง (CMN/CIL) · เงินเดือนกรอกตอนพิมพ์ ไม่เก็บใน HR</div>';
+  }
+  if(typeof TAB_RENDERERS!=='undefined' && TAB_RENDERERS['documents']){
+    var prev = TAB_RENDERERS['documents'];
+    TAB_RENDERERS['documents'] = function(){ prev.apply(this, arguments); render(); };
+  }
+  document.addEventListener('keydown', function(ev){ if(ev.key==='Escape' && document.getElementById('certOverlay')) window.certClose(); });
 })();
 </script>
 <style id="hr-forms-style">

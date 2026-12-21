@@ -124,6 +124,23 @@ if (fs.existsSync('shared/transfer-print.js')) {
   } catch (e) { bad('shared/transfer-print.js: ' + e.message); }
 }
 
+/* ---------- 1d) หนังสือรับรอง (shared/cert-print.js) ---------- */
+if (fs.existsSync('shared/cert-print.js')) {
+  try {
+    const C = require(path.resolve('shared/cert-print.js'));
+    const eq = (a, b, m) => (a === b ? ok(`หนังสือรับรอง: ${m}`) : bad(`หนังสือรับรอง: ${m} — ได้ ${JSON.stringify(a)} ควรเป็น ${JSON.stringify(b)}`));
+    eq(C.money('30000'), '30,000', 'จำนวนเงินมีคอมมา');
+    eq(C.money(''), '', 'เงินว่างไม่พิมพ์');
+    const base = { kind: 'salary', empName: 'ทดสอบ', position: 'ก', startDate: '2023-03-01', baseSalary: '30000', travel: '1500', docDate: '2026-11-11' };
+    eq(C.lines(base).map(x => x[0]).join('|'), 'ตำแหน่งงาน|วันที่เริ่มงาน|สถานะปัจจุบัน|ฐานเงินเดือน|ค่าเดินทาง', 'พนักงานปัจจุบัน');
+    eq(C.lines(Object.assign({}, base, { endDate: '2026-10-31' })).map(x => x[0]).join('|'), 'ตำแหน่งงานสุดท้าย|วันที่เริ่มงาน|ปฏิบัติงานจนถึง|ฐานเงินเดือน|ค่าเดินทาง', 'พนักงานที่ออกแล้ว');
+    eq(C.lines(Object.assign({}, base, { kind: 'work' })).length, 3, 'รับรองการทำงานไม่มีตัวเลขเงิน');
+    const cil = C.page(Object.assign({ company: 'CIL' }, base), ''), cmn = C.page(Object.assign({ company: 'CMN' }, base), '');
+    eq(cil.includes('letterhead-CIL') && cil.includes('0105559047642') && !cil.includes('letterhead-CMN'), true, 'หัว–ท้ายกระดาษ CIL');
+    eq(cmn.includes('letterhead-CMN') && cmn.includes('0655556000853') && !cmn.includes('letterhead-CIL'), true, 'หัว–ท้ายกระดาษ CMN');
+  } catch (e) { bad('shared/cert-print.js: ' + e.message); }
+}
+
 /* ---------- 2) top-level TAB_RENDERERS.x = fn must point at something that already exists ---------- */
 const main = scriptsByFile['index.html'] || [];
 const declared = main.map((s) => {
