@@ -10,9 +10,10 @@ import { Leave } from "./screens/Leave";
 import { Approvals } from "./screens/Approvals";
 import { Profile } from "./screens/Profile";
 import { Payslip } from "./screens/Payslip";
+import { Manpower } from "./screens/Manpower";
 import { QueueSync } from "./screens/QueueSync";
 
-export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "me";
+export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "mp" | "me";
 export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: ReqKind; date?: string }) => void; logout: () => void }
 
 type Stage = { s: "boot" } | { s: "login" } | { s: "change"; name: string } | { s: "app"; me: Me } | { s: "error"; msg: string };
@@ -96,6 +97,7 @@ export default function App() {
         {tab === "leave" && <Leave {...ctx} compose={compose} composeDate={composeDate} setCompose={(k) => { setComposeDate(undefined); setCompose(k); }} />}
         {tab === "approve" && <Approvals {...ctx} />}
         {tab === "pay" && <Payslip {...ctx} />}
+        {tab === "mp" && <Manpower {...ctx} />}
         {tab === "me" && <Profile {...ctx} />}
       </div>
       <nav className="app-nav safe-b fixed inset-x-0 bottom-0 z-40 px-2 pt-2" aria-label="เมนูหลัก">

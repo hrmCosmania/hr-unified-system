@@ -1,10 +1,11 @@
-import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, HandCoins } from "lucide-react";
+import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, HandCoins, UserPlus } from "lucide-react";
+import { api } from "../lib/api";
 import type { Ctx } from "../App";
 import { balances, dayStatus, thDate, initial } from "../lib/logic";
 import { PunchCard } from "./Attendance";
 import { RequestRow } from "./Leave";
 import { NotifySheet, useNotes } from "./Notify";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /* เมนูเฉพาะงานบริการพนักงานที่เกี่ยวกับ ลา/เวลา/เงินเดือน/อนุมัติ — ตัดช่องที่ไม่เกี่ยว (ประเมินผล/การเรียนรู้/เส้นทางอาชีพ/สวัสดิการ) ออกแล้ว · ที่เดิม: 8 ช่อง (ไทย + อังกฤษ) — รอบแรกเปิดใช้ การลา / การมาทำงาน / อนุมัติ ที่เหลือ "เร็ว ๆ นี้" */
 type Tile = { th: string; en: string; icon: typeof Clock; tile: string; ic: string; on?: () => void; badge?: number };
@@ -19,6 +20,8 @@ export function Home(ctx: Ctx) {
   const upcoming = me.holidays.filter((h) => h.date >= me.today).sort((a, b) => a.date.localeCompare(b.date))[0];
   const late30 = Array.from({ length: 30 }, (_, i) => dayStatus(me, new Date(Date.parse(me.today) - (i + 1) * 86400000).toISOString().slice(0, 10)).status).filter((s) => s === "late").length;
   const nt = useNotes(ctx), [showNotes, setShowNotes] = useState(false);
+  const [mpWait, setMpWait] = useState(0);
+  useEffect(() => { if (me.teamSize) api.mpTeam().then((l) => setMpWait(l.filter((x) => x.status === "PENDING_SUP").length)).catch(() => {}); }, [me.teamSize]);
   const notes = nt.unread.length;
   const closeNotes = () => { setShowNotes(false); nt.markAll(); };
 
@@ -26,7 +29,8 @@ export function Home(ctx: Ctx) {
     { th: "การลา", en: "Leave", icon: CalendarCheck2, tile: "bg-sky-50", ic: "text-sky-500", on: () => ctx.go("leave") },
     { th: "การมาทำงาน", en: "Attendance", icon: Clock, tile: "bg-rose-50/70", ic: "text-brand-600", on: () => ctx.go("time") },
     { th: "เงินเดือน", en: "Payroll", icon: HandCoins, tile: "bg-orange-50", ic: "text-amber-500", on: () => ctx.go("pay") },
-    ...(me.teamSize ? [{ th: "อนุมัติ", en: "Approval", icon: CheckCheck, tile: "bg-violet-50", ic: "text-violet-600", on: () => ctx.go("approve"), badge: me.pendingApprovals } as Tile] : []),
+    ...(me.teamSize ? [{ th: "อนุมัติ", en: "Approval", icon: CheckCheck, tile: "bg-violet-50", ic: "text-violet-600", on: () => ctx.go("approve"), badge: me.pendingApprovals } as Tile,
+      { th: "ขออัตรากำลัง", en: "Manpower", icon: UserPlus, tile: "bg-emerald-50", ic: "text-emerald-600", on: () => ctx.go("mp"), badge: mpWait } as Tile] : []),
   ];
 
   return (
@@ -61,7 +65,7 @@ export function Home(ctx: Ctx) {
         {!me.inPayroll && <div className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">ยังไม่พบรหัสของคุณในระบบเงินเดือน — ลงเวลาได้ แต่กะ/สิทธิ์ลาอาจไม่ถูกต้อง แจ้งฝ่ายบุคคล</div>}
         <PunchCard {...ctx} />
 
-        <section className={`grid gap-2.5 ${tiles.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
+        <section className={`grid gap-2.5 ${tiles.length > 4 ? "grid-cols-3" : tiles.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
           {tiles.map((t) => {
             const soon = !t.on;
             return (

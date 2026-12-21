@@ -15,6 +15,14 @@ export interface History { punches: Punch[]; roster: Record<string, string> }
 export interface PunchResult { weak?: boolean; needPhoto?: boolean; acc?: number; max?: number; ok?: boolean; duplicate?: boolean; outside?: boolean; t?: string; site?: string; distance?: number; radius?: number; anywhere?: boolean }
 export interface ProfileData { phone: string; currentAddress: string; emergencyName: string; emergencyPhone: string; emergencyRelation: string; bank: string; acct: string }
 export interface ProfileInfo { cur: ProfileData; requests: { id: number; data: Partial<ProfileData>; status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED"; createdAt: string; decidedAt?: string | null; note?: string | null }[] }
+export type MpStatus = "PENDING_SUP" | "PENDING_HR" | "CONVERTED" | "REJECTED" | "CANCELLED";
+export interface Manpower {
+  id: string; createdAt: string; requesterCode: string; requesterName: string; company?: string; department?: string;
+  position: string; headcount: number; type?: string; reason?: string; priority?: string; neededBy?: string | null;
+  duties: string; measures: string; qualifications?: string; note?: string; status: MpStatus;
+  supName?: string | null; supDecidedAt?: string | null; supNote?: string | null; hrDecidedAt?: string | null; hrNote?: string | null; requisitionCode?: string | null;
+}
+export type MpInput = Pick<Manpower, "position" | "headcount" | "duties" | "measures"> & Partial<Pick<Manpower, "type" | "reason" | "priority" | "neededBy" | "qualifications" | "note">>;
 export interface Team { members: { code: string; name: string; nick?: string; position?: string }[]; requests: Req[] }
 export interface Api {
   session(): Promise<boolean>;
@@ -46,6 +54,12 @@ export interface Api {
   profile(): Promise<ProfileInfo>;
   profileRequest(data: Partial<ProfileData>): Promise<void>;
   forgot(code: string): Promise<void>;
+  /** ขออัตรากำลัง (หัวหน้างาน): ส่งคำขอ · ของฉัน · ของลูกทีมที่รอเรา · ยกเลิก · หัวหน้าพิจารณา */
+  mpCreate(d: MpInput): Promise<Manpower>;
+  mpMine(): Promise<Manpower[]>;
+  mpTeam(): Promise<Manpower[]>;
+  mpCancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
+  mpDecide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
 }
 
 /** ข้อความผิดพลาดจากฐานข้อมูลที่ผู้ใช้อ่านเข้าใจ */
@@ -105,6 +119,11 @@ function realApi(): Api {
     profile: () => rpc<ProfileInfo>("ess_profile_get"),
     async profileRequest(data) { await rpc("ess_profile_request", { p_data: data }); },
     async forgot(code) { await rpc("ess_forgot_password", { p_code: code.trim() }); },
+    mpCreate: async (d) => (await rpc<{ request: Manpower }>("ess_mp_create", { p_data: d })).request,
+    mpMine: () => rpc<Manpower[]>("ess_mp_mine"),
+    mpTeam: () => rpc<Manpower[]>("ess_mp_team"),
+    mpCancel: (id) => rpc("ess_mp_cancel", { p_id: id }),
+    mpDecide: (id, approve, note) => rpc("ess_mp_decide", { p_id: id, p_approve: approve, p_note: note }),
   };
 }
 
@@ -163,6 +182,8 @@ function demoApi(): Api {
       { id: "AJ-0103", kind: "ADJ", e: "E4", code: "D004", name: "ก้อง ตั้งใจ", position: "IT Support", date: addDays(today, -1), adjIn: addDays(today, -1) + " 08:30", adjOut: "", status: "APPROVED", reason: "ลืมสแกนเข้า", decidedBy: "สมใจ ใจดี", decidedAt: new Date().toISOString() },
     ],
   };
+  const mpMine: Manpower[] = [];
+  const mpTeam: Manpower[] = [{ id: "MP-2026-900", createdAt: new Date().toISOString(), requesterCode: "D777", requesterName: "หัวหน้าทีมตัวอย่าง", department: "คลังสินค้า", position: "เจ้าหน้าที่คลังสินค้า", headcount: 2, type: "Full-time", reason: "ทดแทนพนักงานเดิม", priority: "ปกติ", neededBy: addDays(today, 30), duties: "รับ-จ่ายสินค้า ตรวจนับสต็อก", measures: "ส่งสินค้าตรงเวลา 98% · สต็อกคลาดเคลื่อนไม่เกิน 0.5%", status: "PENDING_SUP" }];
   const prof: ProfileInfo = { cur: { phone: "081-000-0000", currentAddress: "123 ถ.ตัวอย่าง กรุงเทพฯ", emergencyName: "ญาติ ตัวอย่าง", emergencyPhone: "089-000-0000", emergencyRelation: "พี่สาว", bank: "กสิกรไทย", acct: "123-4-56789-0" }, requests: [] };
   const photos = new Map<string, string>();   // โหมดตัวอย่าง: เก็บรูปในหน่วยความจำของแท็บนี้เท่านั้น
   const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 250));
@@ -234,6 +255,14 @@ function demoApi(): Api {
     async profile() { return wait(prof); },
     async profileRequest(d) { await wait(0); prof.requests.unshift({ id: prof.requests.length + 1, data: d, status: "PENDING", createdAt: new Date().toISOString() }); },
     async forgot() { await wait(0); },
+    async mpCreate(d) {
+      const r: Manpower = { id: `MP-2026-${String(mpMine.length + 1).padStart(3, "0")}`, createdAt: new Date().toISOString(), requesterCode: "D001", requesterName: me.name, position: d.position, headcount: d.headcount, type: d.type, reason: d.reason, priority: d.priority, neededBy: d.neededBy, duties: d.duties, measures: d.measures, qualifications: d.qualifications, note: d.note, status: "PENDING_SUP", supName: "ผู้บังคับบัญชาตัวอย่าง" };
+      mpMine.unshift(r); return wait(r);
+    },
+    mpMine: () => wait(mpMine),
+    mpTeam: () => wait(mpTeam),
+    async mpCancel(id) { const r = mpMine.find((x) => x.id === id); if (!r || !/^PENDING/.test(r.status)) return wait({ conflict: true }); r.status = "CANCELLED"; return wait({ ok: true }); },
+    async mpDecide(id, approve, note) { const r = mpTeam.find((x) => x.id === id); if (!r || r.status !== "PENDING_SUP") return wait({ conflict: true }); r.status = approve ? "PENDING_HR" : "REJECTED"; r.supNote = note; return wait({ ok: true }); },
     async decide(id, approve, note) {
       const r = team.requests.find((x) => x.id === id);
       if (!r || r.status !== "PENDING") return wait({ conflict: true });

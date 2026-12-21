@@ -75,6 +75,7 @@ await pg.exec(read('supabase/migrations/20261216000300_ess_holidays_company.sql'
 await pg.exec(read('supabase/migrations/20261216000400_ess_week_template.sql'));
 await pg.exec(read('supabase/migrations/20261216000500_ess_edit.sql'));
 await pg.exec(read('supabase/migrations/20261216000600_ess_amend.sql'));
+await pg.exec(read('supabase/migrations/20261221000100_ess_manpower.sql'));
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
@@ -556,6 +557,43 @@ ok((await fails(`select public.ess_payslip('2026-12')`)).includes('ไม่พ�
   ok((await fails('select public.ess_pw_requests_list()')).includes('เฉพาะ HR'), 'forgot: employee cannot list');
   await as(UM);
   ok((await j(`select public.ess_pw_requests_done(array['t001'])`)) === 1 && (await j('select public.ess_pw_requests_list()')).length === 0, 'forgot: closed');
+}
+
+/* ---------- ขออัตรากำลัง (hr_manpower) ---------- */
+{
+  const UH = '00000000-0000-0000-0000-000000000005';
+  await pg.exec(`insert into auth.users (id) values ('${UH}');
+    insert into public.appr_accounts (user_id, emp_code, display_name, must_change, reset_at) values ('${UH}','H001','หัวหน้าแผนก',false, now() - interval '1 day');
+    update public.hr_db set data = jsonb_set(data, '{employees}', (data -> 'employees') || '[{"empCode":"H001","fullName":"หัวหน้าแผนก","parentId":"M001","department":"คลัง","company":"CIL","status":"Active"},{"empCode":"H002","fullName":"ลูกทีม","parentId":"H001","status":"Active"}]'::jsonb) where id = 'main'`);
+  const ok_ = { position: 'เจ้าหน้าที่คลังสินค้า', headcount: 2, type: 'พนักงานประจำ', reason: 'ทดแทน', priority: 'ปกติ', neededBy: shift(today, 30), duties: 'รับ-จ่ายสินค้า', measures: 'ส่งตรงเวลา 98%' };
+  const mk = (o) => `select public.ess_mp_create('${JSON.stringify(o).replace(/'/g, "''")}')`;
+  await as(U1);
+  ok((await fails(mk(ok_))).includes('เฉพาะหัวหน้างาน'), 'mp: non-head cannot request');
+  await as(UH);
+  ok((await fails(mk({ ...ok_, duties: '' }))).includes('หน้าที่หลัก'), 'mp: duties required');
+  ok((await fails(mk({ ...ok_, measures: ' ' }))).includes('การวัดผล'), 'mp: measures required');
+  ok((await fails(mk({ ...ok_, headcount: 0 }))).includes('1–99'), 'mp: headcount range');
+  const a = (await j(mk(ok_))).request;
+  ok(a.id === `MP-${today.slice(0, 4)}-001` && a.status === 'PENDING_SUP' && a.supName === 'หัวหน้า ทดสอบ' && a.company === 'CIL' && a.requesterCode === 'H001', 'mp: created, goes to direct supervisor');
+  ok((await j('select public.ess_mp_mine()')).length === 1, 'mp: own list');
+  await as(UX);
+  ok((await j('select public.ess_mp_team()')).length === 0, 'mp: unrelated person sees nothing');
+  ok((await fails(`select public.ess_mp_decide('${a.id}', true, '')`)).includes('ไม่ใช่ผู้อนุมัติ'), 'mp: only the approver decides');
+  await as(UM);
+  ok((await j('select public.ess_mp_team()')).length === 1, 'mp: supervisor sees it');
+  ok((await j(`select public.ess_mp_decide('${a.id}', true, 'ok')`)).request.status === 'PENDING_HR', 'mp: supervisor approves → HR');
+  ok((await j(`select public.ess_mp_decide('${a.id}', true, '')`)).conflict, 'mp: second decision conflicts');
+  await as(UH);
+  const b = (await j(mk({ ...ok_, position: 'พนักงานขับรถ' }))).request;
+  await as(UM);
+  const rj = (await j(`select public.ess_mp_decide('${b.id}', false, 'งบไม่พอ')`)).request;
+  ok(rj.status === 'REJECTED' && rj.supNote === 'งบไม่พอ', 'mp: supervisor rejects with note');
+  await as(UH);
+  ok((await j(`select public.ess_mp_cancel('${a.id}')`)).ok && (await j(`select public.ess_mp_cancel('${b.id}')`)).conflict, 'mp: cancel pending, not a decided one');
+  await as(UM);
+  const c = (await j(mk({ ...ok_, position: 'หัวหน้าคลัง' }))).request;
+  ok(c.status === 'PENDING_HR' && !c.supName, 'mp: head without supervisor goes straight to HR');
+  ok((await pg.query(`select count(*)::int n from public.hr_manpower`)).rows[0].n === 3 && (await pg.query(`select id from public.hr_manpower order by id`)).rows.map((r) => r.id).join() === ['001', '002', '003'].map((x) => `MP-${today.slice(0, 4)}-${x}`).join(), 'mp: running numbers');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

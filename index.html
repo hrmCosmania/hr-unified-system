@@ -8427,6 +8427,60 @@ window.refreshPerfEmployeeSelects=function(){
       + gaps.map(function(o){ return '<tr><td>'+esc(o.position)+'<div class="small">'+esc(o.jobCode||'')+'</div></td><td>'+esc(o.department||'-')+'</td><td>'+esc(o.company)+'</td><td>'+esc(o.budgetedHeadcount)+'</td><td>'+esc(o.employeeCount||0)+'</td><td><strong>'+o._gap+'</strong></td><td><button class="btn-primary btn-sm" onclick="rcOpenRequisition(\'\',\''+attr(o.key)+'\')">สร้างใบขอ</button></td></tr>'; }).join('')
       +'</tbody></table></div></section>';
   }
+  /* ---------- คำขออัตรากำลังจากหัวหน้างาน (แอพพนักงาน → ตาราง hr_manpower; เฉพาะ HR อ่าน/แก้ได้) ---------- */
+  var MP = null, MPERR = '', MPBUSY = false;
+  var MP_ST = {PENDING_SUP:['รอหัวหน้าอนุมัติ','b-none'], PENDING_HR:['รอ HR','b-today'], CONVERTED:['เปิดรับแล้ว','active'], REJECTED:['ไม่อนุมัติ','b-none'], CANCELLED:['ยกเลิก','b-none']};
+  function mpLoad(force){
+    if(MPBUSY || (MP && !force) || typeof supabaseClient==='undefined') return;
+    MPBUSY = true;
+    supabaseClient.from('hr_manpower').select('*').order('created_at',{ascending:false}).limit(200).then(function(r){
+      MPBUSY = false; if(r.error){ MPERR = /relation|does not exist|schema cache/i.test(r.error.message) ? 'ยังไม่ได้ติดตั้งตารางขออัตรากำลังในฐานข้อมูล' : r.error.message; MP = []; }
+      else { MPERR = ''; MP = r.data||[]; }
+      if(sub==='jobs') render();
+    }, function(){ MPBUSY = false; MP = []; });
+  }
+  function mpHtml(){
+    mpLoad(); if(!MP) return '<section class="card"><h3 class="section-title">📥 คำขออัตรากำลังจากหัวหน้างาน</h3><div class="small">กำลังโหลด…</div></section>';
+    if(MPERR) return '<section class="card"><h3 class="section-title">📥 คำขออัตรากำลังจากหัวหน้างาน</h3><div class="small">'+esc(MPERR)+'</div></section>';
+    var open = MP.filter(function(x){ return x.status==='PENDING_HR'; }), done = MP.filter(function(x){ return x.status!=='PENDING_HR'; }).slice(0,15);
+    var row = function(x){
+      var st = MP_ST[x.status]||[x.status,'b-none'], act = x.status==='PENDING_HR'
+        ? '<button class="btn-primary btn-sm" onclick="rcMpConvert(\''+attr(x.id)+'\')">✅ อนุมัติ + เปิดรับสมัคร</button> <button class="btn-danger btn-sm" onclick="rcMpReject(\''+attr(x.id)+'\')">ไม่อนุมัติ</button>' : (x.requisition_code?'<span class="small">'+esc(x.requisition_code)+'</span>':'');
+      return '<tr><td><b>'+esc(x.id)+'</b><div class="small">'+esc(String(x.created_at||'').slice(0,10))+'</div></td><td><strong>'+esc(x.position)+'</strong> × '+esc(x.headcount)+'<div class="small">'+esc(x.company||'')+' · '+esc(x.department||'')+' · '+esc(x.emp_type||'')+' · '+esc(x.reason||'')+(x.priority==='ด่วน'?' · <b>ด่วน</b>':'')+(x.needed_by?' · ต้องการ '+esc(x.needed_by):'')+'</div></td>'
+        +'<td>'+esc(x.requester_name)+(x.sup_name?'<div class="small">หัวหน้าอนุมัติ: '+esc(x.sup_name)+'</div>':'')+'</td>'
+        +'<td><div class="small"><b>หน้าที่:</b> '+esc(x.duties).replace(/\n/g,'<br>')+'</div><div class="small"><b>วัดผล:</b> '+esc(x.measures).replace(/\n/g,'<br>')+'</div>'+(x.qualifications?'<div class="small"><b>คุณสมบัติ:</b> '+esc(x.qualifications)+'</div>':'')+'</td>'
+        +'<td><span class="badge '+st[1]+'">'+esc(st[0])+'</span>'+(x.sup_note?'<div class="small">'+esc(x.sup_note)+'</div>':'')+(x.hr_note?'<div class="small">HR: '+esc(x.hr_note)+'</div>':'')+'</td><td style="white-space:nowrap">'+act+'</td></tr>';
+    };
+    var all = open.concat(done);
+    return '<section class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 class="section-title" style="margin:0">📥 คำขออัตรากำลังจากหัวหน้างาน'+(open.length?' <span class="badge b-today">รอ HR '+open.length+'</span>':'')+'</h3><button class="btn-ghost btn-sm" style="margin-left:auto" onclick="rcMpReload()">⟳ โหลดใหม่</button></div>'
+      +'<div class="sub">หัวหน้าขอผ่านแอพพนักงาน → หัวหน้าสายตรงอนุมัติ → HR กดอนุมัติเพื่อสร้างตำแหน่งงานเปิดรับ (หน้าที่หลัก/การวัดผลถูกใส่ในหมายเหตุของตำแหน่งงาน)</div>'
+      +'<div class="table-wrap"><table><thead><tr><th>เลขที่</th><th>ตำแหน่ง</th><th>ผู้ขอ</th><th>หน้าที่ / การวัดผล</th><th>สถานะ</th><th></th></tr></thead><tbody>'
+      +(all.map(row).join('')||'<tr><td colspan="6" class="empty">ยังไม่มีคำขอจากหัวหน้างาน</td></tr>')+'</tbody></table></div></section>';
+  }
+  window.rcMpReload = function(){ MP = null; mpLoad(true); render(); };
+  window.rcMpReject = function(id){
+    var note = prompt('เหตุผลที่ไม่อนุมัติ (ผู้ขอจะเห็นข้อความนี้)'); if(note===null) return; if(!note.trim()){ toast('กรุณาระบุเหตุผล'); return; }
+    supabaseClient.from('hr_manpower').update({status:'REJECTED', hr_note:note.trim(), hr_decided_at:nowIso(), hr_decided_by:'HR'}).eq('id',id).eq('status','PENDING_HR').select().then(function(r){
+      if(r.error){ toast('บันทึกไม่สำเร็จ: '+r.error.message); return; } if(!r.data||!r.data.length){ toast('คำขอนี้ถูกพิจารณาไปแล้ว'); } else toast('ไม่อนุมัติ '+id+' แล้ว'); window.rcMpReload();
+    });
+  };
+  window.rcMpConvert = function(id){
+    var x = (MP||[]).find(function(m){ return m.id===id; }); if(!x) return;
+    if(!confirm('อนุมัติคำขอ '+x.id+' และสร้างตำแหน่งงานเปิดรับ "'+x.position+'" จำนวน '+x.headcount+' อัตรา?')) return;
+    ensure();
+    var jd = (DB.jd||[]).find(function(j){ return j.position===x.position && (!j.company || j.company===x.company); });
+    var emp = (DB.employees||[]).find(function(e){ return e.empCode===x.requester_code; })||{};
+    var code = nextReqCode();
+    supabaseClient.from('hr_manpower').update({status:'CONVERTED', hr_note:'', hr_decided_at:nowIso(), hr_decided_by:'HR', requisition_code:code}).eq('id',id).eq('status','PENDING_HR').select().then(function(r){
+      if(r.error){ toast('บันทึกไม่สำเร็จ: '+r.error.message); return; }
+      if(!r.data||!r.data.length){ toast('คำขอนี้ถูกพิจารณาหรือยกเลิกไปแล้ว'); window.rcMpReload(); return; }
+      var now = nowIso(), note = 'อ้างอิงคำขออัตรากำลัง '+x.id+' (ผู้ขอ '+x.requester_name+')\nหน้าที่หลัก:\n'+x.duties+'\n\nการวัดผล:\n'+x.measures+(x.qualifications?'\n\nคุณสมบัติ:\n'+x.qualifications:'')+(x.note?'\n\nหมายเหตุ: '+x.note:'');
+      DB.recruitmentRequisitions.push({ id:uid('req_'), code:code, createdAt:now, updatedAt:now, company:x.company||(companyFilter==='ALL'?'CMN':companyFilter), position:x.position, jobCode:jd?(jd.jobCode||''):'',
+        department:x.department||'', headcount:x.headcount, type:x.emp_type||JOB_TYPES[0], reason:x.reason||REASONS[0], priority:x.priority||'ปกติ', hiringManager:x.requester_name, hiringManagerEmail:emp.email||'',
+        slaDays:25, minExp:0, openDate:ymd(new Date()), targetDate:x.needed_by||'', status:'open', requiredSkills:[], note:note, manpowerId:x.id });
+      saveDB(); toast('สร้างตำแหน่งงาน '+code+' แล้ว'); window.rcMpReload();
+    });
+  };
   function jobsHtml(){
     var R = reqs().slice().sort(function(a,b){ return String(b.openDate||'').localeCompare(String(a.openDate||'')); });
     var rows = R.map(function(r){
@@ -8439,7 +8493,7 @@ window.refreshPerfEmployeeSelects=function(){
         +(r.status==='closed'?'<button class="btn-ghost btn-sm" onclick="rcOpenPulse(\''+attr(r.id)+'\')">😊 Click Pulse</button>':'')
         +'<button class="btn-danger btn-sm" onclick="rcDeleteRequisition(\''+attr(r.id)+'\')">ลบ</button></div></td></tr>';
     }).join('') || '<tr><td colspan="9" class="empty">ยังไม่มีตำแหน่งงาน กด "+ สร้างตำแหน่งงาน/ใบขอ"</td></tr>';
-    return '<section class="card"><div class="toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3 class="section-title" style="margin:0">ตำแหน่งงานที่เปิดรับ (Job Requisition)</h3><button class="btn-primary" onclick="rcOpenRequisition()">+ สร้างตำแหน่งงาน/ใบขอ</button></div>'
+    return mpHtml()+'<section class="card"><div class="toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3 class="section-title" style="margin:0">ตำแหน่งงานที่เปิดรับ (Job Requisition)</h3><button class="btn-primary" onclick="rcOpenRequisition()">+ สร้างตำแหน่งงาน/ใบขอ</button></div>'
       +'<div class="table-wrap"><table><thead><tr><th>เลขที่</th><th>ตำแหน่ง</th><th>บริษัท/แผนก</th><th>รับแล้ว/ต้องการ</th><th>ผู้สมัคร</th><th>SLA</th><th>เร่งด่วน</th><th>สถานะ/ผู้ว่าจ้าง</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+vacancyHtml();
   }
   function candidatesHtml(){
