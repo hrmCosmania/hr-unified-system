@@ -59,15 +59,15 @@
       + '<div class="ft"><b>' + E(c.en) + '</b><br>' + E(c.addrEn) + ' · Tax ID ' + E(c.tax) + '<br><b>' + E(c.name) + '</b><br>' + E(c.addr) + ' · เลขประจำตัวผู้เสียภาษี ' + E(c.tax) + '</div>';
   }
 
-  var CSS = '@page{size:A4;margin:8mm 0 10mm}html,body{margin:0;padding:0;background:#fff}'
+  var CSS = '@page{size:A4;margin:12mm 0 12mm}html,body{margin:0;padding:0;background:#fff}'
     + 'body{font-family:"Sarabun","Tahoma",sans-serif;font-size:14pt;line-height:1.7;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-    + '.doc{position:relative;min-height:276mm;padding:0 22mm}.lh img{display:block;width:calc(100% + 44mm);margin:0 -22mm 6mm;height:auto}'
+    + '.doc{position:relative;min-height:268mm;padding:0 20mm;background:#fff}.lh{background:#fff}.lh img{display:block;width:100%;height:auto;margin:0 0 6mm;background:#fff}'
     + 'h1{font-size:18pt;text-align:center;text-decoration:underline;margin:14mm 0 10mm}.ref{text-align:right;font-size:11pt;color:#555}'
     + 'p.i{text-indent:16mm;text-align:justify;margin:0 0 6mm}.kv{margin:0 0 8mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
     + '.kv .k{width:52mm}.kv .s{width:8mm;text-align:center}'
     + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12mm;break-inside:avoid}.stamp{width:48mm;height:44mm;display:flex;align-items:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
     + '.sg{width:86mm;text-align:center;font-size:13pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
-    + '.ft{position:absolute;left:22mm;right:22mm;bottom:0;border-top:.8pt solid #1b3a7a;padding-top:2mm;font-size:8.5pt;line-height:1.35;color:#333;text-align:center}';
+    + '.ft{position:absolute;left:20mm;right:20mm;bottom:0;border-top:.8pt solid #1b3a7a;padding-top:2mm;font-size:8.5pt;line-height:1.35;color:#333;text-align:center}';
 
   /** r = {kind, company, empName, empCode, position, startDate, endDate, baseSalary, travel, extras[{label,amount}], docDate, note, purpose, no, signer{name,title}} — ตราบริษัท/ลายเซ็นเป็นภาพ (stampImg/signImg เป็น data URL + useStamp/useSign) ไม่มีภาพ = เว้นว่างให้ประทับ/เซ็นจริง */
   function page(r, base) {
