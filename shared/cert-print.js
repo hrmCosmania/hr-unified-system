@@ -53,8 +53,8 @@
       + '<table class="kv">' + rows + '</table>'
       + (r.note ? '<p class="i">' + E(r.note) + '</p>' : '')
       + '<p class="i">หนังสือรับรองฉบับนี้ออกให้' + E(r.purpose || k.purpose) + '</p>'
-      + '<div class="fin"><div class="stamp"></div>'
-      + '<div class="sg"><div>ให้ไว้ ณ วันที่ ' + E(thaiDate(r.docDate) || '..................') + '</div><div class="ln"></div>'
+      + '<div class="fin"><div class="stamp">' + (r.useStamp && r.stampImg ? '<img src="' + E(r.stampImg) + '" alt="">' : '') + '</div>'
+      + '<div class="sg"><div>ให้ไว้ ณ วันที่ ' + E(thaiDate(r.docDate) || '..................') + '</div><div class="ln">' + (r.useSign && r.signImg ? '<img src="' + E(r.signImg) + '" alt="">' : '') + '</div>'
       + '<div>( ' + E(sg.name || '..............................') + ' )</div><div>( ' + E(sg.title || 'ผู้จัดการฝ่ายทรัพยากรบุคคล') + ' )</div></div></div>'
       + '<div class="ft"><b>' + E(c.en) + '</b><br>' + E(c.addrEn) + ' · Tax ID ' + E(c.tax) + '<br><b>' + E(c.name) + '</b><br>' + E(c.addr) + ' · เลขประจำตัวผู้เสียภาษี ' + E(c.tax) + '</div>';
   }
@@ -65,11 +65,11 @@
     + 'h1{font-size:18pt;text-align:center;text-decoration:underline;margin:14mm 0 10mm}.ref{text-align:right;font-size:11pt;color:#555}'
     + 'p.i{text-indent:16mm;text-align:justify;margin:0 0 6mm}.kv{margin:0 0 8mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
     + '.kv .k{width:52mm}.kv .s{width:8mm;text-align:center}'
-    + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12mm;break-inside:avoid}.stamp{width:60mm;height:34mm}'
-    + '.sg{width:86mm;text-align:center;font-size:13pt}.sg .ln{margin:16mm 8mm 1mm;border-bottom:1.2pt dotted #333}'
+    + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12mm;break-inside:avoid}.stamp{width:48mm;height:44mm;display:flex;align-items:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
+    + '.sg{width:86mm;text-align:center;font-size:13pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
     + '.ft{position:absolute;left:22mm;right:22mm;bottom:0;border-top:.8pt solid #1b3a7a;padding-top:2mm;font-size:8.5pt;line-height:1.35;color:#333;text-align:center}';
 
-  /** r = {kind, company, empName, empCode, position, startDate, endDate, baseSalary, travel, extras[{label,amount}], docDate, note, purpose, no, signer{name,title}} — ช่องตราบริษัทเว้นว่างไว้ให้ประทับตราจริง */
+  /** r = {kind, company, empName, empCode, position, startDate, endDate, baseSalary, travel, extras[{label,amount}], docDate, note, purpose, no, signer{name,title}} — ตราบริษัท/ลายเซ็นเป็นภาพ (stampImg/signImg เป็น data URL + useStamp/useSign) ไม่มีภาพ = เว้นว่างให้ประทับ/เซ็นจริง */
   function page(r, base) {
     var co = { lh: (base || '') + '/doc-assets/letterhead-' + (CO[r.company] ? r.company : 'CIL') + '.png'};
     return '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + E((KINDS[r.kind] || KINDS.salary).title + ' ' + (r.empCode || '')) + '</title>'

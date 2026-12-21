@@ -15110,7 +15110,24 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   function today(){ var d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   function signers(){ DB.settings = DB.settings||{}; DB.settings.certSigners = DB.settings.certSigners||{}; return DB.settings.certSigners; }
   function signer(co){ return signers()[co] || {name:'', title:'ผู้จัดการฝ่ายทรัพยากรบุคคล'}; }
-  function blank(){ return {kind:'salary', company:'', empCode:'', empName:'', position:'', startDate:'', endDate:'', baseSalary:'', travel:'', extras:[{label:'',amount:''}], docDate:today(), note:'', purpose:'', signer:{name:'',title:'ผู้จัดการฝ่ายทรัพยากรบุคคล'}}; }
+  function assets(){ DB.settings = DB.settings||{}; DB.settings.certAssets = DB.settings.certAssets||{}; return DB.settings.certAssets; }
+  function asset(co){ return assets()[co] || {stamp:'', sign:''}; }
+  window.certImg = function(kind, input){
+    var f = input.files && input.files[0]; if(!f) return;
+    if(!/^image\//.test(f.type)){ toast('เลือกไฟล์รูปภาพ (PNG พื้นหลังโปร่งใสดีที่สุด)'); return; }
+    var fr = new FileReader();
+    fr.onload = function(){ var im = new Image(); im.onload = function(){
+      var k = Math.min(1, 520/Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      var a = assets(); a[S.company] = Object.assign({stamp:'', sign:''}, a[S.company]); a[S.company][kind] = c.toDataURL('image/png');
+      S[kind==='stamp'?'useStamp':'useSign'] = true; saveDB(); view(); toast('บันทึกรูป'+(kind==='stamp'?'ตราบริษัท':'ลายเซ็น')+'ของ '+S.company+' แล้ว'); };
+      im.src = fr.result; };
+    fr.readAsDataURL(f);
+  };
+  window.certImgDel = function(kind){ var a = assets(); if(a[S.company]){ a[S.company][kind] = ''; } S[kind==='stamp'?'useStamp':'useSign'] = false; saveDB(); view(); };
+  window.certUse = function(k,b){ S[k] = !!b; };
+  function withImgs(r){ var a = asset(r.company); r.stampImg = a.stamp||''; r.signImg = a.sign||''; return r; }
+  function blank(){ return {kind:'salary', company:'', empCode:'', empName:'', position:'', startDate:'', endDate:'', baseSalary:'', travel:'', extras:[{label:'',amount:''}], docDate:today(), note:'', purpose:'', signer:{name:'',title:'ผู้จัดการฝ่ายทรัพยากรบุคคล'}, useStamp:true, useSign:true}; }
   window.certNew = function(){ S = blank(); view(); };
   window.certClose = function(){ var o = document.getElementById('certOverlay'); if(o) o.remove(); S = null; };
   window.certPick = function(v){
@@ -15126,7 +15143,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     if(!S.empCode){ toast('กรุณาเลือกพนักงาน'); return; }
     if(S.kind==='salary' && !C.money(S.baseSalary)){ toast('หนังสือรับรองเงินเดือนต้องกรอกฐานเงินเดือน'); return; }
     if(S.signer.name){ signers()[S.company] = {name:S.signer.name, title:S.signer.title||'ผู้จัดการฝ่ายทรัพยากรบุคคล'}; saveDB(); }
-    C.print(JSON.parse(JSON.stringify(S)));
+    C.print(withImgs(JSON.parse(JSON.stringify(S))));
   };
   function inp(label, val, on, extra){ return '<div class="ct-f"><label>'+esc(label)+'</label><input value="'+attr(val)+'" onchange="'+on+'" '+(extra||'')+'></div>'; }
   function view(){
@@ -15155,7 +15172,15 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
         + '<div class="ct-grid" style="margin-top:8px">'+inp('ข้อความเพิ่มเติม (ถ้ามี)', r.note, "certSet('note',this.value)")+inp('วัตถุประสงค์ท้ายหนังสือ (เว้นว่าง = ค่ามาตรฐาน)', r.purpose, "certSet('purpose',this.value)", 'placeholder="'+attr(C.KINDS[r.kind].purpose)+'"')+'</div></div>'
         + '<div class="ct-sec"><h3>3) ผู้ลงนาม ('+esc(r.company)+')</h3><div class="ct-grid">'
         + inp('ชื่อ-สกุลผู้ลงนาม', r.signer.name, "certSign('name',this.value)")+inp('ตำแหน่ง', r.signer.title, "certSign('title',this.value)")+'</div>'
-        + '<div class="ce-note">ช่องตราบริษัทเว้นว่างไว้ให้ประทับตราจริง · ชื่อผู้ลงนามจำไว้ต่อบริษัท · เงินเดือนที่กรอกไม่ถูกบันทึกใน HR</div></div>'
+        + '<div class="ct-grid" style="margin-top:10px">'+['stamp','sign'].map(function(k){
+            var img = asset(r.company)[k], lbl = k==='stamp' ? 'ตราบริษัท' : 'ลายเซ็นผู้ลงนาม', use = k==='stamp' ? 'useStamp' : 'useSign';
+            return '<div class="ct-f"><label>'+lbl+' ('+esc(r.company)+')</label>'
+              + (img ? '<div style="border:1px dashed #C9D8E8;border-radius:10px;padding:6px;text-align:center"><img src="'+attr(img)+'" style="max-height:70px;max-width:100%"></div>'
+                + '<label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" style="width:auto" '+(r[use]?'checked':'')+' onchange="certUse(\''+use+'\',this.checked)"> พิมพ์'+lbl+'ในเอกสารนี้</label>'
+                + '<button class="btn-ghost btn-sm" style="margin-top:4px" onclick="certImgDel(\''+k+'\')">ลบรูป</button>'
+                : '<div class="ce-note">ยังไม่มีรูป — เว้นว่างไว้ให้'+(k==='stamp'?'ประทับตรา':'เซ็น')+'จริง</div>')
+              + '<input type="file" accept="image/*" style="margin-top:6px" onchange="certImg(\''+k+'\',this)"></div>'; }).join('')+'</div>'
+        + '<div class="ce-note">รูปตรา/ลายเซ็นเก็บในฐานข้อมูล HR (เฉพาะผู้ที่ล็อกอิน HR เห็น) ไม่อยู่ในโค้ดสาธารณะ · แนะนำ PNG พื้นหลังโปร่งใส · ชื่อผู้ลงนามจำไว้ต่อบริษัท · เงินเดือนที่กรอกไม่ถูกบันทึกใน HR</div></div>'
         + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-primary" onclick="certPrint()">🖨️ พิมพ์ / บันทึก PDF</button></div>';
     }
     document.body.insertAdjacentHTML('beforeend', h + '</div></div></div>');
