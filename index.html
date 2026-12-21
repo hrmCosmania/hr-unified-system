@@ -15133,12 +15133,45 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   window.certPick = function(v){
     var c = String(v||'').split(' · ')[0].trim(), e = emp(c); if(!e) return;
     S.empCode = e.empCode; S.empName = e.fullName||''; S.company = e.company||'CIL'; S.position = e.position||'';
-    S.startDate = e.startDate||''; S.endDate = e.status==='Inactive' ? (e.endDate||'') : ''; S.signer = Object.assign({}, signer(S.company)); view();
+    S.startDate = e.startDate||''; S.endDate = e.status==='Inactive' ? (e.endDate||'') : ''; S.signer = Object.assign({}, signer(S.company)); S.useSys = false; S.sysNote = ''; view();
   };
   window.certSet = function(k,v,rerender){ S[k] = v; if(rerender) view(); };
   window.certExtra = function(i,k,v){ S.extras[i][k] = v; };
   window.certAddExtra = function(){ S.extras.push({label:'',amount:''}); view(); };
   window.certSign = function(k,v){ S.signer[k] = v; };
+  /* ฐานเงินเดือน/ค่าเดินทางจากระบบเงินเดือน (RPC plfl_emp_pay — admin/hr/บัญชีเท่านั้น, บันทึกประวัติการเปิดดูให้เอง); เก็บในหน่วยความจำเท่านั้น */
+  var SYS = {code:'', d:null};
+  function salaryAt(prof, date){
+    var cur = +prof.salary||0, rs = (prof.rates||[]).slice().sort(function(a,b){ return String(a.from).localeCompare(String(b.from)); });
+    if(!date || !rs.length) return cur;
+    var hit = null; rs.forEach(function(h){ if(String(h.from)<=date) hit = h; });
+    return hit ? (+hit.salary||cur) : (+rs[0].old||cur);
+  }
+  function applySys(){
+    var d = SYS.d; if(!d){ return; }
+    var emp = d.emp||{}, prof = d.prof||{}, p = prof.pay||{}, items = {}; (d.items||[]).forEach(function(it){ items[it.code]=it; });
+    S.sysNote = '';
+    if(emp.payType==='D'){ S.baseSalary = ''; S.travel = ''; S.sysNote = 'พนักงานรายวัน (ค่าแรง '+C.money(prof.salary)+' บาท/วัน) — กรอกฐานเงินเดือนเองตามที่ต้องการรับรอง'; return; }
+    S.baseSalary = String(salaryAt(prof, S.endDate)||'');
+    var tr = 0; Object.keys(p.recur||{}).forEach(function(k){ var it = items[k]||{}; if(it.kind!=='DED' && /เดินทาง/.test(it.name||'') && +p.recur[k]) tr += +p.recur[k]; });
+    S.travel = tr ? String(tr) : '';
+    S.sysNote = 'ดึงจากระบบเงินเดือน'+(S.endDate && (prof.rates||[]).length ? ' (อัตราที่มีผล ณ '+C.thaiDate(S.endDate)+')' : ' (อัตราปัจจุบัน)')+(tr ? '' : ' · ไม่พบรายการค่าเดินทางประจำ');
+  }
+  window.certResys = function(){ if(S.useSys && SYS.d && SYS.code===S.empCode){ applySys(); view(); } };
+  window.certSys = function(on){
+    S.useSys = !!on;
+    if(!on){ S.sysNote = ''; view(); return; }
+    if(!window.supabaseClient){ toast('ยังไม่ได้เชื่อมต่อระบบ'); S.useSys = false; view(); return; }
+    toast('กำลังดึงข้อมูลจากระบบเงินเดือน…');
+    supabaseClient.rpc('plfl_emp_pay',{p_code:S.empCode}).then(function(r){
+      var d = r.data||{};
+      if(r.error || d.denied || d.missing){
+        S.useSys = false; view();
+        toast(r.error ? 'ดึงข้อมูลไม่สำเร็จ: '+r.error.message : d.denied ? 'บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลเงินเดือน' : 'พนักงานคนนี้ยังไม่อยู่ในระบบเงินเดือน'); return;
+      }
+      SYS = {code:S.empCode, d:d}; applySys(); view();
+    }, function(e){ S.useSys = false; view(); toast('ดึงข้อมูลไม่สำเร็จ'); });
+  };
   window.certPrint = function(){
     if(!S.empCode){ toast('กรุณาเลือกพนักงาน'); return; }
     if(S.kind==='salary' && !C.money(S.baseSalary)){ toast('หนังสือรับรองเงินเดือนต้องกรอกฐานเงินเดือน'); return; }
@@ -15162,11 +15195,13 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       h += '<div class="ct-sec"><h3>2) รายละเอียดในหนังสือ</h3><div class="ct-grid">'
         + inp('ตำแหน่ง', r.position, "certSet('position',this.value)")
         + inp('วันที่เริ่มงาน', r.startDate, "certSet('startDate',this.value)", 'type="date"')
-        + inp('วันสุดท้ายของการทำงาน (เว้นว่าง = ยังทำงานอยู่)', r.endDate, "certSet('endDate',this.value)", 'type="date"')
+        + inp('วันสุดท้ายของการทำงาน (เว้นว่าง = ยังทำงานอยู่)', r.endDate, "certSet('endDate',this.value);certResys()", 'type="date"')
         + inp('วันที่ออกหนังสือ', r.docDate, "certSet('docDate',this.value)", 'type="date"')
-        + (r.kind==='salary' ? inp('ฐานเงินเดือน (บาท) — ไม่เก็บในระบบ', r.baseSalary, "certSet('baseSalary',this.value)", 'inputmode="decimal"')
-          + inp('ค่าเดินทาง (บาท) — เว้นว่างได้', r.travel, "certSet('travel',this.value)", 'inputmode="decimal"') : '')
+        + (r.kind==='salary' ? inp('ฐานเงินเดือน (บาท) — ไม่เก็บในระบบ', r.baseSalary, "certSet('baseSalary',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':''))
+          + inp('ค่าเดินทาง (บาท) — เว้นว่างได้', r.travel, "certSet('travel',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':'')) : '')
         + '</div>'
+        + (r.kind==='salary' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" style="width:auto" '+(r.useSys?'checked':'')+' onchange="certSys(this.checked)"> ใช้ข้อมูลจากระบบเงินเดือน (ฐานเงินเดือน + ค่าเดินทางประจำ)</label>'
+          + (r.sysNote ? '<div class="ce-note">'+esc(r.sysNote)+' · ตัวเลขไม่ถูกบันทึกใน HR · ปลดติ๊กเพื่อกรอกเอง</div>' : '') : '')
         + (r.kind==='salary' ? r.extras.map(function(x,i){ return '<div class="ct-grid" style="margin-top:8px">'+inp('รายการเพิ่มเติม (เช่น ค่าตำแหน่ง)', x.label, "certExtra("+i+",'label',this.value)")+inp('จำนวนเงิน (บาท)', x.amount, "certExtra("+i+",'amount',this.value)", 'inputmode="decimal"')+'</div>'; }).join('')
           + '<button class="btn-ghost btn-sm" style="margin-top:6px" onclick="certAddExtra()">+ เพิ่มรายการ</button>' : '')
         + '<div class="ct-grid" style="margin-top:8px">'+inp('ข้อความเพิ่มเติม (ถ้ามี)', r.note, "certSet('note',this.value)")+inp('วัตถุประสงค์ท้ายหนังสือ (เว้นว่าง = ค่ามาตรฐาน)', r.purpose, "certSet('purpose',this.value)", 'placeholder="'+attr(C.KINDS[r.kind].purpose)+'"')+'</div></div>'
