@@ -62,7 +62,7 @@
       const locked = Store.isLocked();
       const shifts = s.shifts;
       if (!ix.shifts[st.brush]) st.brush = shifts[0] ? shifts[0].code : '';
-      const emps = s.employees.filter((e) => E.activeIn(e, R) && (!st.dept || e.dept === st.dept) && (!st.q || `${e.code} ${e.name}`.toLowerCase().includes(st.q.toLowerCase())));
+      const emps = s.employees.filter((e) => E.activeIn(e, R) && (!st.dept || e.dept === st.dept) && (!st.q || `${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(st.q.toLowerCase())));
       const sel = new Set();
       const head = R.days
         .map((d) => {

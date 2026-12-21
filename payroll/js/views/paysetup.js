@@ -107,7 +107,7 @@
       body.querySelector('[data-tbl]').appendChild(t.el);
       const apply = () => {
         const q = st.q.toLowerCase();
-        t.setRows(s.employees.filter((e) => e.active !== false && (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name}`.toLowerCase().includes(q)) && (!st.missing || missing(e))));
+        t.setRows(s.employees.filter((e) => e.active !== false && (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q)) && (!st.missing || missing(e))));
       };
       apply();
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));

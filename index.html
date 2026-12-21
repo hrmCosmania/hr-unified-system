@@ -2032,7 +2032,7 @@ function renderBirthdayTable(){
   const monthFilter = document.getElementById('bdayMonthFilter').value;
   let rows = bdayVisibleEmployees();
   if(search){
-    rows = rows.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) ||
+    rows = rows.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) || (e.nickname||'').toLowerCase().includes(search) ||
       (e.department||'').toLowerCase().includes(search) || (e.position||'').toLowerCase().includes(search));
   }
   if(monthFilter){
@@ -2244,7 +2244,7 @@ function renderProbationTable(){
   const statusFilter = document.getElementById('probStatusFilter').value;
   let rows = probationVisibleEmployees();
   if(search){
-    rows = rows.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) ||
+    rows = rows.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) || (e.nickname||'').toLowerCase().includes(search) ||
       (e.department||'').toLowerCase().includes(search) || (e.position||'').toLowerCase().includes(search));
   }
   if(statusFilter) rows = rows.filter(e => probationStatusKey(e) === statusFilter);
@@ -2299,7 +2299,7 @@ function perfVisibleEmployees(){
   const base = companyFilter === 'ALL' ? DB.employees : DB.employees.filter(e => e.company === companyFilter);
   const search = (document.getElementById('perf_search').value||'').trim().toLowerCase();
   if(!search) return base;
-  return base.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) ||
+  return base.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) || (e.nickname||'').toLowerCase().includes(search) ||
     (e.position||'').toLowerCase().includes(search));
 }
 
@@ -4055,7 +4055,7 @@ function saveProbationAction(){if(!v4ProbationCode)return;var by=document.getEle
 function reopenProbation(code){DB.probationActions=DB.probationActions.filter(function(a){return a.employeeCode!==code;});saveDB();renderProbationTable();renderProbationSummary();}
 function renderProbationTable(){
   var search=((document.getElementById('probSearch')||{}).value||'').trim().toLowerCase();var status=(document.getElementById('probStatusFilter')||{}).value||'';var showCompleted=!!((document.getElementById('probShowCompleted')||{}).checked);
-  var rows=probationVisibleEmployees().filter(function(e){var completed=isProbationCompleted(e.empCode);if(completed&&!showCompleted)return false;if(search&&![e.empCode,e.fullName,e.department,e.position].join(' ').toLowerCase().includes(search))return false;if(status&&!completed&&probationStatusKey(e)!==status)return false;if(status&&completed&&status!=='completed')return false;return true;}).sort(function(a,b){return (probationDaysRemaining(a)??9999)-(probationDaysRemaining(b)??9999);});
+  var rows=probationVisibleEmployees().filter(function(e){var completed=isProbationCompleted(e.empCode);if(completed&&!showCompleted)return false;if(search&&![e.empCode,e.fullName,e.nickname,e.department,e.position].join(' ').toLowerCase().includes(search))return false;if(status&&!completed&&probationStatusKey(e)!==status)return false;if(status&&completed&&status!=='completed')return false;return true;}).sort(function(a,b){return (probationDaysRemaining(a)??9999)-(probationDaysRemaining(b)??9999);});
   document.getElementById('probTbody').innerHTML=rows.map(function(e){var action=probationAction(e.empCode);return '<tr data-code="'+v4EscapeAttr(e.empCode)+'"><td>'+escapeHtml(e.empCode)+'</td><td>'+escapeHtml(e.fullName)+'</td><td>'+escapeHtml(e.department||'-')+'</td><td>'+escapeHtml(e.position||'-')+'</td><td>'+formatThaiDate(e.startDate)+'</td><td>'+formatThaiDate(probationDueDate(e))+'</td><td>'+(action?'<span class="badge active">ดำเนินการแล้ว</span><div class="small">'+formatThaiDate(action.completedAt)+' · '+escapeHtml(action.completedBy)+'</div>':probationStatusBadge(e))+'</td><td>'+formatThaiDate(nextWorkAnniversary(e))+'</td><td>'+escapeHtml(getEmployeeName(e.parentId)||'-')+'</td><td><div class="act-group"><div class="act-row">'+probationMilestoneChips(e)+'<a class="chip cal" href="'+escapeHtml(buildProbationGoogleCalendarUrl(e))+'" target="_blank" rel="noopener">ครบกำหนด</a><button class="chip" onclick="downloadEmployeeProbationICS(\''+v4EscapeAttr(e.empCode)+'\')">.ics</button></div><div class="act-row">'+(action?'<button class="btn-ghost btn-sm" data-action="reopen" data-code="'+v4EscapeAttr(e.empCode)+'" onclick="reopenProbation(\''+v4EscapeAttr(e.empCode)+'\')">นำกลับมาติดตาม</button>':'<button class="btn-primary btn-sm" data-action="complete" data-code="'+v4EscapeAttr(e.empCode)+'" onclick="completeProbation(\''+v4EscapeAttr(e.empCode)+'\')">ดำเนินการแล้ว</button>')+'</div></div></td></tr>';}).join('');
   document.getElementById('probEmpty').classList.toggle('hidden',rows.length>0);
 }
@@ -4442,7 +4442,7 @@ function renderWorkAnniversaryTable(){
   const yearFilter = (document.getElementById('anniversaryYearFilter')||{}).value;
   let rows = trackedWorkAnniversaryEmployees();
   if(search){
-    rows = rows.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) ||
+    rows = rows.filter(e => (e.empCode||'').toLowerCase().includes(search) || (e.fullName||'').toLowerCase().includes(search) || (e.nickname||'').toLowerCase().includes(search) ||
       (e.department||'').toLowerCase().includes(search) || (e.position||'').toLowerCase().includes(search));
   }
   if(yearFilter){ rows = rows.filter(e => workAnniversaryYear(e) === Number(yearFilter)); }
@@ -6744,7 +6744,7 @@ window.renderProbationSummary=function(){
 function probationResultBadgeV43(action){if(!action)return '';if(action.result==='PASS')return '<span class="badge prob-result-pass">ผ่านทดลองงาน</span>';if(action.result==='FAIL')return '<span class="badge prob-result-fail">ไม่ผ่านทดลองงาน</span>';return '<span class="badge prob-result-legacy">ดำเนินการแล้ว · ไม่ระบุผล</span>';}
 window.renderProbationTable=function(){
   var search=((elV43('probSearch')||{}).value||'').trim().toLowerCase();var status=(elV43('probStatusFilter')||{}).value||'';var showCompleted=!!((elV43('probShowCompleted')||{}).checked);
-  var rows=probationVisibleEmployees().filter(function(emp){var action=probationAction(emp.empCode);var completed=isProbationCompleted(emp.empCode);if(completed&&!showCompleted)return false;if(search&&![emp.empCode,emp.fullName,emp.department,emp.position].join(' ').toLowerCase().includes(search))return false;if(status==='completed'&&!completed)return false;if(status==='passed'&&(!action||action.result!=='PASS'))return false;if(status==='failed'&&(!action||action.result!=='FAIL'))return false;if(status&&!['completed','passed','failed'].includes(status)&&completed)return false;if(status&&!['completed','passed','failed'].includes(status)&&probationStatusKey(emp)!==status)return false;return true;}).sort(function(a,b){return (probationDaysRemaining(a)??9999)-(probationDaysRemaining(b)??9999);});
+  var rows=probationVisibleEmployees().filter(function(emp){var action=probationAction(emp.empCode);var completed=isProbationCompleted(emp.empCode);if(completed&&!showCompleted)return false;if(search&&![emp.empCode,emp.fullName,emp.nickname,emp.department,emp.position].join(' ').toLowerCase().includes(search))return false;if(status==='completed'&&!completed)return false;if(status==='passed'&&(!action||action.result!=='PASS'))return false;if(status==='failed'&&(!action||action.result!=='FAIL'))return false;if(status&&!['completed','passed','failed'].includes(status)&&completed)return false;if(status&&!['completed','passed','failed'].includes(status)&&probationStatusKey(emp)!==status)return false;return true;}).sort(function(a,b){return (probationDaysRemaining(a)??9999)-(probationDaysRemaining(b)??9999);});
   elV43('probTbody').innerHTML=rows.map(function(emp){var action=probationAction(emp.empCode);var actionMeta=action?'<div class="small">'+formatThaiDate(action.assessedAt||action.completedAt)+' · '+escapeHtml(action.completedBy||'HR')+'</div>':'';return '<tr data-code="'+escAttrV43(emp.empCode)+'"><td>'+escapeHtml(emp.empCode)+'</td><td>'+escapeHtml(emp.fullName)+'</td><td>'+escapeHtml(emp.department||'-')+'</td><td>'+escapeHtml(emp.position||'-')+'</td><td>'+formatThaiDate(emp.startDate)+'</td><td>'+formatThaiDate(probationDueDate(emp))+'</td><td>'+(!action?probationStatusBadge(emp):isProbationCompleted(emp.empCode)?probationResultBadgeV43(action)+actionMeta:probationStatusBadge(emp)+'<div class="small">เคยกดดำเนินการแล้ว '+formatThaiDate(action.completedAt)+' · ยังไม่บันทึกผล</div>')+'</td><td>'+formatThaiDate(nextWorkAnniversary(emp))+'</td><td>'+escapeHtml(getEmployeeName(emp.parentId)||'-')+'</td><td><div class="act-group"><div class="act-row">'+probationMilestoneChips(emp)+'<a class="chip cal" href="'+escapeHtml(buildProbationGoogleCalendarUrl(emp))+'" target="_blank" rel="noopener">ครบกำหนด</a><button class="chip" onclick="downloadEmployeeProbationICS(\''+escAttrV43(emp.empCode)+'\')">.ics</button><button class="chip" onclick="printProbationEvaluationForm(\''+escAttrV43(emp.empCode)+'\')">🖨️ แบบประเมิน</button></div><div class="act-row">'+((!action||!action.result)?'<button class="btn-primary btn-sm" onclick="probationEvalOpen(\''+escAttrV43(emp.empCode)+'\')">ประเมินผลทดลองงาน</button> ':'')+(action?'<button class="btn-ghost btn-sm" onclick="reopenProbation(\''+escAttrV43(emp.empCode)+'\')">นำกลับมาติดตาม</button>':((probationDaysRemaining(emp)??0)<0?'<button class="btn-ghost btn-sm" onclick="markProbationDoneQuick(\''+escAttrV43(emp.empCode)+'\')">ดำเนินการแล้ว</button>':''))+'</div></div></td></tr>';}).join('');
   elV43('probEmpty').classList.toggle('hidden',rows.length>0);
 };renderProbationTable=window.renderProbationTable;
@@ -9764,7 +9764,7 @@ window.refreshPerfEmployeeSelects=function(){
     var box = document.getElementById('hrdCoverageBox'); if(!box) return;
     var q = ((document.getElementById('hrdNeedSearch')||{}).value||'').trim().toLowerCase();
     var all = needList();
-    var rows = all.filter(function(r){ return !q || (r.emp.fullName+' '+r.emp.empCode+' '+(r.emp.department||'')+' '+(r.emp.position||'')).toLowerCase().indexOf(q)>=0; });
+    var rows = all.filter(function(r){ return !q || (r.emp.fullName+' '+(r.emp.nickname||'')+' '+r.emp.empCode+' '+(r.emp.department||'')+' '+(r.emp.position||'')).toLowerCase().indexOf(q)>=0; });
     var none = all.filter(function(r){return r.count===0;}).length;
     var keep = box.querySelector('#hrdNeedSearch');
     if(!keep){ box.innerHTML = '<div class="hrd-sub-note" id="hrdCovNote"></div><div class="field"><input id="hrdNeedSearch" oninput="hrdNeedSearchChange()" placeholder="ค้นหา ชื่อ รหัส แผนก ตำแหน่ง"/></div><div id="hrdCovTable" class="table-wrap" style="margin-top:10px"></div>'; }
@@ -10010,7 +10010,7 @@ window.refreshPerfEmployeeSelects=function(){
       var c=(DB.trainingCourses||[]).find(function(x){return x.id===e.courseId;}); if(!c||!courseInCompany(c,companyFilter)||!empInCompany(e.employeeCode,companyFilter)) return;
       var d=parseDate(c.startDate); if(hist.year && (!d || String(d.getFullYear())!==hist.year)) return;
       var emp=getEmployeeByCode(e.employeeCode)||{};
-      if(q && [emp.fullName,e.employeeCode,emp.department,c.title,c.provider].join(' ').toLowerCase().indexOf(q)<0) return;
+      if(q && [emp.fullName,emp.nickname,e.employeeCode,emp.department,c.title,c.provider].join(' ').toLowerCase().indexOf(q)<0) return;
       out.push({e:e,c:c,emp:emp,d:d});
     });
     return out.sort(function(a,b){return (b.d||0)-(a.d||0);});
@@ -10200,7 +10200,7 @@ window.refreshPerfEmployeeSelects=function(){
     var q=document.getElementById('hrdNeedSearch').value.trim().toLowerCase(), low=document.getElementById('hrdOnlyLow').checked;
     var all=empHours(year).sort(function(a,b){return a.hours-b.hours||String(a.emp.department||'').localeCompare(String(b.emp.department||''),'th');});
     var below=all.filter(function(r){return r.hours<t;}).length;
-    var rows=all.filter(function(r){ if(low&&r.hours>=t) return false; return !q||(r.emp.fullName+' '+r.emp.empCode+' '+(r.emp.department||'')+' '+(r.emp.position||'')).toLowerCase().indexOf(q)>=0; });
+    var rows=all.filter(function(r){ if(low&&r.hours>=t) return false; return !q||(r.emp.fullName+' '+(r.emp.nickname||'')+' '+r.emp.empCode+' '+(r.emp.department||'')+' '+(r.emp.position||'')).toLowerCase().indexOf(q)>=0; });
     document.getElementById('hrdCovNote').textContent='ปี '+(year+543)+': ยังไม่ถึงเป้า '+t+' ชม. จำนวน '+below+' คน จากทั้งหมด '+all.length+' คน (เรียงคนที่ชั่วโมงน้อยสุดไว้ก่อน)';
     document.getElementById('hrdCovTable').innerHTML='<table><thead><tr><th>พนักงาน</th><th>แผนก</th><th>ตำแหน่ง</th><th>จำนวนหลักสูตร</th><th style="min-width:140px">ชั่วโมง / เป้า</th><th>หลักสูตรที่วางแผน/เข้าร่วม</th></tr></thead><tbody>'
       +(rows.slice(0,200).map(function(r){ var p=t?Math.min(100,Math.round(r.hours*100/t)):100; return '<tr><td><strong>'+esc(r.emp.fullName)+'</strong><div class="small">'+esc(r.emp.empCode)+'</div></td><td>'+esc(r.emp.department||'-')+'</td><td>'+esc(r.emp.position||'-')+'</td><td>'+(r.count?r.count:pill('ยังไม่มีแผน','s-wait'))+'</td><td><div class="hrd-prog"><i style="width:'+p+'%;background:'+(p>=100?'#22b573':'#3b82f6')+'"></i></div><div class="small">'+fmt(r.hours)+' / '+t+' ชม.</div></td><td>'+(esc(r.titles.join(', '))||'-')+'</td></tr>'; }).join('')||'<tr><td colspan="6" class="empty">ไม่พบข้อมูล</td></tr>')+'</tbody></table>'+(rows.length>200?'<div class="small">แสดง 200 รายการแรก — พิมพ์ค้นหาเพื่อกรอง</div>':'');
@@ -14883,7 +14883,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     var h = '<div class="ct-overlay" id="ctOverlay" onmousedown="if(event.target===this)ctClose()"><div class="ct-box">'
       + '<div class="ct-hd"><h2>🔄 โอนย้ายพนักงานข้ามบริษัท'+(r.no?' · '+esc(r.no):'')+'</h2><button onclick="ctClose()">ปิด</button></div><div class="ct-bd">'
       + '<div class="ct-sec"><h3>1) พนักงาน</h3><div class="ct-grid"><div class="ct-f"><label>เลือกพนักงาน (รหัสเดิมคงเดิม)</label><input list="ctEmpList" id="ct_emp" value="'+attr(r.empCode?r.empCode+' · '+r.empName:'')+'" placeholder="พิมพ์ชื่อ/รหัส" onchange="ctPick(this.value)" '+(r.status==='โอนย้ายแล้ว'?'disabled':'')+'>'
-      + '<datalist id="ctEmpList">'+emps.map(function(x){ return '<option value="'+attr(x.empCode+' · '+x.fullName)+'"></option>'; }).join('')+'</datalist></div>'
+      + '<datalist id="ctEmpList">'+emps.map(function(x){ return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · '))+'"></option>'; }).join('')+'</datalist></div>'
       + (r.empCode ? '<div class="ct-f"><label>ย้ายจาก → ไปยัง</label><div class="ct-co"><b>'+esc(r.fromCo)+'</b> → <b>'+esc(r.toCo)+'</b></div></div>'
         + '<div class="ct-f"><label>วันที่มีผล</label><input type="date" id="ct_eff" value="'+attr(r.effective)+'" onchange="ctSet(\'effective\',this.value)"></div>' : '')
       + '</div></div>';
@@ -14898,7 +14898,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
         + '<datalist id="ctLvl">'+['O1','O2','O3','S1','S2','S3','M1','M2','M3','D1','D2'].map(function(v){ return '<option value="'+v+'">'; }).join('')+'</datalist>'
         + '<datalist id="ctDep">'+uniqEmp(r.toCo,'department').map(function(v){ return '<option value="'+attr(v)+'">'; }).join('')+'</datalist>'
         + '<datalist id="ctDiv">'+uniqEmp(r.toCo,'division').map(function(v){ return '<option value="'+attr(v)+'">'; }).join('')+'</datalist>'
-        + '<datalist id="ctSupList">'+(DB.employees||[]).filter(function(x){ return x.company===r.toCo && x.status!=='Inactive'; }).map(function(x){ return '<option value="'+attr(x.empCode+' · '+x.fullName)+'">'; }).join('')+'</datalist></div>'
+        + '<datalist id="ctSupList">'+(DB.employees||[]).filter(function(x){ return x.company===r.toCo && x.status!=='Inactive'; }).map(function(x){ return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · '))+'">'; }).join('')+'</datalist></div>'
         + '<div class="ct-sec"><h3>3) การนับต่อเนื่อง (ระบบคำนวณให้ — ไม่ต้องกรอก)</h3>'
         + '<div class="ct-ok">นับอายุงานต่อเนื่องจากวันเริ่มงาน <b>'+esc(T.thaiDate(r.startDate)||'ยังไม่มีวันเริ่มงานในโปรไฟล์ ⚠️')+'</b>'+(ten?' → อายุงาน ณ วันโอน <b>'+esc(ten)+'</b>':'')+' · รหัสพนักงานเดิม <b>'+esc(r.empCode)+'</b> ประวัติลา/สแกน/สลิปทั้งหมดต่อเนื่อง</div>'
         + '<table class="ct-tbl" style="margin-top:8px"><thead><tr><th>สิทธิวันลาปี '+(r.leaveYear+543)+' (ยกไปทั้งหมด)</th><th>สิทธิ์</th><th>ใช้แล้ว</th><th>คงเหลือ</th></tr></thead><tbody>'

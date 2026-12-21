@@ -23,7 +23,7 @@ export default function Team() {
   const [q, setQ] = useState("");
   const [health, setHealth] = useState("all");
   const [approved, setApproved] = useState(false);
-  const rows = useMemo(() => team.filter((t) => (health === "all" || t.health === health) && (t.name.includes(q) || t.position.toLowerCase().includes(q.toLowerCase()))), [team, q, health]);
+  const rows = useMemo(() => team.filter((t) => (health === "all" || t.health === health) && (t.name.includes(q) || (t.nickname ?? "").toLowerCase().includes(q.toLowerCase()) || t.position.toLowerCase().includes(q.toLowerCase()))), [team, q, health]);
   const pending = ready ? team.find((t) => t.planStatus === "goal_pending" && t.goals > 0) : team[7];
   const open = (id: string, path: string) => { if (ready) setSubjectId(id); nav(path); };
   const risk = team.filter((t) => t.health === "at_risk" || t.health === "off_track").length;

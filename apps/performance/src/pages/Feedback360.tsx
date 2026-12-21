@@ -178,7 +178,7 @@ function Live360() {
   const selfS = res?.series.find((x) => x.key === "self");
   const blind = res && selfS ? res.axes.map((a, i) => ({ a, d: (selfS.values[i] ?? 0) - (avgOthers[i] ?? selfS.values[i] ?? 0) })).sort((x, y) => y.d - x.d) : [];
   const already = new Set((res?.raters ?? []).map((r) => r.raterId));
-  const pool = directory.filter((p) => p.id !== subject?.id && p.id !== mgr?.id && !already.has(p.id) && (!q || p.name.includes(q) || p.code.toLowerCase().includes(q.toLowerCase())));
+  const pool = directory.filter((p) => p.id !== subject?.id && p.id !== mgr?.id && !already.has(p.id) && (!q || p.name.includes(q) || (p.nickname ?? "").toLowerCase().includes(q.toLowerCase()) || p.code.toLowerCase().includes(q.toLowerCase())));
 
   return (
     <div>

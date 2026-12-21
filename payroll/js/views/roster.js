@@ -93,7 +93,7 @@
       el.querySelector('[data-tbl]').appendChild(t.el);
       const apply = () => {
         const q = st.q.toLowerCase();
-        t.setRows(rows.filter((r) => (!st.type || (st.type === 'INPUT' ? r.n : r.type === st.type)) && (!st.dept || r.emp.dept === st.dept) && (!q || `${r.emp.code} ${r.emp.name}`.toLowerCase().includes(q))));
+        t.setRows(rows.filter((r) => (!st.type || (st.type === 'INPUT' ? r.n : r.type === st.type)) && (!st.dept || r.emp.dept === st.dept) && (!q || `${r.emp.code} ${r.emp.name} ${U.nick(r.emp.code)}`.toLowerCase().includes(q))));
       };
       apply();
 

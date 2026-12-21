@@ -536,7 +536,7 @@
       body.innerHTML = `${this.yearWarn(s, A)}<div class="slip-layout">
         <div class="card slip-list"><div class="row" style="margin-bottom:8px">${yearSelect(s)}<input class="input sm" data-q placeholder="ค้นหา" value="${esc(st.q)}" style="flex:1;min-width:0"></div>
           <button class="btn primary sm" data-all style="width:100%;margin-bottom:8px">${UI.icon('printer', 15)} พิมพ์ทั้งหมด (${list.length} ฉบับ)</button>
-          ${list.map((r) => `<button class="slip-item ${r.e === st.cert ? 'active' : ''}" data-e="${esc(r.e)}" ${st.q && !`${r.code} ${r.name}`.toLowerCase().includes(st.q.toLowerCase()) ? 'style="display:none"' : ''}><span>${esc(r.name)}<small>${esc(r.code)}${r.end ? ' · ลาออก' : ''}</small></span><small>${m2(r.tax)}</small></button>`).join('') || '<p class="muted">ยังไม่มีงวดที่ปิดแล้วในปีนี้</p>'}</div>
+          ${list.map((r) => `<button class="slip-item ${r.e === st.cert ? 'active' : ''}" data-e="${esc(r.e)}" ${st.q && !`${r.code} ${r.name} ${U.nick(r.code)}`.toLowerCase().includes(st.q.toLowerCase()) ? 'style="display:none"' : ''}><span>${esc(r.name)}<small>${esc(r.code)}${r.end ? ' · ลาออก' : ''}</small></span><small>${m2(r.tax)}</small></button>`).join('') || '<p class="muted">ยังไม่มีงวดที่ปิดแล้วในปีนี้</p>'}</div>
         <div class="card slip-preview">${cur ? `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn sm" data-one>${UI.icon('printer', 15)} พิมพ์ฉบับนี้</button></div>${certHtml(s, st.year, cur)}` : UI.empty('ไม่มีข้อมูล')}</div></div>`;
       bindYear(body);
       // กรองรายชื่อในที่ (ไม่ render ใหม่ เพื่อไม่ให้ช่องค้นหาเสียโฟกัส)

@@ -240,7 +240,7 @@
       body.querySelector('[data-tbl]').appendChild(t.el);
       const apply = () => {
         const q = st.q.toLowerCase();
-        t.setRows(run.rows.filter((r) => (!st.dept || r.dept === st.dept) && (!q || `${r.code} ${r.name}`.toLowerCase().includes(q))));
+        t.setRows(run.rows.filter((r) => (!st.dept || r.dept === st.dept) && (!q || `${r.code} ${r.name} ${U.nick(r.code)}`.toLowerCase().includes(q))));
       };
       apply();
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));
@@ -532,7 +532,7 @@
       const list = el.querySelector('[data-list]'), prev = el.querySelector('[data-preview]');
       const rows = () => {
         const q = sp.q.toLowerCase();
-        return run.rows.filter((r) => (!sp.dept || r.dept === sp.dept) && (!q || `${r.code} ${r.name}`.toLowerCase().includes(q)));
+        return run.rows.filter((r) => (!sp.dept || r.dept === sp.dept) && (!q || `${r.code} ${r.name} ${U.nick(r.code)}`.toLowerCase().includes(q)));
       };
       const show = () => {
         const rs = rows();

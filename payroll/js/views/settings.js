@@ -122,7 +122,7 @@
       const apply = () => {
         const q = st.q.toLowerCase();
         t.o.forceOpen = !!q; // กำลังค้นหา: กางทุกแผนกที่พบ
-        t.setRows(s.employees.filter((e) => (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${e.card}`.toLowerCase().includes(q))));
+        t.setRows(s.employees.filter((e) => (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${U.nick(e.code)} ${e.card}`.toLowerCase().includes(q))));
       };
       apply();
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));
@@ -612,7 +612,7 @@
         const count = () => { body.querySelector('[data-anycount]').textContent = chosen.size ? `เลือกแล้ว ${chosen.size} คน` : 'ยังไม่ได้เลือก — ทุกคนต้องอยู่ในรัศมี'; };
         anyEl.innerHTML = list.length
           ? `<input class="input sm search-in" data-anyq placeholder="ค้นหารหัส / ชื่อ / ตำแหน่ง / แผนก" style="margin-bottom:8px">
-            <div style="max-height:320px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px 14px">${list.map((x, i) => `<label class="check" data-find="${esc(`${x.code} ${x.name} ${x.info}`.toLowerCase())}"><input type="checkbox" data-i="${i}" ${chosen.has(x.code) ? 'checked' : ''}> <span>${esc(x.name)}<br><span class="muted" style="font-size:12px">${esc(x.code)} · ${esc(x.info)}</span></span></label>`).join('')}</div>`
+            <div style="max-height:320px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px 14px">${list.map((x, i) => `<label class="check" data-find="${esc(`${x.code} ${x.name} ${U.nick(x.code)} ${x.info}`.toLowerCase())}"><input type="checkbox" data-i="${i}" ${chosen.has(x.code) ? 'checked' : ''}> <span>${esc(x.name)}<br><span class="muted" style="font-size:12px">${esc(x.code)} · ${esc(x.info)}</span></span></label>`).join('')}</div>`
           : '<div class="muted">ยังไม่มีรายชื่อพนักงาน</div>';
         count();
         const q = anyEl.querySelector('[data-anyq]');
@@ -664,7 +664,7 @@
         });
         accEl.querySelector('[data-tbl]').appendChild(t.el);
         t.setRows(people);
-        accEl.querySelector('[data-q]').addEventListener('input', U.debounce((e) => { const q = e.target.value.trim().toLowerCase(); t.setRows(people.filter((p) => !q || `${p.code} ${p.name}`.toLowerCase().includes(q))); }, 150));
+        accEl.querySelector('[data-q]').addEventListener('input', U.debounce((e) => { const q = e.target.value.trim().toLowerCase(); t.setRows(people.filter((p) => !q || `${p.code} ${p.name} ${U.nick(p.code)}`.toLowerCase().includes(q))); }, 150));
       };
       const run = async (action, list) => {
         if (!list.length) return;

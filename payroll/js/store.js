@@ -146,6 +146,7 @@
         const e = { id: 'E' + U.pad(++n, 4), code, card: '', name: r.name, dept, position: pos, payType: 'M', salary: 0, shift, pattern: 'SIX', team: 'A', active: true, hru: true };
         if (r.company) e.company = String(r.company).trim().toUpperCase(); // บริษัท (CMN/CIL) — ใช้แยกข้อมูลตามบริษัท
         if (Array.isArray(r.company_history) && r.company_history.length) e.companyHistory = r.company_history;
+        if (r.nick) e.nick = String(r.nick).trim();
         if (start) e.start = start;
         s.employees.push(e);
         out.added.push(e);
@@ -157,6 +158,7 @@
           if (pos && ex.position !== pos) ch.position = pos;
           const co = String(r.company || '').trim().toUpperCase();
           if (co && ex.company !== co) ch.company = co;
+          if (r.nick !== undefined && String(r.nick || '').trim() !== (ex.nick || '')) ch.nick = String(r.nick || '').trim();
           if (Array.isArray(r.company_history) && JSON.stringify(r.company_history) !== JSON.stringify(ex.companyHistory || [])) ch.companyHistory = r.company_history;
         }
         if (start && !ex.start) ch.start = start;

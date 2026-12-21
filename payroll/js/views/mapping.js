@@ -126,7 +126,7 @@
               const e = ix.emps[r.e];
               if (!e || !F(r)) return false;
               if (st.dept && e.dept !== st.dept) return false;
-              if (q && !`${e.code} ${e.name}`.toLowerCase().includes(q)) return false;
+              if (q && !`${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q)) return false;
               return true;
             })
           );

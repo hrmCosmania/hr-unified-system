@@ -40,7 +40,7 @@ export default function Layout() {
   const results = useMemo(() => {
     if (q.trim().length < 2 || !data) return []
     const s = q.trim().toLowerCase()
-    const emps = isManager ? data.employees.filter((e) => `${e.first_name} ${e.last_name} ${e.employee_code}`.toLowerCase().includes(s)).slice(0, 5).map((e) => ({ to: `/employees/${e.id}`, label: fullName(e), sub: `${e.employee_code} · ${idx.pos[e.position_id]?.name}`, kind: 'พนักงาน' })) : []
+    const emps = isManager ? data.employees.filter((e) => `${e.first_name} ${e.last_name} ${e.nickname || ''} ${e.employee_code}`.toLowerCase().includes(s)).slice(0, 5).map((e) => ({ to: `/employees/${e.id}`, label: fullName(e), sub: `${e.employee_code} · ${idx.pos[e.position_id]?.name}`, kind: 'พนักงาน' })) : []
     const cs = data.courses.filter((c) => `${c.title} ${c.code} ${c.category}`.toLowerCase().includes(s)).slice(0, 5).map((c) => ({ to: `/courses/${c.id}`, label: c.title, sub: `${c.code} · ${c.category}`, kind: 'หลักสูตร' }))
     return [...cs, ...emps]
   }, [q, data, idx, isManager])

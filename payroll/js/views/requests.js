@@ -320,7 +320,7 @@
             if (st.status !== 'ALL' && r.status !== st.status) return false;
             const e = ix.emps[r.e] || {};
             if (st.dept && e.dept !== st.dept) return false;
-            if (q && !`${r.id} ${e.code} ${e.name}`.toLowerCase().includes(q)) return false;
+            if (q && !`${r.id} ${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q)) return false;
             return true;
           })
         );

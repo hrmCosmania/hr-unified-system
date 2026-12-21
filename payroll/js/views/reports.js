@@ -127,7 +127,7 @@
       rows = rows.filter((r) => {
         const e = empOf(r);
         if (s6.dept && e.dept !== s6.dept) return false;
-        if (q && !`${e.code} ${e.name}`.toLowerCase().includes(q)) return false;
+        if (q && !`${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q)) return false;
         return true;
       });
       const sumFoot = s6.view === 'summary' ? (rs) => {
@@ -279,7 +279,7 @@
           const e = ix.emps[r.e] || {};
           if (s7.dept && e.dept !== s7.dept) return false;
           if (s7.side === 'ABSENT' ? r.st !== 'ABSENT' : s7.side && r.inc !== s7.side) return false;
-          if (q && !`${e.code} ${e.name}`.toLowerCase().includes(q)) return false;
+          if (q && !`${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q)) return false;
           return true;
         }));
         t.o.onSelect(t.selected());
@@ -468,7 +468,7 @@
             ${s8.tab === 'attdetail' ? `<select class="input sm" data-st><option value="">ทุกสถานะ</option>${Object.entries(E.STATUS).filter(([k]) => ['NORMAL', 'LATE', 'EARLY', 'LATE_EARLY', 'ABSENT', 'INCOMPLETE', 'LEAVE', 'HALF_LEAVE', 'HOLIDAY_WORK'].includes(k)).map(([k, v]) => `<option value="${k}" ${s8.st === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select><label class="check"><input type="checkbox" data-hideoff ${s8.hideOff ? 'checked' : ''}> ซ่อนวันหยุดที่ไม่มีการสแกน</label>` : s8.tab === 'attsummary' ? '' : s8.tab === 'detail' ? `<select class="input sm" data-type><option value="">ทุกประเภท</option><option value="ABSENT" ${s8.type === 'ABSENT' ? 'selected' : ''}>ขาดงาน</option><option value="LATE" ${s8.type === 'LATE' ? 'selected' : ''}>มาสาย</option><option value="EARLY" ${s8.type === 'EARLY' ? 'selected' : ''}>กลับก่อน</option><option value="LEAVE" ${s8.type === 'LEAVE' ? 'selected' : ''}>ลา</option></select>` : ''}
           </div><h3 class="print-only">รายงานสถิติ — ${{ attdetail: 'รายละเอียดการมาปฏิบัติงาน', attsummary: 'สรุปการมาปฏิบัติงาน', detail: 'รายละเอียดรายวัน' }[s8.tab] || ''}</h3><div data-tbl></div></div>`;
         const q = s8.q.toLowerCase();
-        const okEmp = (e) => e && (!s8.dept || e.dept === s8.dept) && (!q || `${e.code} ${e.name}`.toLowerCase().includes(q));
+        const okEmp = (e) => e && (!s8.dept || e.dept === s8.dept) && (!q || `${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q));
         const otOf = (r) => r.ot1 + r.ot15 + r.ot2 + r.ot3;
         const z = (v, dp = 0) => (v ? U.num(v, dp && v % 1 ? 1 : 0) : '<span class="muted">–</span>');
         const hm = (m) => (m ? `<span class="mono">${U.dur(m)}</span>` : '<span class="muted">–</span>');

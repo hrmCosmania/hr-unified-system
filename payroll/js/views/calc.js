@@ -119,7 +119,7 @@
           t.setRows(
             rows.filter((r) => {
               if (st.dept && r.emp.dept !== st.dept) return false;
-              if (q && !`${r.emp.code} ${r.emp.name}`.toLowerCase().includes(q)) return false;
+              if (q && !`${r.emp.code} ${r.emp.name} ${U.nick(r.emp.code)}`.toLowerCase().includes(q)) return false;
               if (st.only === 'issue' && !(r.x.absent || r.x.lateCnt || r.x.inc)) return false;
               if (st.only === 'ot' && !r.x.ot) return false;
               return true;

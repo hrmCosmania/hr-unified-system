@@ -157,7 +157,7 @@
             if (st.only && r.eid) return false;
             if (q) {
               const e = r.eid && ix.emps[r.eid];
-              if (!`${r.c} ${e ? e.name + ' ' + e.code + ' ' + e.dept : ''}`.toLowerCase().includes(q)) return false;
+              if (!`${r.c} ${e ? e.name + ' ' + U.nick(e.code) + ' ' + e.code + ' ' + e.dept : ''}`.toLowerCase().includes(q)) return false;
             }
             return true;
           })

@@ -120,3 +120,13 @@ t('sync without update keeps existing names', () => {
   assert.strictEqual(e1.name, old);
 });
 console.log(`\n${pass} passed`);
+
+console.log('ชื่อเล่น (ค้นหา)');
+t('syncEmployees copies nickname and U.nick finds it by code', () => {
+  const s2 = Seed.build();
+  const code = s2.employees[0].code;
+  Store.syncEmployees(s2, [{ emp_code: code, name: s2.employees[0].name, hire_date: s2.employees[0].start || '', company: '', department: s2.employees[0].dept, position: s2.employees[0].position || '', nick: 'บีช' }], {});
+  assert.strictEqual(s2.employees[0].nick, 'บีช');
+  const prev = Store.s; Store.s = s2;
+  try { assert.strictEqual(U.nick(code), 'บีช'); assert.strictEqual(U.nick('NOPE'), ''); } finally { Store.s = prev; }
+});

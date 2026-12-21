@@ -93,6 +93,17 @@
       return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     },
     normCode: (c) => String(c == null ? '' : c).trim().toUpperCase(),
+    /** ชื่อเล่นของพนักงานจากรหัส (ซิงก์จาก HR → e.nick) ใช้ต่อท้ายข้อความค้นหาให้พิมพ์ชื่อเล่นหาได้ */
+    nick: (code) => {
+      const st = g.PL && g.PL.Store, list = st && st.s && st.s.employees;
+      if (!list) return '';
+      if (!U._nk || U._nk.n !== list.length || U._nk.l !== list) {
+        const m = {};
+        list.forEach((e) => { if (e.nick) m[String(e.code == null ? '' : e.code).trim().toUpperCase()] = e.nick; });
+        U._nk = { n: list.length, l: list, m };
+      }
+      return U._nk.m[String(code == null ? '' : code).trim().toUpperCase()] || '';
+    },
 
     // เลขประจำตัวประชาชน / ผู้เสียภาษี 13 หลัก: หลักสุดท้าย = (11 − Σ dᵢ × (13 − i) mod 11) mod 10
     taxIdDigit(first12) {
