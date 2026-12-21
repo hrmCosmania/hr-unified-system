@@ -150,6 +150,7 @@ export default function PeopleTab() {
   }, [ov.people, dir]);
   const rows = useMemo(() => {
     return ov.people.filter((p) => {
+      if (isResigned(p)) return false;   // ลาออกแล้ว: ไม่แสดงชื่อในรายการ (ข้อมูลเดิมยังอยู่ในฐานข้อมูล)
       if (company && p.info.company !== company) return false;
       if (dept && (p.info.dept?.trim() ?? "") !== dept) return false;
       if (evalr && p.evaluator_code !== evalr && p.evaluator2_code !== evalr) return false;

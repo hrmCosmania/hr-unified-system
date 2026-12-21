@@ -178,7 +178,7 @@ export default function OverviewTab() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="กำหนดส่งแบบประเมิน" value={fmtDate(ov.settings.deadline)} sub={days == null ? "ยังไม่กำหนด" : days >= 0 ? `เหลืออีก ${days} วัน` : `เลยกำหนด ${-days} วัน`} tone={days != null && days < 0 ? "crit" : days != null && days <= 7 ? "warn" : undefined} />
-        <Stat label="อยู่ในรอบประเมิน" value={`${round.length} คน`} sub={exempt || resigned ? [exempt ? `ไม่อยู่ในเกณฑ์ ${exempt}` : "", resigned ? `ลาออกแล้ว ${resigned}` : ""].filter(Boolean).join(" · ") + " คน" : undefined} />
+        <Stat label="อยู่ในรอบประเมิน" value={`${round.length} คน`} sub={exempt || resigned ? [exempt ? `ไม่อยู่ในเกณฑ์ ${exempt}` : "", resigned ? `ลาออกแล้ว ${resigned} (ไม่แสดงชื่อ)` : ""].filter(Boolean).join(" · ") + " คน" : undefined} />
         <Stat label="ประเมินครบแล้ว" value={`${st.done} คน`} sub={`กำลังประเมิน ${st.draft} · ยังไม่เริ่ม ${st.none}`} tone="good" />
         <Stat label="ยังไม่มีผู้ประเมิน" value={`${unassigned} คน`} sub={unassigned ? "ไปมอบหมายที่แท็บ ผู้ประเมิน" : "ครบทุกคน"} tone={unassigned ? "warn" : "good"} />
       </div>

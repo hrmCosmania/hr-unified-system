@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Banknote, Check, Download, Search, X } from "lucide-react";
 import { Button, Card, Empty, Modal, Stat } from "../../components/ui";
 import { ATTENDANCE_RULES, GRADES, groupOf, type AttKey } from "../../lib/annualScoring";
-import { isLineLead, type HrPerson, type PersonResult } from "../../lib/annualHr";
+import { isLineLead, isResigned, type HrPerson, type PersonResult } from "../../lib/annualHr";
 import { PersonName, fmtN } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
 import RaiseModal from "./RaiseModal";
@@ -79,7 +79,7 @@ export default function ResultsTab() {
   const [detail, setDetail] = useState<string | null>(null);
   const [raising, setRaising] = useState(false);
 
-  const people = useMemo(() => ov.people.filter((p) => results.has(p.plan_id)), [ov.people, results]);
+  const people = useMemo(() => ov.people.filter((p) => !isResigned(p) && results.has(p.plan_id)), [ov.people, results]);
   const readyCount = people.filter((p) => results.get(p.plan_id)!.ready).length;
   const dist = GRADES.map((g) => ({ g, n: people.filter((p) => { const r = results.get(p.plan_id)!; return r.ready && r.grade.grade === g.grade; }).length }));
   const bonus = people.filter((p) => { const r = results.get(p.plan_id)!; return r.ready && r.bonusEligible; }).length;
