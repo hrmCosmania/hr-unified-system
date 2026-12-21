@@ -32,6 +32,26 @@
       const c = Co.code();
       return !c || !e || !e.company || e.company === c;
     },
+    /** บริษัทของพนักงานในวันที่ date (YYYY-MM-DD) — ดูจากประวัติการโอนย้ายข้ามบริษัท e.companyHistory [{company, from}] ไม่มีประวัติ = บริษัทปัจจุบัน */
+    companyAt(e, date) {
+      const h = e && Array.isArray(e.companyHistory) ? e.companyHistory : null;
+      if (!h || !h.length || !date) return (e && e.company) || '';
+      let hit = '';
+      [...h].sort((a, b) => String(a.from || '').localeCompare(String(b.from || ''))).forEach((x) => { if (!x.from || x.from <= date) hit = x.company; });
+      return hit || (h[0] && h[0].company) || e.company || '';
+    },
+    empOkAt(e, date) {
+      const c = Co.code();
+      if (!c || !e) return true;
+      const x = Co.companyAt(e, date);
+      return !x || x === c;
+    },
+    /** กรองแถวของงวด pk (YYYY-MM) ตามบริษัทที่พนักงานสังกัด ณ วันสิ้นงวด — คนที่โอนกลางปีจึงอยู่ถูกบริษัทตามช่วงเวลา */
+    rowsAt(rows, pk) {
+      if (!Co.code() || !rows) return rows;
+      const ix = PL.Store.ix(), at = String(pk || '') + '-25';
+      return rows.filter((r) => Co.empOkAt(Co.empOf(r, ix), at));
+    },
     /** หาพนักงานของแถวข้อมูล (แถวพนักงานเอง, r.emp, r.e / r.eid = id, r.code = รหัสพนักงาน) */
     empOf(r, ix) {
       if (!r || typeof r !== 'object') return null;
@@ -60,9 +80,9 @@
       return PL.Store.s.employees.filter(Co.empOk);
     },
     /** มุมมองงวดเงินเดือนเฉพาะบริษัท (สำเนา — การแก้ไขสถานะงวดต้องทำที่ s.pay.runs[pk]) */
-    run(run) {
+    run(run, pk) {
       if (!run || !Co.code()) return run;
-      const rows = Co.rows(run.rows);
+      const rows = pk ? Co.rowsAt(run.rows, pk) : Co.rows(run.rows);
       return Object.assign({}, run, { rows, totals: Pay.totals(rows), companyView: Co.code() });
     },
     name() {
@@ -133,12 +153,15 @@
   const status = Pay.status;
   Pay.status = (s, pk) => {
     const r = status(s, pk);
-    return r.run && Co.code() ? Object.assign({}, r, { run: Co.run(r.run) }) : r;
+    return r.run && Co.code() ? Object.assign({}, r, { run: Co.run(r.run, pk) }) : r;
   };
   const yearSummary = Pay.yearSummary;
   Pay.yearSummary = (s, year) => {
-    const r = yearSummary(s, year);
-    return Co.code() ? Object.assign({}, r, { rows: Co.rows(r.rows) }) : r;
+    if (!Co.code()) return yearSummary(s, year);
+    // กรองแถวของแต่ละงวดตามบริษัท ณ งวดนั้นก่อนรวมยอด (50 ทวิ / ภ.ง.ด.1ก ของคนที่โอนย้ายกลางปีจึงแยกตามบริษัทที่จ่ายจริง)
+    const runs = {};
+    Object.keys(s.pay.runs).forEach((k) => { const r = s.pay.runs[k]; runs[k] = Object.assign({}, r, { rows: Co.rowsAt(r.rows, k) }); });
+    return yearSummary(Object.assign({}, s, { pay: Object.assign({}, s.pay, { runs }) }), year);
   };
   const setRows = UI.DataTable.prototype.setRows;
   UI.DataTable.prototype.setRows = function (rows, keepPage) {

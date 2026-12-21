@@ -108,6 +108,22 @@ if (fs.existsSync('payroll/js')) {
   });
 }
 
+/* ---------- 1c) เอกสารโอนย้ายข้ามบริษัท (shared/transfer-print.js) ---------- */
+if (fs.existsSync('shared/transfer-print.js')) {
+  try {
+    const T = require(path.resolve('shared/transfer-print.js'));
+    const eq = (a, b, m) => (a === b ? ok(`โอนย้าย: ${m}`) : bad(`โอนย้าย: ${m} — ได้ ${JSON.stringify(a)} ควรเป็น ${JSON.stringify(b)}`));
+    eq(T.tenure('2023-03-15', '2026-12-01').text, '3 ปี 8 เดือน 16 วัน', 'อายุงานต่อเนื่อง');
+    eq(T.tenure('2026-12-01', '2026-12-01').text, '0 วัน', 'อายุงานวันเดียวกัน');
+    eq(T.thaiDate('2026-12-01'), '1 ธันวาคม 2569', 'วันที่ พ.ศ.');
+    eq(T.periodWarning('2026-12-26', 25), null, 'วันเริ่มงวดไม่เตือน');
+    eq(/26/.test(T.periodWarning('2026-12-01', 25) || ''), true, 'วันกลางงวดเตือน');
+    const r = { no: 'TR-1', empCode: 'X1', empName: 'ทดสอบ', fromCo: 'CMN', toCo: 'CIL', effective: '2026-12-26', startDate: '2023-03-15', rows: { position: { o: 'ก', n: 'ข' } }, leave: [], signFrom: {}, signTo: {} };
+    const h = T.page(r, ['notice', 'consent', 'continuity'], '');
+    eq((h.match(/letterhead-CMN/g) || []).length === 2 && (h.match(/letterhead-CIL/g) || []).length === 1, true, 'หัวกระดาษ: แจ้ง/ยินยอมใช้บริษัทเดิม รับรองอายุงานใช้บริษัทใหม่');
+  } catch (e) { bad('shared/transfer-print.js: ' + e.message); }
+}
+
 /* ---------- 2) top-level TAB_RENDERERS.x = fn must point at something that already exists ---------- */
 const main = scriptsByFile['index.html'] || [];
 const declared = main.map((s) => {
