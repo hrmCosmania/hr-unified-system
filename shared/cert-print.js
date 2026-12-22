@@ -34,7 +34,7 @@
     L.push(['ตำแหน่งงาน' + (past ? 'สุดท้าย' : ''), r.position]);
     L.push(['วันที่เริ่มงาน', thaiDate(r.startDate)]);
     L.push([past ? 'ปฏิบัติงานจนถึง' : 'สถานะปัจจุบัน', past ? thaiDate(r.endDate) : 'ยังคงปฏิบัติงานอยู่']);
-    if (k === 'salary') {
+    {
       var b = money(r.baseSalary), t = money(r.travel);
       if (b) L.push(['ฐานเงินเดือน', b + ' บาท']);
       if (t) L.push(['ค่าเดินทาง', t + ' บาท']);
@@ -59,14 +59,14 @@
       + '<div class="ft"></div>';
   }
 
-  var CSS = '@page{size:A4;margin:12mm 0 12mm}html,body{margin:0;padding:0;background:#fff}'
-    + 'body{font-family:"Sarabun","Tahoma",sans-serif;font-size:14pt;line-height:1.7;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-    + '.doc{position:relative;min-height:268mm;padding:0 20mm;background:#fff}.lh{background:#fff}.lh img{display:block;width:100%;height:auto;margin:0 0 6mm;background:#fff}'
-    + 'h1{font-size:18pt;text-align:center;text-decoration:underline;margin:14mm 0 10mm}.ref{text-align:right;font-size:11pt;color:#555}'
-    + 'p.i{text-indent:16mm;text-align:justify;margin:0 0 6mm}.kv{margin:0 0 8mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
+  var CSS = '@page{size:A4;margin:20mm 0 12mm}html,body{margin:0;padding:0;background:#fff}'
+    + 'body{font-family:"Sarabun","Tahoma",sans-serif;font-size:12pt;line-height:1.55;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + '.doc{position:relative;height:262mm;overflow:hidden;padding:0 20mm;background:#fff}.lh{background:#fff}.lh img{display:block;width:100%;height:auto;margin:0 0 6mm;background:#fff}'
+    + 'h1{font-size:16pt;text-align:center;text-decoration:underline;margin:10mm 0 8mm}.ref{text-align:right;font-size:11pt;color:#555}'
+    + 'p.i{text-indent:16mm;text-align:justify;margin:0 0 5mm}.kv{margin:0 0 6mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
     + '.kv .k{width:52mm}.kv .s{width:8mm;text-align:center}'
-    + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12mm;break-inside:avoid}.stamp{width:64mm;height:60mm;margin-left:12mm;display:flex;align-items:center;justify-content:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
-    + '.sg{width:86mm;text-align:center;font-size:13pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
+    + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:8mm;break-inside:avoid}.stamp{width:64mm;height:60mm;margin-left:12mm;display:flex;align-items:center;justify-content:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
+    + '.sg{width:86mm;text-align:center;font-size:12pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
     + '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
     + '.ft{position:absolute;left:20mm;right:20mm;bottom:0;border-top:1.2pt solid #1b3a7a;height:0}';
 
