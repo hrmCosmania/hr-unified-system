@@ -136,8 +136,8 @@ if (fs.existsSync('shared/cert-print.js')) {
     eq(C.lines(Object.assign({}, base, { endDate: '2026-10-31' })).map(x => x[0]).join('|'), 'ตำแหน่งงานสุดท้าย|วันที่เริ่มงาน|ปฏิบัติงานจนถึง|ฐานเงินเดือน|ค่าเดินทาง', 'พนักงานที่ออกแล้ว');
     eq(C.lines(Object.assign({}, base, { kind: 'work' })).length, 3, 'รับรองการทำงานไม่มีตัวเลขเงิน');
     const cil = C.page(Object.assign({ company: 'CIL' }, base), ''), cmn = C.page(Object.assign({ company: 'CMN' }, base), '');
-    eq(cil.includes('letterhead-CIL') && cil.includes('0105559047642') && !cil.includes('letterhead-CMN'), true, 'หัว–ท้ายกระดาษ CIL');
-    eq(cmn.includes('letterhead-CMN') && cmn.includes('0655556000853') && !cmn.includes('letterhead-CIL'), true, 'หัว–ท้ายกระดาษ CMN');
+    eq(cil.includes('letterhead-CIL') && !cil.includes('0105559047642') && !cil.includes('letterhead-CMN') && cil.includes('class="ft"></div>'), true, 'หัวกระดาษ CIL · ท้ายกระดาษเหลือแค่เส้น');
+    eq(cmn.includes('letterhead-CMN') && !cmn.includes('0655556000853') && !cmn.includes('letterhead-CIL') && cmn.includes('class="ft"></div>'), true, 'หัวกระดาษ CMN · ท้ายกระดาษเหลือแค่เส้น');
   } catch (e) { bad('shared/cert-print.js: ' + e.message); }
 }
 
