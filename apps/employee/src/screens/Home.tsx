@@ -1,4 +1,4 @@
-import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, HandCoins, UserPlus } from "lucide-react";
+import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, HandCoins, NotebookPen, UserPlus } from "lucide-react";
 import { api } from "../lib/api";
 import type { Ctx } from "../App";
 import { balances, dayStatus, thDate, initial } from "../lib/logic";
@@ -22,6 +22,8 @@ export function Home(ctx: Ctx) {
   const nt = useNotes(ctx), [showNotes, setShowNotes] = useState(false);
   const [mpWait, setMpWait] = useState(0);
   useEffect(() => { if (me.teamSize) api.mpTeam().then((l) => setMpWait(l.filter((x) => x.status === "PENDING_SUP").length)).catch(() => {}); }, [me.teamSize]);
+  const [selfOn, setSelfOn] = useState(false);
+  useEffect(() => { api.selfGet().then((r) => setSelfOn(!!r.eligible && !!r.open)).catch(() => {}); }, []);
   const notes = nt.unread.length;
   const closeNotes = () => { setShowNotes(false); nt.markAll(); };
 
@@ -29,6 +31,7 @@ export function Home(ctx: Ctx) {
     { th: "การลา", en: "Leave", icon: CalendarCheck2, tile: "bg-sky-50", ic: "text-sky-500", on: () => ctx.go("leave") },
     { th: "การมาทำงาน", en: "Attendance", icon: Clock, tile: "bg-rose-50/70", ic: "text-brand-600", on: () => ctx.go("time") },
     { th: "เงินเดือน", en: "Payroll", icon: HandCoins, tile: "bg-orange-50", ic: "text-amber-500", on: () => ctx.go("pay") },
+    ...(selfOn ? [{ th: "ผลงานของฉัน", en: "Self review", icon: NotebookPen, tile: "bg-teal-50", ic: "text-teal-600", on: () => ctx.go("self") } as Tile] : []),
     ...(me.teamSize ? [{ th: "อนุมัติ", en: "Approval", icon: CheckCheck, tile: "bg-violet-50", ic: "text-violet-600", on: () => ctx.go("approve"), badge: me.pendingApprovals } as Tile,
       { th: "ขออัตรากำลัง", en: "Manpower", icon: UserPlus, tile: "bg-emerald-50", ic: "text-emerald-600", on: () => ctx.go("mp"), badge: mpWait } as Tile] : []),
   ];
