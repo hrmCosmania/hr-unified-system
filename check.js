@@ -136,6 +136,7 @@ if (fs.existsSync('shared/cert-print.js')) {
     eq(C.lines(Object.assign({}, base, { endDate: '2026-10-31' })).map(x => x[0]).join('|'), 'ตำแหน่งงานสุดท้าย|วันที่เริ่มงาน|ปฏิบัติงานจนถึง|ฐานเงินเดือน|ค่าเดินทาง', 'พนักงานที่ออกแล้ว');
     eq(C.lines(Object.assign({}, base, { kind: 'work' })).map(x => x[0]).join('|'), 'ตำแหน่งงาน|วันที่เริ่มงาน|สถานะปัจจุบัน|ฐานเงินเดือน|ค่าเดินทาง', 'รับรองการทำงานแสดงเงินเดือนด้วย');
     eq(C.lines(Object.assign({}, base, { kind: 'pass', baseSalary: '' })).length, 4, 'รับรองการผ่านงานไม่กรอกเงินก็ไม่พิมพ์');
+    eq(C.nameTh('นัฐณิชา วงศ์ษันทรา') + '|' + C.nameTh('นางสาวกข ค') + '|' + C.nameTh(''), 'คุณนัฐณิชา วงศ์ษันทรา|นางสาวกข ค|คุณ..........', 'ชื่อมีคำนำหน้า คุณ');
     const cil = C.page(Object.assign({ company: 'CIL' }, base), ''), cmn = C.page(Object.assign({ company: 'CMN' }, base), '');
     eq(cil.includes('letterhead-CIL') && !cil.includes('0105559047642') && !cil.includes('letterhead-CMN') && cil.includes('class="ft"></div>'), true, 'หัวกระดาษ CIL · ท้ายกระดาษเหลือแค่เส้น');
     eq(cmn.includes('letterhead-CMN') && !cmn.includes('0655556000853') && !cmn.includes('letterhead-CIL') && cmn.includes('class="ft"></div>'), true, 'หัวกระดาษ CMN · ท้ายกระดาษเหลือแค่เส้น');

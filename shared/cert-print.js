@@ -43,13 +43,20 @@
     return L.filter(function (x) { return x[1]; });
   }
 
+  /** ใส่คำนำหน้า "คุณ" หน้าชื่อ (ถ้าชื่อยังไม่ขึ้นต้นด้วยคำนำหน้า) */
+  function nameTh(n) {
+    n = String(n == null ? '' : n).trim();
+    if (!n) return 'คุณ..........';
+    return /^(คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|ดร\.|Mr\.?|Mrs\.?|Ms\.?|Miss)/i.test(n) ? n : 'คุณ' + n;
+  }
+
   function body(r, co) {
     var c = CO[r.company] || CO.CIL, k = KINDS[r.kind] || KINDS.salary, sg = r.signer || {};
     var rows = lines(r).map(function (x) { return '<tr><td class="k">' + E(x[0]) + '</td><td class="s">:</td><td>' + E(x[1]) + '</td></tr>'; }).join('');
     return '<div class="lh"><img src="' + E(co.lh) + '" alt=""></div>'
       + (r.no ? '<div class="ref">เลขที่ ' + E(r.no) + '</div>' : '')
       + '<h1>' + E(k.title) + '</h1>'
-      + '<p class="i">หนังสือรับรองฉบับนี้ออกให้เพื่อแสดงว่า <b>' + E(r.empName || '..........') + '</b> ได้ปฏิบัติงานกับ <span style="white-space:nowrap">' + E(c.name) + '</span> และมีรายละเอียด ดังนี้</p>'
+      + '<p class="i">หนังสือรับรองฉบับนี้ออกให้เพื่อแสดงว่า <b>' + E(nameTh(r.empName)) + '</b> ได้ปฏิบัติงานกับ <span style="white-space:nowrap">' + E(c.name) + '</span> และมีรายละเอียด ดังนี้</p>'
       + '<table class="kv">' + rows + '</table>'
       + (r.note ? '<p class="i">' + E(r.note) + '</p>' : '')
       + '<p class="i">หนังสือรับรองฉบับนี้ออกให้' + E(r.purpose || k.purpose) + '</p>'
@@ -89,6 +96,6 @@
     return true;
   }
 
-  g.HRCertDoc = { CO: CO, KINDS: KINDS, thaiDate: thaiDate, money: money, lines: lines, page: page, print: print };
+  g.HRCertDoc = { nameTh: nameTh, CO: CO, KINDS: KINDS, thaiDate: thaiDate, money: money, lines: lines, page: page, print: print };
   if (typeof module !== 'undefined') module.exports = g.HRCertDoc;
 })(typeof window !== 'undefined' ? window : globalThis);
