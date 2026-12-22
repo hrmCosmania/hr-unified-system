@@ -49,7 +49,7 @@
     return '<div class="lh"><img src="' + E(co.lh) + '" alt=""></div>'
       + (r.no ? '<div class="ref">เลขที่ ' + E(r.no) + '</div>' : '')
       + '<h1>' + E(k.title) + '</h1>'
-      + '<p class="i">หนังสือรับรองฉบับนี้ออกให้เพื่อแสดงว่า <b>' + E(r.empName || '..........') + '</b> ได้ปฏิบัติงานกับ ' + E(c.name) + ' และมีรายละเอียด ดังนี้</p>'
+      + '<p class="i">หนังสือรับรองฉบับนี้ออกให้เพื่อแสดงว่า <b>' + E(r.empName || '..........') + '</b> ได้ปฏิบัติงานกับ <span style="white-space:nowrap">' + E(c.name) + '</span> และมีรายละเอียด ดังนี้</p>'
       + '<table class="kv">' + rows + '</table>'
       + (r.note ? '<p class="i">' + E(r.note) + '</p>' : '')
       + '<p class="i">หนังสือรับรองฉบับนี้ออกให้' + E(r.purpose || k.purpose) + '</p>'
@@ -59,11 +59,11 @@
       + '<div class="ft"></div>';
   }
 
-  var CSS = '@page{size:A4;margin:20mm 0 12mm}html,body{margin:0;padding:0;background:#fff}'
+  var CSS = '@page{size:A4;margin:12mm 0 12mm}html,body{margin:0;padding:0;background:#fff}'
     + 'body{font-family:"Sarabun","Tahoma",sans-serif;font-size:12pt;line-height:1.55;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-    + '.doc{position:relative;height:262mm;overflow:hidden;padding:0 20mm;background:#fff}.lh{background:#fff}.lh img{display:block;width:100%;height:auto;margin:0 0 6mm;background:#fff}'
+    + '.doc{position:relative;height:255mm;overflow:hidden;padding:14mm 20mm 0;background:#fff}.lh{background:#fff}.lh img{display:block;width:calc(100% - 12mm);height:auto;margin:0 6mm 6mm;background:#fff}'
     + 'h1{font-size:16pt;text-align:center;text-decoration:underline;margin:10mm 0 8mm}.ref{text-align:right;font-size:11pt;color:#555}'
-    + 'p.i{text-indent:16mm;text-align:justify;margin:0 0 5mm}.kv{margin:0 0 6mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
+    + 'p.i{text-indent:16mm;text-align:left;margin:0 0 5mm}.kv{margin:0 0 6mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
     + '.kv .k{width:52mm}.kv .s{width:8mm;text-align:center}'
     + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:8mm;break-inside:avoid}.stamp{width:64mm;height:60mm;margin-left:12mm;display:flex;align-items:center;justify-content:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
     + '.sg{width:86mm;text-align:center;font-size:12pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
