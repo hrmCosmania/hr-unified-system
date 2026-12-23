@@ -10,3 +10,9 @@ html, body { font-family: 'IBM Plex Sans Thai', system-ui, sans-serif; color: #0
   .print-area, .print-area * { visibility: visible; }
   .print-area { position: absolute; inset: 0; margin: auto; }
 }
+
+/* มือถือ/แท็บเล็ต: ไม่ให้ข้อความยาวในการ์ดดันหน้ากว้างเกินจอ (PC ไม่เปลี่ยน) */
+@media (max-width: 1023px) {
+  .grid > * { min-width: 0; }
+  main table { font-size: 13px; }
+}

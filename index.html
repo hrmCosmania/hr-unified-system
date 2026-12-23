@@ -6201,7 +6201,7 @@ function installDocumentAutomationModule(){
   var view=el('view-documents');
   if(wrap && !view){ view=document.createElement('div'); view.className='view'; view.id='view-documents'; wrap.insertBefore(view, el('view-settings')); }
   if(view) view.innerHTML='<section class="card"><h2>📄 จัดทำเอกสารอัตโนมัติ<span class="module-title-en">Document Automation</span></h2><div class="sub">คลิกชื่อพนักงานเพื่อสร้างเอกสารที่กรอกข้อมูลพนักงานให้อัตโนมัติ</div></section>'
-    + '<div style="display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start">'
+    + '<div class="doc-auto-grid" style="display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start">'
     + '<section class="card"><div class="field"><label>ค้นหาพนักงาน</label><input id="docAutoSearch" placeholder="ชื่อ/รหัส/ตำแหน่ง" oninput="renderDocumentAutomationEmployeeList()"></div><div id="docAutoEmployeeList" style="max-height:600px;overflow:auto;margin-top:10px"></div></section>'
     + '<section class="card" id="docAutoDetail"><div class="position-detail-empty">เลือกพนักงานจากรายการด้านซ้ายเพื่อสร้างเอกสาร</div></section>'
     + '</div>'
@@ -16062,6 +16062,36 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   }
 })();
 </script>
+<style id="mobile-layout-style">
+/* หน้าตามือถือ (2026-12-23) — มีผลเฉพาะจอเล็ก หน้าตาบน PC ไม่เปลี่ยน */
+@media(max-width:900px){
+  .doc-auto-grid{grid-template-columns:minmax(0,1fr)!important}
+  .job-master-detail{grid-template-columns:minmax(0,1fr)!important}
+  .job-master-detail>*{min-width:0}
+  .job-master{position:static!important;min-height:0!important}
+  /* เมนูด้านข้างแบบลิ้นชัก: หัวหมวดเรียงบน-ล่าง ไม่บีบชื่อ */
+  .app-shell>.tabbar .al-current{flex-direction:column;align-items:stretch;padding:4px 4px 12px;margin:0 0 6px;border-bottom:1px solid var(--v4-border)}
+  .app-shell>.tabbar .al-cur-name small{display:block}
+}
+@media(max-width:600px){
+  /* แถบบน 3 แถว: ชื่อระบบ+กระดิ่ง+เมนู / บริษัท+ธีม+ออกจากระบบ / ค้นหา */
+  .topbar{display:flex!important;flex-wrap:wrap!important;align-items:center;gap:8px 8px!important}
+  .topbar>.brand{order:1;flex:1 1 calc(100% - 112px);min-width:0}
+  .topbar>.brand h1>*{display:none!important}
+  .topbar>.brand h1{font-size:16px!important;line-height:1.25}
+  .topbar>.brand .mark{width:38px!important;height:38px!important}
+  .topbar>.topbar-bell{order:2}
+  .topbar>#sidebarToggleBtn{order:3}
+  .topbar>#companyToggle{order:4;flex:1 1 auto;width:auto!important;min-width:0}
+  .topbar>.theme-toggle-btn{order:5}
+  .topbar>#cloudSyncStatus{order:6}
+  .topbar>#cloudSyncStatus #cloudSyncLabel{display:none}
+  .topbar>#globalSearchBox{order:7;flex:1 0 100%;width:100%!important;max-width:none!important}
+  .topbar .cs-change{font-size:0!important;padding:6px 10px}
+  .topbar .cs-change::before{content:'⇄';font-size:16px}
+  .topbar-bell,.theme-toggle-btn,.sidebar-toggle-btn{min-width:40px;min-height:40px}
+}
+</style>
 <script src="/shared/emp-search.js"></script>
 </body>
 </html>

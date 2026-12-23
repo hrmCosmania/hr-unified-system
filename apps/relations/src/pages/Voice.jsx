@@ -61,7 +61,7 @@ export default function Voice() {
       <Tabs value={tab} onChange={setTab} items={[...(app.isHR ? [['inbox', `กล่องรับเรื่อง (${(d || []).filter((f) => f.status === 'new').length} ใหม่)`]] : []), ['new', 'ส่งความคิดเห็น'], ['mine', `ของฉัน (${mine.length})`], ['track', 'ติดตามด้วยรหัส']]} />
 
       {tab === 'new' && (
-        <div className="grid mt16" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(260px,1fr)' }}>
+        <div className="grid split mt16" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(260px,1fr)' }}>
           <form className="card card-pad" onSubmit={submit}>
             <div className="row wrap mb16" style={{ gap: 8 }}>
               {Object.entries(FB_TYPE).map(([k, [l, tone, icon]]) => (

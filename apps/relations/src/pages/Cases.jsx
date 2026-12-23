@@ -99,7 +99,7 @@ export default function Cases() {
 
       <Modal open={!!cur} onClose={() => setOpen(null)} title={cur ? `${cur.case_no} · ${cur.title}` : ''} sub={cur ? `${TYPE[cur.case_type]} · ช่องทาง ${cur.channel} · เปิด ${thDate(cur.opened_at)}` : ''} wide>
         {cur && (
-          <div className="grid" style={{ gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)', gap: 20 }}>
+          <div className="grid split" style={{ gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)', gap: 20 }}>
             <div>
               <div className="row wrap mb16" style={{ gap: 6 }}>
                 <Badge tone={SEV[cur.severity][1]}>ความรุนแรง: {SEV[cur.severity][0]}</Badge>

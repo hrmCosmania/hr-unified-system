@@ -54,7 +54,7 @@ export default function Settings() {
 
       {tab === 'integrations' && (
         <>
-          <div className="grid mt16" style={{ gridTemplateColumns: 'minmax(0,2.2fr) minmax(260px,1fr)' }}>
+          <div className="grid split mt16" style={{ gridTemplateColumns: 'minmax(0,2.2fr) minmax(260px,1fr)' }}>
             <div className="card card-pad">
               <div className="card-title">เชื่อมโยงกับระบบ HRM อื่นๆ</div>
               <div className="small faint">ข้อมูลพนักงานจากทุกระบบ เชื่อมต่อกันอย่างไร้รอยต่อ</div>

@@ -25,6 +25,8 @@
     + '.hruc-dot{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#fff;background:var(--hruc-c,#64748b)}'
     + '.hruc-btn{font-family:inherit;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;border:1px solid rgba(100,116,139,.35);background:rgba(255,255,255,.75);color:#1e293b;border-radius:8px;padding:6px 10px;white-space:nowrap}'
     + '.hruc-btn:hover{border-color:#3b82f6}'
+    /* มือถือ: เหลือแค่ป้ายบริษัท + ปุ่ม ⇄ ให้แถบบนไม่ล้นจอ */
+    + '@media (max-width:640px){.hruc-chip{gap:6px}.hruc-chip .hruc-txt{display:none}.hruc-btn{min-width:36px;min-height:36px;padding:6px 9px;font-size:15px}}'
     + '.hruc-modal{position:fixed;inset:0;z-index:2147483000;background:rgba(5,8,15,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit}'
     + '.hruc-box{background:#fff;color:#0f172a;border-radius:20px;padding:22px;width:min(420px,100%);box-shadow:0 30px 80px rgba(0,0,0,.35)}'
     + '.hruc-box h3{margin:0 0 4px;font-size:19px}.hruc-box p{margin:0 0 16px;color:#64748b;font-size:13.5px;line-height:1.5}'
@@ -54,7 +56,7 @@
     var m = meta(get());
     chips.forEach(function (ch) {
       ch.style.setProperty('--hruc-c', m ? m.color : '#64748b');
-      ch.firstChild.innerHTML = m ? '<span class="hruc-dot">' + m.c + '</span>บริษัท ' + m.c : '<span class="hruc-dot">?</span>ยังไม่ได้เลือกบริษัท';
+      ch.firstChild.innerHTML = m ? '<span class="hruc-dot">' + m.c + '</span><span class="hruc-txt">บริษัท ' + m.c + '</span>' : '<span class="hruc-dot">?</span><span class="hruc-txt">ยังไม่ได้เลือกบริษัท</span>';
     });
   }
 
@@ -109,7 +111,7 @@
       addCss();
       var ch = document.createElement('span'); ch.className = 'hruc-chip';
       ch.appendChild(document.createElement('span')).className = 'hruc-label';
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'hruc-btn'; b.textContent = '⇄ เปลี่ยนบริษัท';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'hruc-btn'; b.innerHTML = '⇄<span class="hruc-txt"> เปลี่ยนบริษัท</span>'; b.title = 'เปลี่ยนบริษัท'; b.setAttribute('aria-label', 'เปลี่ยนบริษัท');
       b.onclick = function () { window.HRUCompany.change(); };
       ch.appendChild(b); el.appendChild(ch); chips.push(ch); renderChips();
     },

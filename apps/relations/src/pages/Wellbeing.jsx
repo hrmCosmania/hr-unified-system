@@ -44,7 +44,7 @@ export default function Wellbeing() {
     <div>
       <PageHead eyebrow="สวัสดิการและคุณภาพชีวิต" title="Wellbeing · สุขภาวะที่ดีในการทำงาน" sub="ดูแลกาย ใจ การเงิน และความสัมพันธ์ เพื่อให้ทุกคนทำงานอย่างมีความสุข" />
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(280px,1fr)' }}>
+      <div className="grid split" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(280px,1fr)' }}>
         <Cover theme="teal" height={200} variant={1} icon="Flower2" style={{ borderRadius: 22, background: 'linear-gradient(120deg,#ecfdf5,#ccfbf1 40%,#e0e7ff)', color: 'var(--text)' }}>
           <div className="hero" style={{ minHeight: 200 }}>
             <div style={{ fontSize: 28, fontWeight: 800 }} className="en">Wellbeing for a Better You</div>
@@ -65,7 +65,7 @@ export default function Wellbeing() {
         </div>
       </div>
 
-      <div className="grid mt24" style={{ gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 12 }}>
+      <div className="grid five mt24" style={{ gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 12 }}>
         {Object.entries(PILLARS).map(([k, [en, th, icon, c]]) => (
           <div key={k} className="card qa" style={{ outline: pillar === k ? `2px solid ${c}` : 'none' }} onClick={() => setPillar(pillar === k ? 'all' : k)}>
             <div className="ico" style={{ background: c + '18', color: c }}><Icon name={icon} size={22} /></div>

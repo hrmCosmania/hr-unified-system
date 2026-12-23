@@ -52,6 +52,23 @@
     document.addEventListener('click', function (e) { if (!pop.contains(e.target)) open(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') open(false); });
     document.body.appendChild(pop); document.body.appendChild(b);
+    /* มือถือ: ถ้าแอปมีแถบเมนูล่าง (nav ติดขอบล่าง) ยกปุ่มขึ้นไปอยู่เหนือแถบ ไม่ให้ทับเมนู */
+    var lift = function () {
+      var h = 0;
+      if (window.innerWidth < 1024) {
+        var ns = document.querySelectorAll('nav, footer, [role="navigation"]');
+        for (var n = 0; n < ns.length; n++) {
+          var el = ns[n], r = el.getBoundingClientRect();
+          if (r.height > 30 && r.height < 120 && r.width > window.innerWidth * 0.8 && Math.abs(r.bottom - window.innerHeight) < 2 && getComputedStyle(el).position === 'fixed') h = Math.max(h, r.height);
+        }
+      }
+      b.style.bottom = h ? (h + 12) + 'px' : '';
+      pop.style.bottom = h ? (h + 68) + 'px' : '';
+    };
+    var tm = 0, later = function () { clearTimeout(tm); tm = setTimeout(lift, 250); };
+    window.addEventListener('resize', later);
+    try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    lift();
   }
   window.HRUApps = { list: APPS, here: here, mount: mount };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();

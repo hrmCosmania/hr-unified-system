@@ -79,7 +79,7 @@ export default function Analytics() {
         <Stat label="ER Case ที่เปิดอยู่" value={d.cases.filter((c) => !['closed', 'resolved'].includes(c.status)).length} icon="ShieldAlert" tone="teal" />
       </div>
 
-      <div className="grid mt24" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr)' }}>
+      <div className="grid split mt24" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr)' }}>
         <div className="card card-pad">
           <div className="card-title mb16">Engagement Trend & Recognition</div>
           <div style={{ height: 260 }}>

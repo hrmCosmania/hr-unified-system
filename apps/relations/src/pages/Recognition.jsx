@@ -51,7 +51,7 @@ export default function Recognition() {
     <div>
       <PageHead eyebrow="การยกย่องและรางวัล" title="Recognition · ชื่นชมและให้กำลังใจ" sub="คำขอบคุณเล็กๆ สร้างพลังใหญ่ — เชื่อมกับค่านิยมองค์กรทุกครั้งที่ชื่นชม" />
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(280px,1fr)' }}>
+      <div className="grid split" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(280px,1fr)' }}>
         <div className="stack">
           <form className="card card-pad" onSubmit={post} style={{ background: 'linear-gradient(135deg,#fff,#fdf2f8)' }}>
             <div className="row between"><div><div className="card-title" style={{ color: 'var(--pink)' }}>Share a Recognition</div><div className="small faint">Let's celebrate great people!</div></div><Icon name="Sparkles" color="var(--pink)" /></div>

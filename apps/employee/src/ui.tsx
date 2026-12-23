@@ -34,8 +34,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     return () => { removeEventListener("keydown", k); document.body.style.overflow = ""; };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-900/40" onClick={onClose}>
-      <div role="dialog" aria-label={title} className="sheet safe-b max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white px-5 pt-3" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-900/40 lg:items-center lg:p-6" onClick={onClose}>
+      <div role="dialog" aria-label={title} className="sheet safe-b max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white px-5 pt-3 lg:max-w-xl lg:rounded-3xl lg:pb-5" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-lg font-semibold">{title}</h2>

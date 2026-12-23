@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, CheckCheck, Clock, Home as HomeIcon, UserRound } from "lucide-react";
+import { CalendarDays, CheckCheck, Clock, HandCoins, Home as HomeIcon, LogOut, UserPlus, UserRound } from "lucide-react";
 import { api, DEMO, friendly, isAuthError } from "./lib/api";
 import type { ReqKind, Me } from "./lib/logic";
 import { Spinner, ToastHost } from "./ui";
@@ -87,9 +87,50 @@ export default function App() {
     { key: "me", label: "โปรไฟล์", icon: UserRound },
   ];
 
+  /* PC (จอ ≥1024px): เมนูด้านซ้ายแทนแถบล่าง — รวมเมนูที่บนมือถืออยู่ในช่องหน้าหลัก (เงินเดือน / ขออัตรากำลัง) */
+  const deskNav: { key: Tab; label: string; icon: typeof HomeIcon; badge?: number }[] = [
+    { key: "home", label: "หน้าหลัก", icon: HomeIcon },
+    { key: "time", label: "ลงเวลา / การมาทำงาน", icon: Clock },
+    { key: "leave", label: "การลา", icon: CalendarDays },
+    { key: "pay", label: "เงินเดือน", icon: HandCoins },
+    ...(me.teamSize ? [
+      { key: "approve" as Tab, label: "อนุมัติ", icon: CheckCheck, badge: me.pendingApprovals },
+      { key: "mp" as Tab, label: "ขออัตรากำลัง", icon: UserPlus },
+    ] : []),
+    { key: "me", label: "โปรไฟล์", icon: UserRound },
+  ];
+
   return (
     <ToastHost>
-      <div className="min-h-dvh pb-28">
+      <aside className="desk-side hidden lg:flex" aria-label="เมนูหลัก">
+        <div className="px-5 pt-6 pb-5">
+          <div className="brand-lockup">
+            <span className="brand-hr font-display text-[34px] font-bold tracking-tight">HR</span>
+            <span className="font-display text-[15px] font-semibold leading-[1.02] text-navy-800">Unified<br />System</span>
+          </div>
+          <div className="mt-1 text-xs font-medium text-ink-3">Employee Self-Service</div>
+        </div>
+        <nav className="flex-1 space-y-1 px-3">
+          {deskNav.map((n) => {
+            const on = tab === n.key, I = n.icon;
+            return (
+              <button key={n.key} onClick={() => setTab(n.key)} aria-current={on ? "page" : undefined} className="desk-item">
+                <I size={19} strokeWidth={on ? 2.4 : 1.9} />
+                <span className="min-w-0 flex-1 truncate text-left">{n.label}</span>
+                {!!n.badge && <span className="min-w-[20px] rounded-full bg-rose-500 px-1.5 text-center text-[11px] font-bold leading-5 text-white">{n.badge}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="m-3 flex items-center gap-3 rounded-2xl bg-canvas p-3">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold">{me.nick ? `คุณ${me.nick}` : me.name}</div>
+            <div className="truncate text-xs text-ink-3">{me.code}</div>
+          </div>
+          <button onClick={logout} title="ออกจากระบบ" aria-label="ออกจากระบบ" className="grid h-10 w-10 place-items-center rounded-xl text-ink-3 hover:bg-white hover:text-rose-600"><LogOut size={18} /></button>
+        </div>
+      </aside>
+      <div className="min-h-dvh pb-28 lg:pb-10 lg:pl-[260px]">
         <QueueSync ctx={ctx} />
         {DEMO && <div className="sticky top-0 z-40 bg-amber-400 py-1 text-center text-xs font-semibold text-navy-900">โหมดตัวอย่าง — ข้อมูลสมมติ ไม่บันทึกจริง</div>}
         {tab === "home" && <Home {...ctx} />}
@@ -100,7 +141,7 @@ export default function App() {
         {tab === "mp" && <Manpower {...ctx} />}
         {tab === "me" && <Profile {...ctx} />}
       </div>
-      <nav className="app-nav safe-b fixed inset-x-0 bottom-0 z-40 px-2 pt-2" aria-label="เมนูหลัก">
+      <nav className="app-nav safe-b fixed inset-x-0 bottom-0 z-40 px-2 pt-2 lg:hidden" aria-label="เมนูหลัก">
         <div className="mx-auto flex max-w-md gap-1">
           {nav.map((n) => {
             const on = tab === n.key, I = n.icon;

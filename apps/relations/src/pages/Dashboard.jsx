@@ -93,7 +93,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,2fr)' }}>
+      <div className="grid split" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,2fr)' }}>
         <div className="card card-pad">
           <div className="card-title">Employee Engagement Score</div>
           {app.isHR ? (
