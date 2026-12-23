@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CheckCheck, Clock, Home as HomeIcon, UserRound } from "lucide-react";
 import { api, DEMO, friendly, isAuthError } from "./lib/api";
+import { disablePush, syncPush } from "./lib/push";
 import type { ReqKind, Me } from "./lib/logic";
 import { Spinner, ToastHost } from "./ui";
 import { ChangePassword, Login } from "./screens/Login";
@@ -43,6 +44,7 @@ export default function App() {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (stage.s === "app" && !DEMO) syncPush(api); }, [stage.s]);
   useEffect(() => { history.replaceState(null, "", location.pathname + location.search + "#" + tab); scrollTo(0, 0); }, [tab]);
   useEffect(() => { const f = () => setTab((location.hash.slice(1) as Tab) || "home"); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   // กลับมาที่แอพ (สลับแอพ/ปลดล็อกจอ) → โหลดข้อมูลใหม่
@@ -59,7 +61,7 @@ export default function App() {
     return () => clearInterval(t);
   }, [stage.s]);
 
-  const logout = async () => { try { localStorage.removeItem("ess-me-cache"); } catch { /* */ } await api.logout(); setStage({ s: "login" }); setTab("home"); };
+  const logout = async () => { try { localStorage.removeItem("ess-me-cache"); } catch { /* */ } await disablePush(api).catch(() => {}); await api.logout(); setStage({ s: "login" }); setTab("home"); };
 
   if (stage.s === "boot") return <div className="hero min-h-dvh pt-40"><Spinner /></div>;
   if (stage.s === "login") return <Login onDone={load} />;

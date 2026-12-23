@@ -68,12 +68,12 @@ export function Home(ctx: Ctx) {
         {!me.inPayroll && <div className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">ยังไม่พบรหัสของคุณในระบบเงินเดือน — ลงเวลาได้ แต่กะ/สิทธิ์ลาอาจไม่ถูกต้อง แจ้งฝ่ายบุคคล</div>}
         <PunchCard {...ctx} />
 
-        <section className={`grid gap-2.5 ${tiles.length > 4 ? "grid-cols-3" : tiles.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
+        <section aria-label="เมนูลัด" className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tiles.map((t) => {
             const soon = !t.on;
             return (
               <button key={t.th} onClick={t.on} disabled={soon} title={soon ? "เร็ว ๆ นี้" : undefined}
-                className={`relative flex aspect-[0.88] flex-col items-center justify-end gap-1.5 rounded-[1.25rem] border border-white/90 px-1 pb-3 text-center shadow-[0_6px_18px_rgb(13_70_105/.07)] ${t.tile} ${soon ? "cursor-default opacity-90" : "transition active:scale-95"}`}>
+                className={`relative flex h-[7.5rem] w-[6.4rem] shrink-0 snap-start flex-col items-center justify-end gap-1.5 rounded-[1.25rem] border border-white/90 px-1 pb-3 text-center shadow-[0_6px_18px_rgb(13_70_105/.07)] ${t.tile} ${soon ? "cursor-default opacity-90" : "transition active:scale-95"}`}>
                 <t.icon size={28} strokeWidth={1.9} className={`${t.ic} ${soon ? "opacity-60" : ""}`} />
                 <span className={`whitespace-nowrap text-[11.5px] font-medium leading-tight tracking-tight ${soon ? "text-ink-3" : "text-ink"}`}>{t.th}<br /><span className="text-[10.5px] font-normal text-ink-3">{t.en}</span></span>
                 {soon && <span className="absolute top-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/90 px-1.5 text-[9px] leading-4 font-medium text-ink-3">เร็วๆ นี้</span>}
