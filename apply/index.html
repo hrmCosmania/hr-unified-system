@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>ใบสมัครงานออนไลน์</title>
+<style>
+  :root { --ac:#6d28d9; --ac2:#ede9fe; --bd:#e5e7eb; --tx:#111827; --mut:#6b7280; --bad:#dc2626; --ok:#16a34a; --bg:#f6f5fb; }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font-family:"Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,-apple-system,sans-serif; font-size:16px; color:var(--tx); background:var(--bg); line-height:1.5; }
+  header { background:linear-gradient(135deg,#7c3aed,#4f46e5); color:#fff; padding:18px 16px 22px; }
+  header .co { font-size:13px; opacity:.9; } header h1 { margin:4px 0 2px; font-size:21px; } header .sub { font-size:14px; opacity:.95; }
+  main { max-width:760px; margin:-12px auto 0; padding:0 12px 120px; }
+  .card { background:#fff; border:1px solid var(--bd); border-radius:14px; padding:16px; margin:12px 0; box-shadow:0 1px 2px rgba(0,0,0,.03); }
+  .card h2 { font-size:17px; margin:0 0 4px; display:flex; align-items:center; gap:8px; } .card h2 .n { background:var(--ac2); color:var(--ac); border-radius:999px; min-width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; font-size:14px; }
+  .hint { color:var(--mut); font-size:13.5px; margin:2px 0 10px; }
+  .grid { display:grid; grid-template-columns:1fr; gap:10px 12px; } @media (min-width:600px){ .grid.g2 { grid-template-columns:1fr 1fr; } .grid.g3 { grid-template-columns:1fr 1fr 1fr; } }
+  .f { display:flex; flex-direction:column; gap:4px; } .f.wide { grid-column:1/-1; }
+  label.l { font-size:14px; font-weight:600; } label.l .req { color:var(--bad); }
+  input[type=text],input[type=tel],input[type=email],input[type=date],input[type=number],select,textarea { width:100%; font:inherit; font-size:16px; padding:11px 12px; border:1px solid #d1d5db; border-radius:10px; background:#fff; color:inherit; }
+  input:focus,select:focus,textarea:focus { outline:2px solid #c4b5fd; border-color:var(--ac); }
+  textarea { min-height:90px; resize:vertical; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; } .chips label { display:inline-flex; align-items:center; gap:6px; border:1px solid #d1d5db; border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer; background:#fff; }
+  .chips input { accent-color:var(--ac); width:18px; height:18px; margin:0; } .chips label:has(input:checked) { border-color:var(--ac); background:var(--ac2); color:#4c1d95; }
+  .sub-card { border:1px dashed #d1d5db; border-radius:12px; padding:12px; margin:10px 0; position:relative; } .sub-card .ttl { font-weight:700; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .btn { font:inherit; border:0; border-radius:10px; padding:11px 16px; font-size:15.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .btn.pri { background:var(--ac); color:#fff; } .btn.ghost { background:#fff; color:var(--ac); border:1px solid #c4b5fd; } .btn.link { background:none; color:var(--bad); padding:4px 6px; font-size:14px; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .lang { width:100%; border-collapse:collapse; font-size:14.5px; } .lang th,.lang td { border-bottom:1px solid var(--bd); padding:8px 4px; text-align:left; } .lang select { padding:8px; font-size:15px; }
+  .doc { border:1px solid var(--bd); border-radius:12px; padding:12px; margin:10px 0; } .doc.done { border-color:#86efac; background:#f0fdf4; } .doc.need { border-color:#fecaca; }
+  .doc .dt { font-weight:700; display:flex; justify-content:space-between; gap:8px; } .doc .tag { font-size:12.5px; padding:2px 8px; border-radius:999px; background:#f3f4f6; color:var(--mut); white-space:nowrap; } .doc .tag.r { background:#fee2e2; color:#b91c1c; } .doc.done .tag { background:#dcfce7; color:#166534; }
+  .doc .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; } .doc .file { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; padding:6px 0; border-top:1px dashed var(--bd); margin-top:6px; word-break:break-all; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,.97); border-top:1px solid var(--bd); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; align-items:center; justify-content:center; z-index:5; }
+  .bar .st { font-size:13px; color:var(--mut); flex:1; max-width:340px; } .bar .btn { flex:none; }
+  .notice { font-size:14px; background:#faf5ff; border:1px solid #e9d5ff; border-radius:12px; padding:12px; } .notice ul { margin:6px 0 0; padding-left:20px; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin:10px 0; font-size:15px; } .check input { width:22px; height:22px; flex:none; margin-top:2px; accent-color:var(--ac); }
+  .msg { text-align:center; padding:40px 16px; } .msg .ic { font-size:48px; } .msg h2 { justify-content:center; }
+  .err { color:var(--bad); font-size:14px; } .okc { color:var(--ok); }
+  .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:#111827; color:#fff; padding:10px 16px; border-radius:10px; font-size:14.5px; z-index:20; max-width:92vw; box-shadow:0 6px 20px rgba(0,0,0,.2); }
+  .hide { display:none !important; } .muted { color:var(--mut); }
+  .prog { height:6px; background:#e5e7eb; border-radius:999px; overflow:hidden; margin-top:8px; } .prog i { display:block; height:100%; background:var(--ac); width:0; transition:width .2s; }
+</style>
+</head>
+<body>
+<header>
+  <div class="co" id="hdCo">ฝ่ายทรัพยากรบุคคล</div>
+  <h1>ใบสมัครงาน (Application for Employment)</h1>
+  <div class="sub" id="hdSub">กำลังโหลด…</div>
+</header>
+<main id="app"><div class="card msg"><div class="ic">⏳</div><p>กำลังเปิดใบสมัคร…</p></div></main>
+<div class="bar hide" id="bar">
+  <div class="st" id="saveSt">ยังไม่ได้บันทึก</div>
+  <button class="btn ghost" id="btnDraft" type="button">💾 บันทึกร่าง</button>
+  <button class="btn pri" id="btnGo" type="button">ส่งใบสมัคร</button>
+</div>
+<input type="file" id="pickFile" accept="application/pdf,image/jpeg,image/png,image/*" class="hide">
+<input type="file" id="pickCam" accept="image/*" capture="environment" class="hide">
+
+<script src="/vendor/supabase-js-2.120.1.umd.js"></script>
+<script>
+(function(){
+  'use strict';
+  var SUPABASE_URL = 'https://zkqewnwulnugbhndtnkr.supabase.co';
+  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcWV3bnd1bG51Z2JobmR0bmtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5MTM5MjEsImV4cCI6MjEwMTQ4OTkyMX0.Rfo2492G7DtkhQuPfHCXCPX0jRIHUceRpDDd8AlHJh0';
+  var BUCKET = 'recruit-app-docs', MAX_BYTES = 10 * 1024 * 1024, MAX_PER_DOC = 5;
+  var COMPANY = { CMN:'บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด', CIL:'บริษัท คอสซูติค อินโนเวชั่น แลบอราทอรี่ส์ จำกัด' };
+  var DOCS = [
+    ['id_card','สำเนาบัตรประชาชน',true,'ถ่ายด้านหน้าให้เห็นชัด ไม่มีแสงสะท้อน'],
+    ['house_reg','สำเนาทะเบียนบ้าน',true,'หน้าที่มีชื่อเจ้าบ้านและหน้าที่มีชื่อคุณ'],
+    ['education','สำเนาวุฒิการศึกษา',true,'ใบรับรองวุฒิหรือ Transcript ของวุฒิสูงสุด'],
+    ['bank_book','สำเนาหน้าบัญชีธนาคารไทยพาณิชย์ (SCB)',true,'หน้าแรกที่มีชื่อและเลขที่บัญชี — ใช้รับเงินเดือน'],
+    ['work_cert','หนังสือรับรองการผ่านงาน / เงินเดือน',false,'ถ้ามี'],
+    ['name_change','เอกสารเปลี่ยนชื่อ-นามสกุล',false,'ถ้ามี'],
+    ['criminal','เอกสารตรวจประวัติอาชญากรรม',false,'ถ้ามี'],
+    ['driving','ใบขับขี่',false,'ถ้ามี']
+  ];
+  var PDPA_VERSION = 'FM-HR-0001-online-pdpa-2026-12';
+  function pdpaText(co){
+    return '<b>การเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคล (PDPA)</b><br>'
+      + esc(co || 'บริษัท') + ' (“บริษัท”) จะเก็บข้อมูลในใบสมัครนี้และสำเนาเอกสาร ซึ่งรวมถึงข้อมูลอ่อนไหวที่ปรากฏในเอกสาร (เช่น ศาสนา หมู่โลหิตในสำเนาบัตรประชาชน และประวัติอาชญากรรม ถ้าแนบ) '
+      + 'เพื่อพิจารณาการจ้างงาน จัดทำสัญญาจ้างและทะเบียนประวัติพนักงาน การจ่ายเงินเดือนผ่านบัญชีธนาคาร และหน้าที่ตามกฎหมายแรงงาน ภาษี และประกันสังคม '
+      + 'ข้อมูลจะถูกเก็บในระบบที่จำกัดสิทธิ์เฉพาะฝ่ายทรัพยากรบุคคล ไม่เปิดเผยแก่บุคคลภายนอก เว้นแต่หน่วยงานที่กฎหมายกำหนด '
+      + 'หากไม่ได้รับการจ้าง บริษัทจะลบข้อมูลภายใน 1 ปี หากได้รับการจ้าง จะเก็บตลอดระยะเวลาการจ้างและตามอายุความที่กฎหมายกำหนด '
+      + 'ท่านมีสิทธิ์ขอเข้าถึง แก้ไข ลบ หรือถอนความยินยอม โดยติดต่อฝ่ายทรัพยากรบุคคล';
+  }
+  var EDU = ['มัธยมศึกษาตอนปลาย','ปวช.','ปวท. / ปวส.','ปริญญาตรี','สูงกว่าปริญญาตรี','อื่น ๆ'];
+  var LANGS = [['th','ภาษาไทย'],['en','ภาษาอังกฤษ'],['zh','ภาษาจีน'],['other','อื่น ๆ']];
+
+  var qs = new URLSearchParams(location.search), TOKEN = (qs.get('t') || '').toLowerCase(), DEMO = qs.get('demo') === '1';
+  var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false } }) : null;
+  var S = { form:{}, docs:[], info:{}, dirty:false, saving:false, lastSaved:null, submitted:false };
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function toast(m, ms){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, ms || 3200); }
+  function thTime(iso){ try{ return new Date(iso).toLocaleString('th-TH', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }); }catch(e){ return ''; } }
+  function thDate(iso){ try{ return new Date(iso).toLocaleDateString('th-TH', { day:'numeric', month:'long', year:'numeric' }); }catch(e){ return ''; } }
+
+  /* ---------- ติดต่อเซิร์ฟเวอร์ (หรือข้อมูลจำลองใน ?demo=1) ---------- */
+  var demoKey = 'recruit-apply-demo';
+  function demoDb(){ try{ return JSON.parse(localStorage.getItem(demoKey)) || {}; }catch(e){ return {}; } }
+  var api = DEMO ? {
+    open: function(){ var d = demoDb(); return Promise.resolve(d.submitted ? { status:'submitted', company:'CMN' } : { status:'open', company:'CMN', position:'เจ้าหน้าที่ตัวอย่าง (ข้อมูลทดสอบ)', candidate_name:'ผู้สมัคร ทดสอบ', expires_at:new Date(Date.now()+7*864e5).toISOString(), draft_saved_at:d.saved||null, consent_at:d.consent||null, form:d.form||{}, docs:d.docs||[] }); },
+    save: function(form, docs, submit){
+      if(submit){ var miss = DOCS.filter(function(x){ return x[2] && !docs.some(function(d){ return d.type === x[0]; }); }).map(function(x){ return x[1]; });
+        if(miss.length) return Promise.reject(new Error('ยังขาด: ' + miss.join(', '))); }
+      var d = demoDb(); if(!d.consent) return Promise.reject(new Error('กรุณายอมรับการเก็บและใช้ข้อมูลส่วนบุคคลก่อน'));
+      d.form = form; d.docs = docs; d.saved = new Date().toISOString(); d.submitted = !!submit; localStorage.setItem(demoKey, JSON.stringify(d));
+      return new Promise(function(r){ setTimeout(function(){ r({ ok:true, status:submit ? 'submitted' : 'open', saved_at:d.saved, docs:docs }); }, 250); });
+    },
+    upload: function(path, blob){ return new Promise(function(r){ setTimeout(r, 400); }); },
+    consent: function(){ var d = demoDb(); d.consent = d.consent || new Date().toISOString(); localStorage.setItem(demoKey, JSON.stringify(d)); return Promise.resolve({ ok:true, consent_at:d.consent }); }
+  } : {
+    consent: function(){ return sb.rpc('recruit_app_consent', { p_token:TOKEN, p_version:PDPA_VERSION }).then(function(r){ if(r.error) throw r.error; return r.data; }); },
+    open: function(){ return sb.rpc('recruit_app_open', { p_token:TOKEN }).then(function(r){ if(r.error) throw r.error; return r.data; }); },
+    save: function(form, docs, submit, consent){
+      return sb.rpc('recruit_app_save', { p_token:TOKEN, p_form:form, p_docs:docs.map(function(d){ return { type:d.type, path:d.path, name:d.name }; }), p_submit:!!submit, p_consent:!!consent })
+        .then(function(r){ if(r.error) throw r.error; return r.data; });
+    },
+    upload: function(path, blob, mime){ return sb.storage.from(BUCKET).upload(path, blob, { contentType:mime, upsert:false }).then(function(r){ if(r.error) throw r.error; }); }
+  };
+  function errText(e){ var m = (e && (e.message || e.error_description || e.error)) || String(e || ''); return /Failed to fetch|NetworkError|Load failed/i.test(m) ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่' : m; }
+
+  /* ---------- ส่วนประกอบฟอร์ม ---------- */
+  function get(k){ var v = S.form[k]; return v == null ? '' : v; }
+  function inp(k, label, o){ o = o || {};
+    return '<div class="f' + (o.wide ? ' wide' : '') + '"><label class="l" for="f_' + k + '">' + esc(label) + (o.req ? ' <span class="req">*</span>' : '') + '</label>'
+      + '<input id="f_' + k + '" data-k="' + k + '" type="' + (o.type || 'text') + '"' + (o.im ? ' inputmode="' + o.im + '"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + (o.ac ? ' autocomplete="' + o.ac + '"' : '') + (o.max ? ' maxlength="' + o.max + '"' : '') + ' value="' + esc(get(k)) + '"></div>'; }
+  function area(k, label, o){ o = o || {}; return '<div class="f wide"><label class="l" for="f_' + k + '">' + esc(label) + '</label><textarea id="f_' + k + '" data-k="' + k + '" maxlength="' + (o.max || 2000) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>' + esc(get(k)) + '</textarea></div>'; }
+  function chips(k, label, opts, o){ o = o || {};
+    return '<div class="f' + (o.wide === false ? '' : ' wide') + '"><span class="l">' + esc(label) + (o.req ? ' <span class="req">*</span>' : '') + '</span><div class="chips">'
+      + opts.map(function(v){ return '<label><input type="radio" name="r_' + k + '" data-k="' + k + '" value="' + esc(v) + '"' + (get(k) === v ? ' checked' : '') + '> ' + esc(v) + '</label>'; }).join('') + '</div></div>'; }
+  function sel(k, label, opts){ return '<div class="f"><label class="l" for="f_' + k + '">' + esc(label) + '</label><select id="f_' + k + '" data-k="' + k + '"><option value="">— เลือก —</option>'
+      + opts.map(function(v){ return '<option' + (get(k) === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></div>'; }
+  function card(n, title, hint, body){ return '<section class="card"><h2><span class="n">' + n + '</span>' + esc(title) + '</h2>' + (hint ? '<div class="hint">' + hint + '</div>' : '') + body + '</section>'; }
+
+  /* รายการซ้ำ (พี่น้อง / ประวัติการทำงาน) เก็บเป็น array ใน S.form[k] */
+  function rows(k){ if(!Array.isArray(S.form[k])) S.form[k] = []; return S.form[k]; }
+  function listBlock(k, title, fields, addLabel){
+    var list = rows(k);
+    return '<div id="list_' + k + '">' + list.map(function(row, i){
+      return '<div class="sub-card"><div class="ttl"><span>' + esc(title) + ' ' + (i + 1) + '</span><button type="button" class="btn link" data-del="' + k + '" data-i="' + i + '">ลบ</button></div><div class="grid g2">'
+        + fields.map(function(f){ var v = row[f[0]] == null ? '' : row[f[0]];
+            return '<div class="f' + (f[2] === 'area' ? ' wide' : '') + '"><label class="l">' + esc(f[1]) + '</label>'
+              + (f[2] === 'area' ? '<textarea data-list="' + k + '" data-i="' + i + '" data-f="' + f[0] + '" maxlength="1000">' + esc(v) + '</textarea>'
+                 : '<input type="' + (f[2] === 'month' ? 'text' : (f[2] || 'text')) + '"' + (f[2] === 'month' ? ' placeholder="เช่น 01/2565"' : '') + (f[2] === 'number' ? ' inputmode="numeric"' : '') + ' data-list="' + k + '" data-i="' + i + '" data-f="' + f[0] + '" value="' + esc(v) + '">') + '</div>'; }).join('')
+        + '</div></div>'; }).join('')
+      + '<button type="button" class="btn ghost" data-add="' + k + '">＋ ' + esc(addLabel) + '</button></div>';
+  }
+
+  function render(){
+    var I = S.info, co = COMPANY[I.company] || '';
+    $('hdCo').textContent = co || 'ฝ่ายทรัพยากรบุคคล';
+    $('hdSub').textContent = (I.candidate_name ? 'คุณ' + I.candidate_name + ' · ' : '') + (I.position ? 'ตำแหน่ง ' + I.position : '');
+    if(!S.form.position1 && I.position) S.form.position1 = I.position;
+    var edu = Array.isArray(S.form.education) ? S.form.education : [];
+    var eduHtml = EDU.map(function(lv, i){ var e = edu[i] || {};
+      return '<div class="sub-card"><div class="ttl">' + esc(lv) + '</div><div class="grid g2">'
+        + ['institution:สถาบันการศึกษา', 'major:สาขาวิชา', 'from:ตั้งแต่ (ปี พ.ศ.)', 'to:ถึง (ปี พ.ศ.)', 'gpa:เกรดเฉลี่ย'].map(function(p){ var a = p.split(':');
+            return '<div class="f"><label class="l">' + a[1] + '</label><input type="text"' + (/from|to|gpa/.test(a[0]) ? ' inputmode="decimal"' : '') + ' data-edu="' + i + '" data-f="' + a[0] + '" value="' + esc(e[a[0]] || '') + '"></div>'; }).join('')
+        + '</div></div>'; }).join('');
+    var lang = S.form.languages || {};
+    var lvOpt = function(code, sk){ var v = (lang[code] || {})[sk] || ''; return '<select data-lang="' + code + '" data-f="' + sk + '"><option value="">-</option>' + ['ดี','ปานกลาง','พอใช้'].map(function(x){ return '<option' + (v === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>'; };
+    var langHtml = '<table class="lang"><thead><tr><th>ภาษา</th><th>พูด</th><th>เขียน</th><th>อ่าน</th></tr></thead><tbody>'
+      + LANGS.map(function(L){ return '<tr><td>' + (L[0] === 'other' ? '<input type="text" placeholder="อื่น ๆ ระบุ" data-lang="other" data-f="name" value="' + esc((lang.other || {}).name || '') + '" style="padding:8px;font-size:15px">' : esc(L[1])) + '</td><td>' + lvOpt(L[0], 'speak') + '</td><td>' + lvOpt(L[0], 'write') + '</td><td>' + lvOpt(L[0], 'read') + '</td></tr>'; }).join('') + '</tbody></table>';
+
+    var html = ''
+      + '<section class="card"><div class="notice"><b>ก่อนเริ่มกรอก</b><ul>'
+      + '<li>ลิงก์นี้ใช้ได้เฉพาะคุณ ' + (I.expires_at ? 'ถึงวันที่ <b>' + esc(thDate(I.expires_at)) + '</b>' : '') + ' — โปรดอย่าส่งต่อให้ผู้อื่น</li>'
+      + '<li>กด <b>บันทึกร่าง</b> แล้วกลับมากรอกต่อด้วยลิงก์เดิมได้ ระบบบันทึกให้อัตโนมัติระหว่างกรอกด้วย</li>'
+      + '<li>ช่องที่มี <span style="color:var(--bad)">*</span> ต้องกรอก · เอกสารรับไฟล์ PDF, JPG, PNG ไม่เกิน 10 MB หรือถ่ายรูปจากกล้องได้เลย</li></ul></div>'
+      + (I.draft_saved_at ? '<p class="hint" style="margin-top:10px">บันทึกร่างล่าสุด ' + esc(thTime(I.draft_saved_at)) + '</p>' : '') + '</section>'
+      + card(1, 'ตำแหน่งที่สมัคร', '', '<div class="grid g2">' + inp('position1', 'ตำแหน่งที่ต้องการ 1', { req:true }) + inp('position2', 'ตำแหน่งที่ต้องการ 2') + inp('salary', 'เงินเดือนที่ต้องการ (บาท)', { im:'numeric' }) + chips('salaryUnit', 'ต่อ', ['เดือน','วัน'], { wide:false }) + inp('applyDate', 'วันที่สมัคร', { type:'date' }) + '</div>')
+      + card(2, 'ประวัติส่วนตัว', 'Personal information', '<div class="grid g2">'
+        + chips('titleName', 'คำนำหน้า', ['นาย','นาง','นางสาว'], { req:true })
+        + inp('firstName', 'ชื่อ', { req:true, ac:'given-name' }) + inp('lastName', 'นามสกุล', { req:true, ac:'family-name' })
+        + inp('firstNameEn', 'ชื่อ (ภาษาอังกฤษ)') + inp('lastNameEn', 'นามสกุล (ภาษาอังกฤษ)') + inp('nickname', 'ชื่อเล่น')
+        + chips('gender', 'เพศ', ['ชาย','หญิง'], { req:true })
+        + inp('birthDate', 'วัน/เดือน/ปีเกิด', { type:'date', req:true }) + '<div class="f"><span class="l">อายุ</span><div id="ageBox" class="muted" style="padding:11px 0">-</div></div>'
+        + inp('height', 'ส่วนสูง (ซม.)', { im:'numeric' }) + inp('weight', 'น้ำหนัก (กก.)', { im:'numeric' })
+        + inp('race', 'เชื้อชาติ') + inp('nationality', 'สัญชาติ') + inp('religion', 'ศาสนา')
+        + inp('idNumber', 'เลขบัตรประชาชน (13 หลัก)', { req:true, im:'numeric', max:17, ph:'x-xxxx-xxxxx-xx-x' }) + inp('idExpiry', 'บัตรหมดอายุ', { type:'date' })
+        + '<div id="milBox" class="f wide' + (get('gender') === 'หญิง' ? ' hide' : '') + '">' + chips('military', 'ภาวะทางทหาร', ['ได้รับการยกเว้น','ปลดเป็นทหารกองหนุน','ยังไม่ได้รับการเกณฑ์']) + '</div>'
+        + chips('marital', 'สถานภาพ', ['โสด','แต่งงาน','หม้าย','แยกกัน']) + '</div>')
+      + card(3, 'ที่อยู่ปัจจุบันและการติดต่อ', 'Present address', '<div class="grid g2">'
+        + inp('addrNo', 'เลขที่') + inp('addrMoo', 'หมู่ที่') + inp('addrRoad', 'ถนน / ซอย', { wide:true }) + inp('addrSubdistrict', 'ตำบล / แขวง') + inp('addrDistrict', 'อำเภอ / เขต')
+        + inp('addrProvince', 'จังหวัด') + inp('addrPostcode', 'รหัสไปรษณีย์', { im:'numeric', max:5 })
+        + chips('livingWith', 'ที่พักอาศัย', ['อาศัยกับครอบครัว','บ้านตัวเอง','บ้านเช่า','หอพัก'])
+        + inp('mobile', 'มือถือ', { type:'tel', req:true, im:'tel', ac:'tel' }) + inp('tel', 'โทรศัพท์บ้าน', { type:'tel', im:'tel' }) + inp('email', 'อีเมล', { type:'email', wide:true, ac:'email' }) + '</div>')
+      + card(4, 'ประวัติครอบครัว', 'Family information', '<div class="grid g3">'
+        + inp('fatherName', 'บิดา ชื่อ-สกุล') + inp('fatherAge', 'อายุ (ปี)', { im:'numeric' }) + inp('fatherJob', 'อาชีพ')
+        + inp('motherName', 'มารดา ชื่อ-สกุล') + inp('motherAge', 'อายุ (ปี)', { im:'numeric' }) + inp('motherJob', 'อาชีพ') + '</div><div class="grid g2" style="margin-top:10px">'
+        + inp('siblingsTotal', 'มีพี่น้อง (รวมผู้สมัคร) คน', { im:'numeric' }) + inp('childNo', 'เป็นบุตรคนที่', { im:'numeric' }) + inp('siblingsMale', 'ชาย (คน)', { im:'numeric' }) + inp('siblingsFemale', 'หญิง (คน)', { im:'numeric' }) + '</div>'
+        + '<p class="l" style="margin:14px 0 0">พี่น้อง</p>' + listBlock('siblings', 'พี่น้อง', [['name','ชื่อ-สกุล'],['age','อายุ','number'],['job','อาชีพ']], 'เพิ่มพี่น้อง')
+        + '<div class="grid g2" style="margin-top:12px">' + inp('spouseName', 'ชื่อภรรยา / สามี') + inp('spouseWork', 'สถานที่ทำงาน') + inp('spousePosition', 'ตำแหน่ง') + inp('children', 'มีบุตร (คน)', { im:'numeric' }) + inp('childrenAges', 'อายุบุตร (ปี)', { wide:true, ph:'เช่น 3, 6' }) + '</div>')
+      + card(5, 'การศึกษา', 'กรอกเฉพาะระดับที่มี', eduHtml)
+      + card(6, 'ประสบการณ์ทำงาน', 'เรียงจากที่ล่าสุดก่อน (ถ้าไม่มีให้เว้นว่าง)', listBlock('work', 'ที่ทำงาน', [['company','สถานที่ทำงาน'],['position','ตำแหน่งงาน'],['from','เริ่ม (เดือน/ปี)','month'],['to','ถึง (เดือน/ปี)','month'],['salary','ค่าจ้าง (บาท)','number'],['reason','เหตุที่ออก'],['desc','ลักษณะงาน','area']], 'เพิ่มประวัติการทำงาน'))
+      + card(7, 'ภาษา', 'Language ability', langHtml)
+      + card(8, 'ความสามารถพิเศษ', 'Special ability', '<div class="grid g2">'
+        + chips('typing', 'พิมพ์ดีด', ['ไม่ได้','ได้'], { wide:false }) + '<div class="grid g2">' + inp('typingTh', 'ไทย (คำ/นาที)', { im:'numeric' }) + inp('typingEn', 'อังกฤษ (คำ/นาที)', { im:'numeric' }) + '</div>'
+        + chips('computer', 'คอมพิวเตอร์', ['ไม่ได้','ได้'], { wide:false }) + inp('computerDetail', 'ระบุโปรแกรม')
+        + chips('driving', 'ขับรถยนต์', ['ไม่ได้','ได้'], { wide:false }) + inp('drivingLicense', 'ใบขับขี่เลขที่')
+        + inp('officeMachine', 'เครื่องใช้สำนักงานที่ใช้ได้', { wide:true }) + inp('hobbies', 'งานอดิเรก') + inp('sports', 'กีฬาที่ชอบ') + inp('specialKnowledge', 'ความรู้พิเศษ') + inp('otherAbility', 'อื่น ๆ')
+        + chips('upcountry', 'สามารถไปปฏิบัติงานต่างจังหวัด', ['ไม่ได้','ได้','อื่น ๆ']) + inp('upcountryNote', 'อื่น ๆ ระบุ', { wide:true }) + '</div>')
+      + card(9, 'ข้อมูลเพิ่มเติม', '', '<div class="grid g2">'
+        + inp('emergencyName', 'ผู้ติดต่อกรณีฉุกเฉิน ชื่อ-นามสกุล', { req:true }) + inp('emergencyRelation', 'เกี่ยวข้องเป็น') + inp('emergencyPhone', 'โทร', { type:'tel', im:'tel', req:true }) + inp('emergencyAddress', 'ที่อยู่', { wide:true })
+        + inp('jobSource', 'ทราบข่าวการรับสมัครจาก', { wide:true })
+        + chips('illness', 'เคยป่วยหนักหรือเป็นโรคติดต่อร้ายแรงมาก่อนหรือไม่', ['ไม่เคย','เคย']) + inp('illnessDetail', 'ถ้าเคย โปรดระบุชื่อโรค', { wide:true })
+        + inp('relatives', 'ญาติ / เพื่อนที่ทำงานอยู่ในองค์กร ที่ท่านรู้จักดี', { wide:true })
+        + area('aboutMe', 'กรุณาแนะนำตัวท่านเอง เพื่อให้องค์กรรู้จักท่านดีขึ้น') + '</div>')
+      + card(10, 'แนบเอกสาร', 'กดปุ่ม <b>📷 ถ่ายรูป</b> เพื่อใช้กล้องมือถือ หรือ <b>📎 เลือกไฟล์</b> (PDF / JPG / PNG ไม่เกิน 10 MB) · แนบได้หลายหน้า สูงสุด ' + MAX_PER_DOC + ' ไฟล์ต่อเอกสาร', '<div id="docList"></div>')
+      + card(11, 'คำรับรองและการยินยอม', '', ''
+        + '<details class="notice"><summary><span class="okc">✓ ยินยอมเรื่องข้อมูลส่วนบุคคล (PDPA) แล้ว</span> ' + esc(thTime(I.consent_at)) + ' — กดเพื่ออ่านอีกครั้ง</summary><div style="margin-top:8px">' + pdpaText(co) + '</div></details>'
+        + '<label class="check"><input type="checkbox" id="cTrue"> <span>ข้าพเจ้าขอรับรองว่าข้อความทั้งหมดในใบสมัครนี้เป็นความจริงทุกประการ หากภายหลังองค์กรจ้างเข้าทำงานแล้ว ปรากฏว่าข้อความในใบสมัคร เอกสารที่นำมาแสดง หรือรายละเอียดที่ให้ไว้ไม่เป็นความจริง องค์กรมีสิทธิ์เลิกจ้างข้าพเจ้าได้โดยไม่ต้องจ่ายเงินชดเชยหรือค่าเสียหายใด ๆ ทั้งสิ้น</span></label>'
+        + '<div id="submitErr" class="err"></div>'
+        + '<button class="btn pri" id="btnSubmit2" type="button" style="width:100%;margin-top:8px;padding:14px">✅ ส่งใบสมัคร</button>');
+    $('app').innerHTML = html;
+    renderDocs(); age(); $('bar').classList.remove('hide');
+    ['cTrue'].forEach(function(id){ var el = $(id); el.checked = !!S[id]; el.onchange = function(){ S[id] = el.checked; }; });
+    $('btnSubmit2').onclick = submit;
+  }
+
+  function age(){ var b = $('ageBox'); if(!b) return; var d = get('birthDate'); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ b.textContent = '-'; return; }
+    var bd = new Date(d + 'T00:00:00'), n = new Date(), a = n.getFullYear() - bd.getFullYear(); if(n < new Date(n.getFullYear(), bd.getMonth(), bd.getDate())) a--; b.textContent = a >= 0 && a < 120 ? a + ' ปี' : '-'; }
+
+  function renderDocs(){
+    var box = $('docList'); if(!box) return;
+    box.innerHTML = DOCS.map(function(D){
+      var files = S.docs.filter(function(d){ return d.type === D[0]; }), has = files.length > 0, busy = S.uploading === D[0];
+      return '<div class="doc ' + (has ? 'done' : (D[2] && S.showMissing ? 'need' : '')) + '" id="doc_' + D[0] + '"><div class="dt"><span>' + (has ? '✅ ' : '') + esc(D[1]) + '</span><span class="tag ' + (D[2] ? 'r' : '') + '">' + (has ? 'แนบแล้ว ' + files.length + ' ไฟล์' : (D[2] ? 'บังคับ' : 'ถ้ามี')) + '</span></div>'
+        + '<div class="hint" style="margin:2px 0 0">' + esc(D[3]) + '</div>'
+        + files.map(function(f){ return '<div class="file"><span>📄 ' + esc(f.name) + (f.size ? ' <span class="muted">(' + (f.size / 1048576).toFixed(1) + ' MB)</span>' : '') + '</span><button type="button" class="btn link" data-rmdoc="' + esc(f.path) + '">ลบ</button></div>'; }).join('')
+        + (busy ? '<div class="prog"><i style="width:' + (S.progress || 10) + '%"></i></div><div class="hint">กำลังอัปโหลด…</div>' : '')
+        + (files.length < MAX_PER_DOC ? '<div class="acts"><button type="button" class="btn ghost" data-cam="' + D[0] + '"' + (S.uploading ? ' disabled' : '') + '>📷 ถ่ายรูป</button><button type="button" class="btn ghost" data-file="' + D[0] + '"' + (S.uploading ? ' disabled' : '') + '>📎 เลือกไฟล์</button></div>' : '')
+        + '</div>'; }).join('');
+  }
+
+  /* ---------- รับค่าจากฟอร์ม ---------- */
+  function setDirty(){ S.dirty = true; $('saveSt').textContent = 'มีการแก้ไขที่ยังไม่บันทึก'; schedule(); }
+  document.addEventListener('input', onField); document.addEventListener('change', onField);
+  function onField(ev){
+    var t = ev.target; if(!t || !t.dataset) return;
+    if(t.dataset.k){ if(t.type === 'radio' && !t.checked) return; S.form[t.dataset.k] = t.value;
+      if(t.dataset.k === 'birthDate') age();
+      if(t.dataset.k === 'gender'){ var m = $('milBox'); if(m) m.classList.toggle('hide', t.value === 'หญิง'); }
+      setDirty(); }
+    else if(t.dataset.list){ var L = rows(t.dataset.list), r = L[+t.dataset.i]; if(r){ r[t.dataset.f] = t.value; setDirty(); } }
+    else if(t.dataset.edu != null){ if(!Array.isArray(S.form.education)) S.form.education = []; var e = S.form.education; while(e.length < EDU.length) e.push({});
+      e[+t.dataset.edu].level = EDU[+t.dataset.edu]; e[+t.dataset.edu][t.dataset.f] = t.value; setDirty(); }
+    else if(t.dataset.lang){ var lg = S.form.languages = S.form.languages || {}; (lg[t.dataset.lang] = lg[t.dataset.lang] || {})[t.dataset.f] = t.value; setDirty(); }
+  }
+  document.addEventListener('click', function(ev){
+    var b = ev.target.closest && ev.target.closest('button'); if(!b) return;
+    if(b.dataset.add){ rows(b.dataset.add).push({}); keepScroll(render); setDirty(); }
+    else if(b.dataset.del){ if(!confirm('ลบรายการนี้?')) return; rows(b.dataset.del).splice(+b.dataset.i, 1); keepScroll(render); setDirty(); }
+    else if(b.dataset.cam){ pick('pickCam', b.dataset.cam); }
+    else if(b.dataset.file){ pick('pickFile', b.dataset.file); }
+    else if(b.dataset.rmdoc){ if(!confirm('ลบไฟล์นี้ออกจากใบสมัคร?')) return; S.docs = S.docs.filter(function(d){ return d.path !== b.dataset.rmdoc; }); renderDocs(); save(false); }
+  });
+  function keepScroll(fn){ var y = window.scrollY; fn(); window.scrollTo(0, y); }
+
+  /* ---------- อัปโหลดเอกสาร ---------- */
+  var pickType = null;
+  function pick(id, type){ if(S.uploading) return; pickType = type; var el = $(id); el.value = ''; el.click(); }
+  ['pickCam', 'pickFile'].forEach(function(id){ $(id).addEventListener('change', function(){ var f = this.files && this.files[0]; if(f && pickType) upload(pickType, f); }); });
+  function shrinkImage(file){
+    // ย่อรูปจากกล้อง (ด้านยาวไม่เกิน 2000px, JPEG) ให้อัปโหลดเร็วและไม่เกิน 10 MB; แปลง HEIC/WebP ที่เบราว์เซอร์เปิดได้เป็น JPEG
+    return new Promise(function(res, rej){
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function(){ var k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function(b){ b ? res(b) : rej(new Error('แปลงรูปไม่สำเร็จ')); }, 'image/jpeg', 0.85); };
+      img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPG, PNG หรือ PDF')); };
+      img.src = url; });
+  }
+  function rid(){ var a = new Uint8Array(6); crypto.getRandomValues(a); return Date.now().toString(36) + '-' + Array.prototype.map.call(a, function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function upload(type, file){
+    var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name), isImg = /^image\//.test(file.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(file.name);
+    if(!isPdf && !isImg){ toast('รับเฉพาะไฟล์ PDF, JPG หรือ PNG'); return; }
+    S.uploading = type; S.progress = 15; renderDocs();
+    var prep = isPdf ? Promise.resolve(file) : (file.type === 'image/png' && file.size < 3 * 1048576 ? Promise.resolve(file) : shrinkImage(file));
+    prep.then(function(blob){
+      if(blob.size > MAX_BYTES) throw new Error('ไฟล์ใหญ่เกิน 10 MB — ลองถ่ายรูปแทน หรือย่อไฟล์ก่อน');
+      var mime = isPdf ? 'application/pdf' : (blob.type === 'image/png' ? 'image/png' : 'image/jpeg'), ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : 'jpg';
+      var path = TOKEN + '/' + type + '/' + rid() + '.' + ext, name = (file.name && !/^image\.\w+$/i.test(file.name) ? file.name.replace(/\.(heic|heif|webp)$/i, '.jpg') : (DOCS.filter(function(d){ return d[0] === type; })[0][1] + '.' + ext)).slice(0, 120);
+      S.progress = 55; renderDocs();
+      return api.upload(path, blob, mime).then(function(){ S.docs.push({ type:type, path:path, name:name, size:blob.size, mime:mime }); });
+    }).then(function(){ S.uploading = null; renderDocs(); toast('แนบเอกสารแล้ว'); return save(false); })
+      .catch(function(e){ S.uploading = null; renderDocs(); var m = errText(e); toast(/exceed|too large|maximum/i.test(m) ? 'ไฟล์ใหญ่เกิน 10 MB' : /row-level|policy|Unauthorized|403/i.test(m) ? 'ลิงก์นี้อัปโหลดไม่ได้แล้ว (อาจหมดอายุหรือส่งไปแล้ว)' : 'อัปโหลดไม่สำเร็จ: ' + m, 5000); });
+  }
+
+  /* ---------- บันทึกร่าง / ส่ง ---------- */
+  var timer = null;
+  function schedule(){ clearTimeout(timer); timer = setTimeout(function(){ if(S.dirty) save(false, true); }, 20000); }
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden' && S.dirty && !S.submitted) save(false, true); });
+  window.addEventListener('beforeunload', function(e){ if(S.dirty && !S.submitted){ e.preventDefault(); e.returnValue = ''; } });
+  function save(submit, quiet){
+    if(S.saving || S.submitted) return Promise.resolve();
+    S.saving = true; $('saveSt').textContent = submit ? 'กำลังส่งใบสมัคร…' : 'กำลังบันทึก…'; $('btnDraft').disabled = $('btnGo').disabled = true;
+    var consent = !!S.info.consent_at;
+    S.form.idNumber = String(get('idNumber')).trim();
+    return api.save(S.form, S.docs, submit, consent).then(function(r){
+      S.saving = false; S.dirty = false; S.lastSaved = r && r.saved_at; $('btnDraft').disabled = $('btnGo').disabled = false;
+      if(r && Array.isArray(r.docs)) S.docs = r.docs;
+      $('saveSt').innerHTML = '<span class="okc">✓ บันทึกแล้ว</span> ' + esc(thTime(S.lastSaved || new Date()));
+      if(submit){ S.submitted = true; done(); } else if(!quiet) toast('บันทึกร่างแล้ว กลับมากรอกต่อด้วยลิงก์เดิมได้');
+    }).catch(function(e){
+      S.saving = false; $('btnDraft').disabled = $('btnGo').disabled = false; var m = errText(e);
+      $('saveSt').innerHTML = '<span class="err">บันทึกไม่สำเร็จ</span>';
+      if(/ใช้ไม่ได้แล้ว/.test(m)){ boot(); return; }
+      if(submit){ $('submitErr').textContent = m; } else toast('บันทึกไม่สำเร็จ: ' + m, 5000);
+      throw e;
+    });
+  }
+  function checkLocal(){
+    var miss = [], f = S.form, id = String(f.idNumber || '').replace(/\D/g, ''), ph = String(f.mobile || '').replace(/\D/g, '');
+    if(!String(f.firstName || '').trim() || !String(f.lastName || '').trim()) miss.push('ชื่อ-นามสกุล');
+    if(!f.titleName) miss.push('คำนำหน้า'); if(!f.gender) miss.push('เพศ');
+    if(id.length !== 13) miss.push('เลขบัตรประชาชน 13 หลัก');
+    else { var s = 0; for(var i = 0; i < 12; i++) s += +id[i] * (13 - i); if((11 - s % 11) % 10 !== +id[12]) miss.push('เลขบัตรประชาชนไม่ถูกต้อง (ตรวจตัวเลขอีกครั้ง)'); }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(f.birthDate || '')) miss.push('วันเกิด');
+    if(ph.length < 9 || ph.length > 10) miss.push('เบอร์มือถือ');
+    if(!String(f.emergencyName || '').trim() || !String(f.emergencyPhone || '').trim()) miss.push('ผู้ติดต่อกรณีฉุกเฉิน');
+    DOCS.forEach(function(D){ if(D[2] && !S.docs.some(function(d){ return d.type === D[0]; })) miss.push(D[1]); });
+    if(!$('cTrue').checked) miss.push('ติ๊กรับรองว่าข้อมูลเป็นความจริง');
+    return miss;
+  }
+  function submit(){
+    if(S.uploading || S.saving){ toast('กรุณารอให้อัปโหลด/บันทึกเสร็จก่อน แล้วกดส่งอีกครั้ง'); return; }
+    var miss = checkLocal();
+    if(miss.length){ S.showMissing = true; renderDocs(); $('submitErr').innerHTML = 'ยังขาด: ' + miss.map(esc).join(', '); $('submitErr').scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+    if(!confirm('ยืนยันส่งใบสมัคร?\nเมื่อส่งแล้วจะแก้ไขเองไม่ได้ (ติดต่อ HR หากต้องการแก้)')) return;
+    $('submitErr').textContent = ''; save(true).catch(function(){});
+  }
+  $('btnDraft').onclick = function(){ if(S.saving || S.uploading){ toast('กำลังบันทึกอยู่ รอสักครู่'); return; } save(false).catch(function(){}); };
+  $('btnGo').onclick = function(){ var el = $('cTrue'); if(el) el.closest('.card').scrollIntoView({ behavior:'smooth' }); };
+
+  function consentGate(){
+    var co = COMPANY[S.info.company] || '', I = S.info;
+    $('hdSub').textContent = (I.candidate_name ? 'คุณ' + I.candidate_name + ' · ' : '') + (I.position ? 'ตำแหน่ง ' + I.position : '');
+    $('bar').classList.add('hide');
+    $('app').innerHTML = '<section class="card"><h2>🔒 ก่อนเริ่มกรอกใบสมัคร</h2>'
+      + '<div class="hint">ใบสมัครนี้มีข้อมูลส่วนบุคคลและสำเนาเอกสารสำคัญ บริษัทจึงขอความยินยอมจากคุณก่อนเก็บข้อมูลใด ๆ</div>'
+      + '<div class="notice">' + pdpaText(co) + '</div>'
+      + '<label class="check"><input type="checkbox" id="gConsent"> <span>ข้าพเจ้าได้อ่านและ<b>ยินยอม</b>ให้บริษัทเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคล รวมถึงข้อมูลอ่อนไหวในเอกสารที่แนบ ตามวัตถุประสงค์ข้างต้น</span></label>'
+      + '<div id="gErr" class="err"></div>'
+      + '<button class="btn pri" id="gGo" type="button" style="width:100%;padding:14px" disabled>ยอมรับและเริ่มกรอกใบสมัคร</button>'
+      + '<p class="hint" style="margin-top:10px">หากไม่ยินยอม ระบบจะไม่เก็บข้อมูลใด ๆ — กรุณาติดต่อฝ่ายทรัพยากรบุคคลเพื่อส่งใบสมัครด้วยวิธีอื่น</p></section>';
+    $('gConsent').onchange = function(){ $('gGo').disabled = !this.checked; };
+    $('gGo').onclick = function(){
+      var b = this; b.disabled = true; b.textContent = 'กำลังบันทึก…';
+      api.consent().then(function(r){ S.info.consent_at = (r && r.consent_at) || new Date().toISOString(); render(); window.scrollTo(0, 0); },
+        function(e){ b.disabled = false; b.textContent = 'ยอมรับและเริ่มกรอกใบสมัคร'; var m = errText(e); if(/ใช้ไม่ได้แล้ว/.test(m)) boot(); else $('gErr').textContent = m; });
+    };
+  }
+  function done(){
+    $('bar').classList.add('hide');
+    $('app').innerHTML = '<div class="card msg"><div class="ic">🎉</div><h2>ส่งใบสมัครเรียบร้อยแล้ว</h2><p>ขอบคุณที่สละเวลากรอกข้อมูล ฝ่ายทรัพยากรบุคคลได้รับใบสมัครและเอกสารของคุณแล้ว และจะติดต่อกลับเรื่องขั้นตอนต่อไป</p><p class="muted">ปิดหน้านี้ได้เลย</p></div>';
+    window.scrollTo(0, 0);
+  }
+  function stop(icon, title, text){
+    $('bar').classList.add('hide'); $('hdSub').textContent = '';
+    $('app').innerHTML = '<div class="card msg"><div class="ic">' + icon + '</div><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p></div>';
+  }
+  function boot(){
+    if(!DEMO && !/^[0-9a-f]{64}$/.test(TOKEN)) return stop('🔗', 'ลิงก์ไม่ถูกต้อง', 'กรุณาเปิดจากลิงก์ในอีเมลที่ได้รับจากฝ่ายทรัพยากรบุคคล หรือติดต่อ HR เพื่อขอลิงก์ใหม่');
+    if(!DEMO && !sb) return stop('⚠️', 'โหลดหน้าไม่สำเร็จ', 'กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองเปิดใหม่');
+    api.open().then(function(r){
+      r = r || {}; S.info = r;
+      if(COMPANY[r.company]) $('hdCo').textContent = COMPANY[r.company];
+      if(r.status === 'open'){ S.form = r.form && typeof r.form === 'object' ? r.form : {}; S.docs = Array.isArray(r.docs) ? r.docs : []; S.submitted = false; if(!r.consent_at) return consentGate(); render(); if(r.draft_saved_at) $('saveSt').textContent = 'บันทึกร่างล่าสุด ' + thTime(r.draft_saved_at); return; }
+      if(r.status === 'submitted') return stop('✅', 'ส่งใบสมัครแล้ว', 'ฝ่ายทรัพยากรบุคคลได้รับใบสมัครของคุณแล้ว หากต้องการแก้ไขข้อมูล กรุณาติดต่อ HR');
+      if(r.status === 'expired') return stop('⌛', 'ลิงก์หมดอายุแล้ว', 'กรุณาติดต่อฝ่ายทรัพยากรบุคคลเพื่อขอลิงก์ใหม่ ข้อมูลที่บันทึกร่างไว้ยังอยู่');
+      if(r.status === 'revoked') return stop('🔒', 'ลิงก์นี้ถูกยกเลิกแล้ว', 'กรุณาใช้ลิงก์ล่าสุดที่ได้รับ หรือติดต่อฝ่ายทรัพยากรบุคคล');
+      stop('🔗', 'ไม่พบใบสมัคร', 'ลิงก์อาจไม่ครบ กรุณาเปิดจากอีเมลอีกครั้ง หรือติดต่อฝ่ายทรัพยากรบุคคล');
+    }).catch(function(e){ stop('⚠️', 'เปิดใบสมัครไม่สำเร็จ', errText(e)); });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -8638,9 +8638,11 @@ window.refreshPerfEmployeeSelects=function(){
     L.push('Compensation: '+pay+' Baht/Month, payable in accordance with the company’s standard payroll schedule.', '');
     L.push('Currently, our company provides a wide range of employee benefits as follows:', '');
     OFFER_BENEFITS.forEach(function(b){ L.push(b[0]); b[1].forEach(function(i){ L.push('- '+i); }); L.push(''); });
+    var al = appLinkCache[c.id];
     L.push('This offer is contingent upon the completion of the company’s employment application form and submission of the following required documents:', '');
     OFFER_DOCS.forEach(function(d, i){ L.push((i+1)+'. '+d); });
-    L.push('', 'Please submit the completed application form together with the above documents to the Human Resources Department before your first working day.', '');
+    if(al && appState(al)==='open') L.push('', 'Please complete the online application form and upload the above documents (a phone camera photo is fine) via this personal link before '+(enDate(String(al.expires_at).slice(0,10))||'it expires')+':', appUrl(al.token), 'This link is for you only. Please do not share it.', '');
+    else L.push('', 'Please submit the completed application form together with the above documents to the Human Resources Department before your first working day.', '');
     L.push('Please confirm your acceptance of this offer by replying to this email by '+(enDate(f.replyBy)||'[date]')+'.', '');
     L.push('We look forward to welcoming you to '+(co||'our company')+' and working together towards continued success.', '');
     L.push('Sincerely,');
@@ -8715,6 +8717,8 @@ window.refreshPerfEmployeeSelects=function(){
       +'<button type="button" class="btn-green" onclick="rcOfferMarkSent()">✓ บันทึกว่าส่งแล้ว</button>'
       +'</div></div>';
     openSharedModal('ส่ง Job Offer: '+cname(c), html, true);
+    try{ appLoad(c).then(function(l){ var st = appState(l); rcOfferRefresh();
+      offerStatus(st==='open' ? 'ใส่ลิงก์ใบสมัครออนไลน์ของผู้สมัครในอีเมลแล้ว' : 'ยังไม่มีลิงก์ใบสมัครออนไลน์ที่ใช้งานได้ — สร้างได้ที่หน้าผู้สมัคร › ใบสมัครออนไลน์ แล้วกด "สร้างข้อความใหม่"'); }, function(){}); }catch(e){}
   };
   window.rcOfferRefresh = function(force){
     var c = candById(gv('of-id')); if(!c) return;
@@ -8774,6 +8778,175 @@ window.refreshPerfEmployeeSelects=function(){
     reject(c, c.stage, reason||'ปฏิเสธโดย HR'); after(id,'ปิด pipeline ผู้สมัครแล้ว');
   };
 
+  /* ---------- ใบสมัครออนไลน์ + เอกสารแนบ (ลิงก์ต่อผู้สมัคร, migration 20261223000100_recruit_application_links.sql) ----------
+     ข้อมูลใบสมัคร/เอกสารอยู่ในตาราง recruit_app_links + bucket ส่วนตัว recruit-app-docs (HR admin/hr เท่านั้น) — ไม่เก็บลง hr_db
+     ผู้สมัครเปิด /apply/?t=<token> โดยไม่ต้องล็อกอิน */
+  var APP_DOCS = [['id_card','สำเนาบัตรประชาชน',1],['house_reg','สำเนาทะเบียนบ้าน',1],['education','สำเนาวุฒิการศึกษา',1],['bank_book','สำเนาหน้าบัญชีธนาคารไทยพาณิชย์',1],
+    ['work_cert','หนังสือรับรองการผ่านงาน/เงินเดือน',0],['name_change','เอกสารเปลี่ยนชื่อ-นามสกุล',0],['criminal','เอกสารตรวจประวัติอาชญากรรม',0],['driving','ใบขับขี่',0]];
+  var appLinkCache = {};   // candidate id → แถวล่าสุด (โหลดเมื่อเปิดรายละเอียดผู้สมัคร; ไม่บันทึกลง hr_db)
+  function appUrl(token){ return location.origin+'/apply/?t='+token; }
+  function appState(l){ if(!l) return 'none'; if(l.revoked_at) return 'revoked'; if(l.submitted_at) return 'submitted'; if(new Date(l.expires_at)<=new Date()) return 'expired'; return 'open'; }
+  function appMissing(l){ var d = (l&&l.docs)||[]; return APP_DOCS.filter(function(x){ return x[2] && !d.some(function(f){ return f.type===x[0]; }); }); }
+  function thdt(v){ return v ? new Date(v).toLocaleString('th-TH',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'}) : '-'; }
+  function appLinkBlock(c){
+    return '<div class="rc-block" id="rcAppBox" style="margin:10px 0"><h4>📝 ใบสมัครออนไลน์ &amp; เอกสาร</h4><div class="small">กำลังโหลด…</div></div>';
+  }
+  function appLinkFill(c){
+    var box = document.getElementById('rcAppBox'); if(!box) return;
+    var l = appLinkCache[c.id], st = appState(l), id = attr(c.id), tk = l ? attr(l.token) : '';
+    var badge = { none:['ยังไม่ได้สร้างลิงก์','#64748b'], open:[l&&l.draft_saved_at?'ผู้สมัครกำลังกรอก (บันทึกร่างแล้ว)':(l&&l.open_count?'ผู้สมัครเปิดลิงก์แล้ว ยังไม่ได้บันทึก':'ส่งลิงก์แล้ว ผู้สมัครยังไม่เปิด'),'#0ea5e9'],
+      submitted:['ผู้สมัครส่งใบสมัครแล้ว','#16a34a'], expired:['ลิงก์หมดอายุ (ยังไม่ส่ง)','#f59e0b'], revoked:['ลิงก์ถูกยกเลิก','#94a3b8'] }[st];
+    var miss = l ? appMissing(l) : [], nd = l ? (l.docs||[]).length : 0;
+    var h = '<h4>📝 ใบสมัครออนไลน์ &amp; เอกสาร</h4><div class="rc-kv"><span>สถานะ</span><span><b style="color:'+badge[1]+'">'+esc(badge[0])+'</b></span></div>';
+    if(l){
+      h += '<div class="rc-kv"><span>สร้างลิงก์ / หมดอายุ</span><span>'+esc(thdt(l.created_at))+' → '+esc(thdt(l.expires_at))+'</span></div>'
+        +'<div class="rc-kv"><span>เปิดลิงก์</span><span>'+(l.open_count||0)+' ครั้ง'+(l.last_opened_at?' · ล่าสุด '+esc(thdt(l.last_opened_at)):'')+'</span></div>'
+        +(l.submitted_at?'<div class="rc-kv"><span>ส่งเมื่อ</span><span>'+esc(thdt(l.submitted_at))+'</span></div>':(l.draft_saved_at?'<div class="rc-kv"><span>บันทึกร่างล่าสุด</span><span>'+esc(thdt(l.draft_saved_at))+'</span></div>':''))
+        +'<div class="rc-kv"><span>เอกสารแนบ</span><span>'+nd+' ไฟล์ · '+(miss.length?'<span style="color:#dc2626">ยังขาด: '+esc(miss.map(function(x){ return x[1]; }).join(', '))+'</span>':'<span style="color:#16a34a">✓ เอกสารบังคับครบ</span>')+'</span></div>';
+    }
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">';
+    if(st==='open') h += '<button class="btn-primary" onclick="rcAppCopy(\''+id+'\')">📋 คัดลอกลิงก์</button>';
+    if(l && (l.draft_saved_at || l.submitted_at || nd)) h += '<button class="btn-green" onclick="rcAppView(\''+id+'\')">👁 ดูใบสมัครและเอกสาร</button>';
+    if(st==='none' || st==='expired' || st==='revoked') h += '<button class="btn-primary" onclick="rcAppCreate(\''+id+'\')">🔗 สร้างลิงก์ใบสมัคร</button>';
+    if(st==='open') h += '<button class="btn-ghost" onclick="rcAppExtend(\''+id+'\')">⏱ ต่ออายุ</button><button class="btn-ghost" onclick="rcAppRevoke(\''+id+'\')">⛔ ยกเลิกลิงก์</button>';
+    if(st==='expired') h += '<button class="btn-ghost" onclick="rcAppExtend(\''+id+'\')">⏱ ต่ออายุลิงก์เดิม</button>';
+    if(st==='submitted') h += '<button class="btn-ghost" onclick="rcAppReopen(\''+id+'\')">✏️ เปิดให้ผู้สมัครแก้ไข</button>';
+    h += '</div><div class="small" style="margin-top:6px">ลิงก์ใช้ได้เฉพาะผู้สมัครคนนี้ ไม่ต้องล็อกอิน · สร้างลิงก์ใหม่จะยกเลิกลิงก์เก่าที่ยังไม่ส่ง · ข้อมูลและเอกสารเก็บแยกจากฐานข้อมูล HR (เฉพาะบัญชี HR เปิดได้)</div>';
+    box.innerHTML = h;
+  }
+  function appLoad(c){
+    return supabaseClient.from('recruit_app_links').select('*').eq('candidate_id', c.id).order('created_at',{ascending:false}).limit(1).then(function(r){
+      if(r.error) throw r.error; appLinkCache[c.id] = r.data && r.data[0] || null; return appLinkCache[c.id];
+    });
+  }
+  function appRefresh(c){
+    appLoad(c).then(function(){ appLinkFill(c); }, function(e){ var box = document.getElementById('rcAppBox');
+      if(box) box.innerHTML = '<h4>📝 ใบสมัครออนไลน์ &amp; เอกสาร</h4><div class="small" style="color:#dc2626">โหลดไม่สำเร็จ: '+esc((e&&e.message)||e)+(/recruit_app_links|schema cache|does not exist/.test((e&&e.message)||'')?' — ยังไม่ได้ติดตั้งตารางในฐานข้อมูล (migration 20261223000100)':'')+'</div>'; });
+  }
+  function copyText(t, okMsg){ if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function(){ toast(okMsg); }, function(){ prompt('คัดลอกลิงก์นี้', t); }); prompt('คัดลอกลิงก์นี้', t); }
+  window.rcAppCreate = function(id){
+    var c = candById(id); if(!c) return; var r = reqById(c.requisitionId)||{}, neg = c.negotiation||{};
+    var days = prompt('ลิงก์ใช้ได้กี่วัน? (1–60)', '14'); if(days===null) return; days = Math.min(60, Math.max(1, parseInt(days,10)||14));
+    supabaseClient.from('recruit_app_links').insert({ candidate_id:c.id, company:r.company||c.company||null, position:neg.position||r.position||null,
+      candidate_name:cname(c), expires_at:new Date(Date.now()+days*86400000).toISOString() }).select('*').single().then(function(res){
+      if(res.error){ toast('สร้างลิงก์ไม่สำเร็จ: '+res.error.message); return; }
+      appLinkCache[c.id] = res.data; appLinkFill(c); copyText(appUrl(res.data.token), 'สร้างและคัดลอกลิงก์แล้ว (ใช้ได้ '+days+' วัน)');
+      c.appForm = { sentAt:nowIso() }; saveDB();
+      if(document.getElementById('of-body')) rcOfferRefresh(true);
+    });
+  };
+  window.rcAppCopy = function(id){ var l = appLinkCache[id]; if(l) copyText(appUrl(l.token), 'คัดลอกลิงก์ใบสมัครแล้ว'); };
+  function appUpdate(id, patch, msg){
+    var c = candById(id), l = appLinkCache[id]; if(!c || !l) return;
+    supabaseClient.from('recruit_app_links').update(patch).eq('token', l.token).select('*').single().then(function(r){
+      if(r.error){ toast('บันทึกไม่สำเร็จ: '+r.error.message); return; } appLinkCache[id] = r.data; appLinkFill(c); toast(msg);
+    });
+  }
+  window.rcAppRevoke = function(id){ if(confirm('ยกเลิกลิงก์นี้? ผู้สมัครจะเปิด/แก้ไขไม่ได้อีก (ข้อมูลที่กรอกไว้ยังอยู่)')) appUpdate(id, { revoked_at:nowIso() }, 'ยกเลิกลิงก์แล้ว'); };
+  window.rcAppExtend = function(id){
+    var l = appLinkCache[id]; if(!l) return; var created = new Date(l.created_at).getTime(), maxDays = Math.floor((created+60*86400000-Date.now())/86400000);
+    if(maxDays<1){ toast('ลิงก์นี้ครบอายุสูงสุด 60 วันแล้ว — กรุณาสร้างลิงก์ใหม่'); return; }
+    var d = prompt('ต่ออายุอีกกี่วันนับจากวันนี้? (สูงสุด '+maxDays+' วัน)', String(Math.min(7,maxDays))); if(d===null) return;
+    d = Math.min(maxDays, Math.max(1, parseInt(d,10)||7)); appUpdate(id, { expires_at:new Date(Date.now()+d*86400000).toISOString() }, 'ต่ออายุลิงก์แล้ว '+d+' วัน');
+  };
+  window.rcAppReopen = function(id){
+    var l = appLinkCache[id]; if(!l || !confirm('เปิดให้ผู้สมัครแก้ไขใบสมัครอีกครั้ง? ผู้สมัครต้องกดส่งใหม่')) return;
+    var patch = { submitted_at:null }; if(new Date(l.expires_at)<=new Date(Date.now()+86400000)) patch.expires_at = new Date(Math.min(Date.now()+7*86400000, new Date(l.created_at).getTime()+60*86400000-60000)).toISOString();
+    appUpdate(id, patch, 'เปิดให้แก้ไขแล้ว — ส่งลิงก์เดิมให้ผู้สมัครได้เลย');
+  };
+
+  /* ดูใบสมัคร (อ่านอย่างเดียว) + เปิดเอกสารผ่าน signed URL อายุ 5 นาที */
+  function kv(label, v){ return (v==null||v==='') ? '' : '<div class="rc-kv"><span>'+esc(label)+'</span><span>'+esc(v)+'</span></div>'; }
+  function addrText(f){ return [f.addrNo, f.addrMoo?'หมู่ '+f.addrMoo:'', f.addrRoad, f.addrSubdistrict, f.addrDistrict, f.addrProvince, f.addrPostcode].filter(Boolean).join(' '); }
+  window.rcAppView = function(id){
+    var c = candById(id); if(!c) return;
+    appLoad(c).then(function(l){
+      if(!l){ toast('ยังไม่มีใบสมัคร'); return; }
+      var f = l.form||{}, docs = l.docs||[], lg = f.languages||{};
+      var sec = function(t, body){ return body ? '<div class="rc-block"><h4>'+esc(t)+'</h4>'+body+'</div>' : ''; };
+      var edu = (f.education||[]).filter(function(e){ return e && (e.institution||e.major); }).map(function(e){ return kv(e.level||'-', [e.institution, e.major, (e.from||e.to)?'('+(e.from||'')+'–'+(e.to||'')+')':'', e.gpa?'เกรด '+e.gpa:''].filter(Boolean).join(' · ')); }).join('');
+      var work = (f.work||[]).filter(function(w){ return w && (w.company||w.position); }).map(function(w){ return '<div class="rc-kv"><span>'+esc(w.company||'-')+'<div class="small">'+esc((w.from||'')+' – '+(w.to||''))+'</div></span><span>'+esc([w.position, w.salary?'฿'+w.salary:'', w.reason?'ออกเพราะ '+w.reason:''].filter(Boolean).join(' · '))+(w.desc?'<div class="small" style="white-space:pre-wrap">'+esc(w.desc)+'</div>':'')+'</span></div>'; }).join('');
+      var sib = (f.siblings||[]).filter(function(s){ return s && s.name; }).map(function(s){ return esc(s.name)+(s.age?' ('+esc(s.age)+' ปี)':'')+(s.job?' '+esc(s.job):''); }).join('<br>');
+      var langs = [['th','ไทย'],['en','อังกฤษ'],['zh','จีน'],['other',(lg.other||{}).name||'อื่น ๆ']].map(function(x){ var v = lg[x[0]]||{}; return (v.speak||v.write||v.read) ? kv(x[1], 'พูด '+(v.speak||'-')+' · เขียน '+(v.write||'-')+' · อ่าน '+(v.read||'-')) : ''; }).join('');
+      var docRows = APP_DOCS.map(function(d){ var fs = docs.filter(function(x){ return x.type===d[0]; });
+        return '<div class="rc-kv"><span>'+(fs.length?'✅':(d[2]?'❌':'—'))+' '+esc(d[1])+(d[2]?'':' <span class="small">(ถ้ามี)</span>')+'</span><span>'+(fs.length ? fs.map(function(x, i){ return '<a href="#" onclick="rcAppOpenDoc(\''+attr(id)+'\',\''+attr(x.path)+'\');return false">'+esc(x.name||('ไฟล์ '+(i+1)))+'</a> <a href="#" title="ดาวน์โหลด" onclick="rcAppOpenDoc(\''+attr(id)+'\',\''+attr(x.path)+'\',1);return false">⬇</a>'; }).join('<br>') : '<span class="small">ไม่มี</span>')+'</span></div>'; }).join('');
+      var html = '<div class="rc-detail">'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn-ghost" onclick="rcOpenDetail(\''+attr(id)+'\')">← กลับไปหน้าผู้สมัคร</button>'
+        +(l.submitted_at?'<button class="btn-green" onclick="rcAppToEmployee(\''+attr(id)+'\')">➕ สร้างพนักงานใหม่จากใบสมัคร</button>':'')
+        +'<button class="btn-ghost" onclick="rcAppPrint()">🖨 พิมพ์</button><button class="btn-danger" onclick="rcAppDelete(\''+attr(id)+'\')">🗑 ลบใบสมัครและเอกสาร</button></div>'
+        +'<div class="small">'+(l.submitted_at?'ส่งเมื่อ '+esc(thdt(l.submitted_at))+' · ยินยอม PDPA เมื่อ '+esc(thdt(l.consent_at)):'⚠️ ยังไม่ได้ส่ง (ร่างล่าสุด '+esc(thdt(l.draft_saved_at))+')')+'</div>'
+        +'<div id="rcAppPrintArea">'
+        +sec('เอกสารแนบ', docRows)
+        +sec('ตำแหน่งที่สมัคร', kv('ตำแหน่งที่ต้องการ 1', f.position1)+kv('ตำแหน่งที่ต้องการ 2', f.position2)+kv('เงินเดือนที่ต้องการ', f.salary?f.salary+' บาท/'+(f.salaryUnit||'เดือน'):'')+kv('วันที่สมัคร', f.applyDate))
+        +sec('ประวัติส่วนตัว', kv('ชื่อ-นามสกุล', [f.titleName, f.firstName, f.lastName].filter(Boolean).join(' '))+kv('Name', [f.firstNameEn, f.lastNameEn].filter(Boolean).join(' '))+kv('ชื่อเล่น', f.nickname)+kv('เพศ', f.gender)
+          +kv('วันเกิด', f.birthDate?formatThaiDate(f.birthDate):'')+kv('ส่วนสูง / น้ำหนัก', (f.height||f.weight)?(f.height||'-')+' ซม. / '+(f.weight||'-')+' กก.':'')+kv('เชื้อชาติ / สัญชาติ / ศาสนา', [f.race, f.nationality, f.religion].filter(Boolean).join(' / '))
+          +kv('เลขบัตรประชาชน', f.idNumber)+kv('บัตรหมดอายุ', f.idExpiry?formatThaiDate(f.idExpiry):'')+kv('ภาวะทางทหาร', f.military)+kv('สถานภาพ', f.marital))
+        +sec('ที่อยู่และการติดต่อ', kv('ที่อยู่ปัจจุบัน', addrText(f))+kv('ที่พักอาศัย', f.livingWith)+kv('มือถือ', f.mobile)+kv('โทรศัพท์', f.tel)+kv('อีเมล', f.email))
+        +sec('ครอบครัว', kv('บิดา', [f.fatherName, f.fatherAge?f.fatherAge+' ปี':'', f.fatherJob].filter(Boolean).join(' · '))+kv('มารดา', [f.motherName, f.motherAge?f.motherAge+' ปี':'', f.motherJob].filter(Boolean).join(' · '))
+          +kv('พี่น้อง (รวมผู้สมัคร)', f.siblingsTotal?f.siblingsTotal+' คน (ชาย '+(f.siblingsMale||0)+' หญิง '+(f.siblingsFemale||0)+') เป็นบุตรคนที่ '+(f.childNo||'-'):'')
+          +(sib?'<div class="rc-kv"><span>รายชื่อพี่น้อง</span><span>'+sib+'</span></div>':'')+kv('คู่สมรส', [f.spouseName, f.spouseWork, f.spousePosition].filter(Boolean).join(' · '))+kv('บุตร', f.children?f.children+' คน'+(f.childrenAges?' อายุ '+f.childrenAges:''):''))
+        +sec('การศึกษา', edu)+sec('ประสบการณ์ทำงาน', work)+sec('ภาษา', langs)
+        +sec('ความสามารถพิเศษ', kv('พิมพ์ดีด', f.typing?(f.typing+(f.typingTh?' ไทย '+f.typingTh+' คำ/นาที':'')+(f.typingEn?' อังกฤษ '+f.typingEn+' คำ/นาที':'')):'')+kv('คอมพิวเตอร์', [f.computer, f.computerDetail].filter(Boolean).join(' · '))
+          +kv('ขับรถยนต์', [f.driving, f.drivingLicense?'ใบขับขี่ '+f.drivingLicense:''].filter(Boolean).join(' · '))+kv('เครื่องใช้สำนักงาน', f.officeMachine)+kv('งานอดิเรก', f.hobbies)+kv('กีฬา', f.sports)+kv('ความรู้พิเศษ', f.specialKnowledge)+kv('อื่น ๆ', f.otherAbility)
+          +kv('ไปปฏิบัติงานต่างจังหวัด', [f.upcountry, f.upcountryNote].filter(Boolean).join(' · ')))
+        +sec('ข้อมูลเพิ่มเติม', kv('ผู้ติดต่อฉุกเฉิน', [f.emergencyName, f.emergencyRelation, f.emergencyPhone].filter(Boolean).join(' · '))+kv('ที่อยู่ผู้ติดต่อฉุกเฉิน', f.emergencyAddress)+kv('ทราบข่าวจาก', f.jobSource)
+          +kv('เคยป่วยหนัก/โรคติดต่อร้ายแรง', [f.illness, f.illnessDetail].filter(Boolean).join(' · '))+kv('ญาติ/เพื่อนในองค์กร', f.relatives)
+          +(f.aboutMe?'<div class="rc-kv"><span>แนะนำตัว</span><span style="white-space:pre-wrap">'+esc(f.aboutMe)+'</span></div>':''))
+        +'</div></div>';
+      openSharedModal('ใบสมัคร: '+cname(c), html, true);
+    }, function(e){ toast('เปิดใบสมัครไม่สำเร็จ: '+((e&&e.message)||e)); });
+  };
+  window.rcAppOpenDoc = function(id, path, download){
+    var w = download ? null : window.open('about:blank', '_blank');
+    supabaseClient.storage.from('recruit-app-docs').createSignedUrl(path, 300, download ? { download:true } : undefined).then(function(r){
+      if(r.error){ if(w) w.close(); toast('เปิดไฟล์ไม่สำเร็จ: '+r.error.message); return; }
+      if(w) w.location.href = r.data.signedUrl; else { var a = document.createElement('a'); a.href = r.data.signedUrl; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+    });
+  };
+  window.rcAppPrint = function(){
+    var el = document.getElementById('rcAppPrintArea'); if(!el) return; var w = window.open('', '_blank'); if(!w){ toast('เบราว์เซอร์บล็อกหน้าต่างใหม่'); return; }
+    w.document.write('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ใบสมัครงาน</title><style>body{font-family:Sarabun,"Noto Sans Thai",sans-serif;font-size:13px;margin:24px}h4{margin:14px 0 4px;border-bottom:1px solid #ccc}.rc-kv{display:flex;gap:12px;padding:2px 0}.rc-kv span:first-child{width:200px;flex:none;color:#555}a{color:inherit;text-decoration:none}.small{font-size:11px;color:#666}</style></head><body><h2>ใบสมัครงาน (FM-HR-0001)</h2>'+el.innerHTML+'</body></html>');
+    w.document.close(); w.focus(); setTimeout(function(){ w.print(); }, 300);
+  };
+  window.rcAppDelete = function(id){
+    var c = candById(id), l = appLinkCache[id]; if(!c || !l) return;
+    if(!confirm('ลบใบสมัครออนไลน์และเอกสารแนบทั้งหมดของ '+cname(c)+' ถาวร?\n(ใช้เมื่อไม่ได้จ้าง หรือผู้สมัครขอลบข้อมูลตาม PDPA — กู้คืนไม่ได้)')) return;
+    supabaseClient.storage.from('recruit-app-docs').list(l.token, { limit:100 }).then(function(top){
+      var folders = ((top&&top.data)||[]).map(function(x){ return l.token+'/'+x.name; });
+      return Promise.all(folders.map(function(p){ return supabaseClient.storage.from('recruit-app-docs').list(p, { limit:100 }).then(function(r){ return ((r&&r.data)||[]).map(function(x){ return p+'/'+x.name; }); }); }));
+    }).then(function(lists){
+      var paths = [].concat.apply((l.docs||[]).map(function(d){ return d.path; }), lists).filter(function(p, i, a){ return a.indexOf(p)===i; });
+      return paths.length ? supabaseClient.storage.from('recruit-app-docs').remove(paths).then(function(r){ if(r.error) throw r.error; }) : null;
+    }).then(function(){ return supabaseClient.from('recruit_app_links').delete().eq('candidate_id', id).then(function(r){ if(r.error) throw r.error; }); })
+      .then(function(){ delete appLinkCache[id]; if(c.appForm){ c.appForm.deletedAt = nowIso(); saveDB(); } toast('ลบใบสมัครและเอกสารแล้ว'); rcOpenDetail(id); }, function(e){ toast('ลบไม่สำเร็จ: '+((e&&e.message)||e)); });
+  };
+
+  /* แปลงใบสมัคร → พนักงานใหม่: เติมฟอร์มเพิ่มพนักงาน แล้วเมื่อ HR กดบันทึก (ใส่รหัสพนักงานเอง) ค่อยเติมข้อมูลอื่นที่ฟอร์มไม่มีช่อง */
+  var pendingEmp = null;
+  window.rcAppToEmployee = function(id){
+    var c = candById(id), l = appLinkCache[id]; if(!c || !l) return; var f = l.form||{};
+    var fullName = [f.firstName, f.lastName].filter(Boolean).join(' ').trim() || cname(c);
+    rcCreateEmployee(id);
+    var set = function(i, v){ var el = document.getElementById(i); if(el && v) el.value = v; };
+    set('emp_fullName', fullName); set('emp_nickname', f.nickname); set('emp_phone', f.mobile||f.tel); set('emp_email', f.email);
+    set('emp_birthDate', f.birthDate); set('emp_idNumber', String(f.idNumber||'').replace(/\D/g,''));
+    set('emp_emergencyName', f.emergencyName); set('emp_emergencyPhone', f.emergencyPhone); set('emp_emergencyRelation', f.emergencyRelation);
+    pendingEmp = { candId:id, fullName:fullName, ext:{ titleName:f.titleName||'', gender:f.gender||'', nationality:f.nationality||'', maritalStatus:f.marital||'',
+      nameEnFirst:f.firstNameEn||'', nameEnLast:f.lastNameEn||'', currentAddress:addrText(f), religion:f.religion||'' } };
+    toast('เติมข้อมูลจากใบสมัครแล้ว — ใส่รหัสพนักงาน ตรวจสอบ แล้วกดบันทึก');
+  };
+  document.addEventListener('submit', function(ev){
+    if(!pendingEmp || !ev.target || ev.target.id!=='employeeForm') return;
+    var code = (document.getElementById('emp_empCode')||{}).value, editCode = (document.getElementById('emp_editCode')||{}).value, p = pendingEmp;
+    if(editCode || !code) return;
+    setTimeout(function(){
+      var e = DB.employees.find(function(x){ return x.empCode===code.trim(); }); if(!e) return;
+      Object.keys(p.ext).forEach(function(k){ if(p.ext[k] && !e[k]) e[k] = p.ext[k]; });
+      var c = candById(p.candId); if(c){ c.employeeCode = e.empCode; c.appForm = Object.assign({}, c.appForm||{}, { convertedAt:nowIso(), employeeCode:e.empCode }); }
+      pendingEmp = null; saveDB(); toast('สร้างพนักงาน '+e.empCode+' จากใบสมัครแล้ว (เอกสารยังอยู่ที่ใบสมัครออนไลน์ของผู้สมัคร)');
+    }, 0);
+  }, true);
+
   /* ---------- candidate detail (drawer-like modal) ---------- */
   function stageAction(c, job){
     var neg = c.negotiation||{};
@@ -8815,6 +8988,7 @@ window.refreshPerfEmployeeSelects=function(){
     var html = '<div class="rc-detail">'
       +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><div style="font-size:20px;font-weight:700">'+esc(cname(c))+'</div><div class="small">'+esc(r?reqLabel(r):'-')+'</div></div><div>'+stageBadge(c.stage)+'</div></div>'
       +stageAction(c, r)
+      +((c.stage==='final'||c.stage==='offer'||c.stage==='hired'||c.stage==='archived'||appLinkCache[c.id])?appLinkBlock(c):'')
       +'<div class="rc-grid">'
       +'<div class="rc-block"><h4>ข้อมูลติดต่อ</h4><div class="rc-kv"><span>เบอร์โทร</span><span>'+esc(c.phone||'-')+'</span></div><div class="rc-kv"><span>อีเมล</span><span>'+esc(c.email||'-')+'</span></div><div class="rc-kv"><span>ช่องทางที่ได้ผู้สมัคร</span><span>'+esc(c.source||'-')+'</span></div><div class="rc-kv"><span>วันที่สมัคร</span><span>'+esc(c.appliedDate?formatThaiDate(c.appliedDate):'-')+'</span></div></div>'
       +'<div class="rc-block"><h4>ข้อมูลอาชีพ</h4><div class="rc-kv"><span>ตำแหน่งปัจจุบัน</span><span>'+esc(c.currentJob||'-')+'</span></div><div class="rc-kv"><span>บริษัทปัจจุบัน</span><span>'+esc(c.currentCompany||'-')+'</span></div><div class="rc-kv"><span>ประสบการณ์</span><span>'+esc(c.expYears||0)+' ปี</span></div><div class="rc-kv"><span>เงินเดือนที่ต้องการ</span><span>'+esc(c.expectedSalary?'฿'+Number(c.expectedSalary).toLocaleString('th-TH'):'-')+'</span></div></div></div>'
@@ -8827,6 +9001,7 @@ window.refreshPerfEmployeeSelects=function(){
       +((c.stage!=='rejected'&&c.stage!=='archived'&&c.stage!=='hired')?'<button class="btn-ghost" onclick="rcRejectNow(\''+attr(c.id)+'\')">✖ ปฏิเสธ/ถอนตัว</button>':'')
       +'<button class="btn-danger" onclick="rcDeleteCandidate(\''+attr(c.id)+'\')">ลบผู้สมัคร</button></div></div>';
     openSharedModal('ผู้สมัคร: '+cname(c), html, true);
+    if(document.getElementById('rcAppBox')) appRefresh(c);
   };
 
   /* ---------- candidate form ---------- */
