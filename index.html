@@ -4152,6 +4152,9 @@ function closePositionEditor(){closeJobEditModal();}
 
 /* Training courses */
 function courseById(id){return hrTrainingCourses().find(function(c){return c.id===id;});}
+/* ใช้ตอนวาดแดชบอร์ดครั้งแรกระหว่างโหลดหน้า (ก่อน script#company-scope-helpers ด้านล่าง ซึ่งจะเขียนทับด้วยตัวเดียวกัน) */
+function empInCompany(code,company){ if(!company||company==='ALL')return true; var e=(DB.employees||[]).find(function(x){return x.empCode===code;}); return !!e&&e.company===company; }
+function courseInCompany(c,company){ if(!company||company==='ALL')return true; if(c.company)return c.company===company; var en=(typeof hrTrainingEnrollments==='function')?hrTrainingEnrollments():(DB.trainingEnrollments||[]); return en.some(function(x){return x.courseId===c.id&&empInCompany(x.employeeCode,company);}); }
 function courseTotalCost(c){return Number(c.cost||0)+Number(c.costVenue||0)+Number(c.costFood||0)+Number(c.costMaterials||0)+Number(c.logisticsCost||0);}
 function courseEnrollments(id){return DB.trainingEnrollments.filter(function(e){return e.courseId===id;});}
 function resetTrainingCourseForm(){var f=document.getElementById('trainingCourseForm');if(f)f.reset();var id=document.getElementById('course_id');if(id)id.value='';}
