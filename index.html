@@ -15251,12 +15251,12 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
         + inp('วันที่เริ่มงาน', r.startDate, "certSet('startDate',this.value)", 'type="date"')
         + inp('วันสุดท้ายของการทำงาน (เว้นว่าง = ยังทำงานอยู่)', r.endDate, "certSet('endDate',this.value);certResys()", 'type="date"')
         + inp('วันที่ออกหนังสือ', r.docDate, "certSet('docDate',this.value)", 'type="date"')
-        + (r.kind==='salary' ? inp('ฐานเงินเดือน (บาท) — ไม่เก็บในระบบ', r.baseSalary, "certSet('baseSalary',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':''))
+        + (true ? inp('ฐานเงินเดือน (บาท) — ไม่เก็บในระบบ', r.baseSalary, "certSet('baseSalary',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':''))
           + inp('ค่าเดินทาง (บาท) — เว้นว่างได้', r.travel, "certSet('travel',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':'')) : '')
         + '</div>'
-        + (r.kind==='salary' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" style="width:auto" '+(r.useSys?'checked':'')+' onchange="certSys(this.checked)"> ใช้ข้อมูลจากระบบเงินเดือน (ฐานเงินเดือน + ค่าเดินทางประจำ)</label>'
+        + (true ? '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" style="width:auto" '+(r.useSys?'checked':'')+' onchange="certSys(this.checked)"> ใช้ข้อมูลจากระบบเงินเดือน (ฐานเงินเดือน + ค่าเดินทางประจำ)</label>'
           + (r.sysNote ? '<div class="ce-note">'+esc(r.sysNote)+' · ตัวเลขไม่ถูกบันทึกใน HR · ปลดติ๊กเพื่อกรอกเอง</div>' : '') : '')
-        + (r.kind==='salary' ? r.extras.map(function(x,i){ return '<div class="ct-grid" style="margin-top:8px">'+inp('รายการเพิ่มเติม (เช่น ค่าตำแหน่ง)', x.label, "certExtra("+i+",'label',this.value)")+inp('จำนวนเงิน (บาท)', x.amount, "certExtra("+i+",'amount',this.value)", 'inputmode="decimal"')+'</div>'; }).join('')
+        + (true ? r.extras.map(function(x,i){ return '<div class="ct-grid" style="margin-top:8px">'+inp('รายการเพิ่มเติม (เช่น ค่าตำแหน่ง)', x.label, "certExtra("+i+",'label',this.value)")+inp('จำนวนเงิน (บาท)', x.amount, "certExtra("+i+",'amount',this.value)", 'inputmode="decimal"')+'</div>'; }).join('')
           + '<button class="btn-ghost btn-sm" style="margin-top:6px" onclick="certAddExtra()">+ เพิ่มรายการ</button>' : '')
         + '<div class="ct-grid" style="margin-top:8px">'+inp('ข้อความเพิ่มเติม (ถ้ามี)', r.note, "certSet('note',this.value)")+inp('วัตถุประสงค์ท้ายหนังสือ (เว้นว่าง = ค่ามาตรฐาน)', r.purpose, "certSet('purpose',this.value)", 'placeholder="'+attr(C.KINDS[r.kind].purpose)+'"')+'</div></div>'
         + '<div class="ct-sec"><h3>3) ผู้ลงนาม ('+esc(r.company)+')</h3><div class="ct-grid">'

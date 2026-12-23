@@ -13,7 +13,7 @@
   var KINDS = {
     salary: { title: 'หนังสือรับรองเงินเดือน', purpose: 'เพื่อเป็นหลักฐานรับรองเงินเดือน' },
     work: { title: 'หนังสือรับรองการทำงาน', purpose: 'เพื่อเป็นหลักฐานรับรองการทำงาน' },
-    pass: { title: 'หนังสือรับรองการผ่านงาน', purpose: 'เพื่อเป็นหลักฐานรับรองการผ่านงาน' }
+    pass: { title: 'หนังสือรับรองการผ่านงาน', purpose: 'เพื่อรับรองการผ่านงาน' }
   };
   var MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -34,7 +34,7 @@
     L.push(['ตำแหน่งงาน' + (past ? 'สุดท้าย' : ''), r.position]);
     L.push(['วันที่เริ่มงาน', thaiDate(r.startDate)]);
     L.push([past ? 'ปฏิบัติงานจนถึง' : 'สถานะปัจจุบัน', past ? thaiDate(r.endDate) : 'ยังคงปฏิบัติงานอยู่']);
-    if (k === 'salary') {
+    {
       var b = money(r.baseSalary), t = money(r.travel);
       if (b) L.push(['ฐานเงินเดือน', b + ' บาท']);
       if (t) L.push(['ค่าเดินทาง', t + ' บาท']);
@@ -43,34 +43,39 @@
     return L.filter(function (x) { return x[1]; });
   }
 
+  /** ใส่คำนำหน้า "คุณ" หน้าชื่อ (ถ้าชื่อยังไม่ขึ้นต้นด้วยคำนำหน้า) */
+  function nameTh(n) {
+    n = String(n == null ? '' : n).trim();
+    if (!n) return 'คุณ..........';
+    return /^(คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|ดร\.|Mr\.?|Mrs\.?|Ms\.?|Miss)/i.test(n) ? n : 'คุณ' + n;
+  }
+
   function body(r, co) {
     var c = CO[r.company] || CO.CIL, k = KINDS[r.kind] || KINDS.salary, sg = r.signer || {};
     var rows = lines(r).map(function (x) { return '<tr><td class="k">' + E(x[0]) + '</td><td class="s">:</td><td>' + E(x[1]) + '</td></tr>'; }).join('');
     return '<div class="lh"><img src="' + E(co.lh) + '" alt=""></div>'
       + (r.no ? '<div class="ref">เลขที่ ' + E(r.no) + '</div>' : '')
       + '<h1>' + E(k.title) + '</h1>'
-      + '<p class="i">หนังสือรับรองฉบับนี้ออกให้เพื่อแสดงว่า <b>' + E(r.empName || '..........') + '</b> ได้ปฏิบัติงานกับ ' + E(c.name) + ' และมีรายละเอียด ดังนี้</p>'
+      + '<p class="i">หนังสือรับรองฉบับนี้ออกให้เพื่อแสดงว่า <b>' + E(nameTh(r.empName)) + '</b> ได้ปฏิบัติงานกับ <span style="white-space:nowrap">' + E(c.name) + '</span> และมีรายละเอียด ดังนี้</p>'
       + '<table class="kv">' + rows + '</table>'
       + (r.note ? '<p class="i">' + E(r.note) + '</p>' : '')
       + '<p class="i">หนังสือรับรองฉบับนี้ออกให้' + E(r.purpose || k.purpose) + '</p>'
       + '<div class="fin"><div class="stamp">' + (r.useStamp && r.stampImg ? '<img src="' + E(r.stampImg) + '" alt="">' : '') + '</div>'
       + '<div class="sg"><div>ให้ไว้ ณ วันที่ ' + E(thaiDate(r.docDate) || '..................') + '</div><div class="ln">' + (r.useSign && r.signImg ? '<img src="' + E(r.signImg) + '" alt="">' : '') + '</div>'
       + '<div>( ' + E(sg.name || '..............................') + ' )</div><div>( ' + E(sg.title || 'ผู้จัดการฝ่ายทรัพยากรบุคคล') + ' )</div></div></div>'
-      + '<div class="ft"><div class="c"><b>' + E(c.name) + '</b><span>' + E(c.addr) + '</span><span>เลขประจำตัวผู้เสียภาษี ' + E(c.tax) + '</span></div>'
-      + '<div class="c"><b>' + E(c.en) + '</b><span>' + E(c.addrEn) + '</span><span>Tax Identification Number: ' + E(c.tax) + '</span></div></div>';
+      + '<div class="ft"></div>';
   }
 
   var CSS = '@page{size:A4;margin:12mm 0 12mm}html,body{margin:0;padding:0;background:#fff}'
-    + 'body{font-family:"Sarabun","Tahoma",sans-serif;font-size:14pt;line-height:1.7;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-    + '.doc{position:relative;min-height:268mm;padding:0 20mm;background:#fff}.lh{background:#fff}.lh img{display:block;width:100%;height:auto;margin:0 0 6mm;background:#fff}'
-    + 'h1{font-size:18pt;text-align:center;text-decoration:underline;margin:14mm 0 10mm}.ref{text-align:right;font-size:11pt;color:#555}'
-    + 'p.i{text-indent:16mm;text-align:justify;margin:0 0 6mm}.kv{margin:0 0 8mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
+    + 'body{font-family:"Sarabun","Tahoma",sans-serif;font-size:12pt;line-height:1.55;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + '.doc{position:relative;height:255mm;overflow:hidden;padding:14mm 20mm 0;background:#fff}.lh{background:#fff}.lh img{display:block;width:calc(100% - 12mm);height:auto;margin:0 6mm 6mm;background:#fff}'
+    + 'h1{font-size:16pt;text-align:center;text-decoration:underline;margin:10mm 0 8mm}.ref{text-align:right;font-size:11pt;color:#555}'
+    + 'p.i{text-indent:16mm;text-align:left;margin:0 0 5mm}.kv{margin:0 0 6mm 16mm;border-collapse:collapse}.kv td{padding:.6mm 0;vertical-align:top}'
     + '.kv .k{width:52mm}.kv .s{width:8mm;text-align:center}'
-    + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12mm;break-inside:avoid}.stamp{width:48mm;height:44mm;display:flex;align-items:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
-    + '.sg{width:86mm;text-align:center;font-size:13pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
-    + '.ft{position:absolute;left:20mm;right:20mm;bottom:0;display:flex;align-items:stretch;border-top:1.2pt solid #1b3a7a;padding-top:2.5mm;font-size:8.5pt;line-height:1.5;color:#444}'
-    + '.ft .c{flex:1;display:flex;flex-direction:column;padding:0 4mm}.ft .c+.c{border-left:.8pt solid #9fb0cf}.ft .c:first-child{padding-left:0}.ft .c:last-child{padding-right:0}'
-    + '.ft b{color:#1b3a7a;font-size:9pt}.ft span{display:block}';
+    + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:8mm;break-inside:avoid}.stamp{width:64mm;height:60mm;margin-left:12mm;display:flex;align-items:center;justify-content:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
+    + '.sg{width:86mm;text-align:center;font-size:12pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
+    + '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
+    + '.ft{position:absolute;left:20mm;right:20mm;bottom:0;border-top:1.2pt solid #1b3a7a;height:0}';
 
   /** r = {kind, company, empName, empCode, position, startDate, endDate, baseSalary, travel, extras[{label,amount}], docDate, note, purpose, no, signer{name,title}} — ตราบริษัท/ลายเซ็นเป็นภาพ (stampImg/signImg เป็น data URL + useStamp/useSign) ไม่มีภาพ = เว้นว่างให้ประทับ/เซ็นจริง */
   function page(r, base) {
@@ -91,6 +96,6 @@
     return true;
   }
 
-  g.HRCertDoc = { CO: CO, KINDS: KINDS, thaiDate: thaiDate, money: money, lines: lines, page: page, print: print };
+  g.HRCertDoc = { nameTh: nameTh, CO: CO, KINDS: KINDS, thaiDate: thaiDate, money: money, lines: lines, page: page, print: print };
   if (typeof module !== 'undefined') module.exports = g.HRCertDoc;
 })(typeof window !== 'undefined' ? window : globalThis);

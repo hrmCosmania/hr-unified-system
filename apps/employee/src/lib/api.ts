@@ -60,7 +60,14 @@ export interface Api {
   mpTeam(): Promise<Manpower[]>;
   mpCancel(id: string): Promise<{ ok?: boolean; conflict?: boolean }>;
   mpDecide(id: string, approve: boolean, note: string): Promise<{ ok?: boolean; conflict?: boolean }>;
+  /** ประเมินประจำปี: ผลงานของตนเองในปีที่ผ่านมา (ข้อความอิสระ ไม่มีคะแนน) */
+  selfGet(): Promise<SelfReview>;
+  selfSave(body: string): Promise<void>;
+  /** แจ้งเตือน Web Push: ลงทะเบียน/ยกเลิกเครื่องนี้ */
+  pushSub(sub: { endpoint: string; p256dh: string; auth: string; ua?: string }): Promise<void>;
+  pushUnsub(endpoint: string): Promise<void>;
 }
+export interface SelfReview { eligible: boolean; year?: number; open?: boolean; deadline?: string | null; body?: string; updated_at?: string | null }
 
 /** ข้อความผิดพลาดจากฐานข้อมูลที่ผู้ใช้อ่านเข้าใจ */
 export const friendly = (e: unknown) => {
@@ -124,6 +131,10 @@ function realApi(): Api {
     mpTeam: () => rpc<Manpower[]>("ess_mp_team"),
     mpCancel: (id) => rpc("ess_mp_cancel", { p_id: id }),
     mpDecide: (id, approve, note) => rpc("ess_mp_decide", { p_id: id, p_approve: approve, p_note: note }),
+    selfGet: () => rpc<SelfReview>("ess_self_get"),
+    async selfSave(body) { await rpc("ess_self_save", { p_body: body }); },
+    async pushSub(s) { await rpc("ess_push_sub", { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth, p_ua: s.ua ?? null }); },
+    async pushUnsub(endpoint) { await rpc("ess_push_unsub", { p_endpoint: endpoint }); },
   };
 }
 
@@ -182,6 +193,7 @@ function demoApi(): Api {
       { id: "AJ-0103", kind: "ADJ", e: "E4", code: "D004", name: "ก้อง ตั้งใจ", position: "IT Support", date: addDays(today, -1), adjIn: addDays(today, -1) + " 08:30", adjOut: "", status: "APPROVED", reason: "ลืมสแกนเข้า", decidedBy: "สมใจ ใจดี", decidedAt: new Date().toISOString() },
     ],
   };
+  let selfBody = "";
   const mpMine: Manpower[] = [];
   const mpTeam: Manpower[] = [{ id: "MP-2026-900", createdAt: new Date().toISOString(), requesterCode: "D777", requesterName: "หัวหน้าทีมตัวอย่าง", department: "คลังสินค้า", position: "เจ้าหน้าที่คลังสินค้า", headcount: 2, type: "Full-time", reason: "ทดแทนพนักงานเดิม", priority: "ปกติ", neededBy: addDays(today, 30), duties: "รับ-จ่ายสินค้า ตรวจนับสต็อก", measures: "ส่งสินค้าตรงเวลา 98% · สต็อกคลาดเคลื่อนไม่เกิน 0.5%", status: "PENDING_SUP" }];
   const prof: ProfileInfo = { cur: { phone: "081-000-0000", currentAddress: "123 ถ.ตัวอย่าง กรุงเทพฯ", emergencyName: "ญาติ ตัวอย่าง", emergencyPhone: "089-000-0000", emergencyRelation: "พี่สาว", bank: "กสิกรไทย", acct: "123-4-56789-0" }, requests: [] };
@@ -261,6 +273,10 @@ function demoApi(): Api {
     },
     mpMine: () => wait(mpMine),
     mpTeam: () => wait(mpTeam),
+    selfGet: () => wait({ eligible: true, year: new Date().getFullYear(), open: true, deadline: null, body: selfBody, updated_at: null }),
+    async selfSave(body) { selfBody = body; await wait(0); },
+    async pushSub() { await wait(0); },
+    async pushUnsub() { await wait(0); },
     async mpCancel(id) { const r = mpMine.find((x) => x.id === id); if (!r || !/^PENDING/.test(r.status)) return wait({ conflict: true }); r.status = "CANCELLED"; return wait({ ok: true }); },
     async mpDecide(id, approve, note) { const r = mpTeam.find((x) => x.id === id); if (!r || r.status !== "PENDING_SUP") return wait({ conflict: true }); r.status = approve ? "PENDING_HR" : "REJECTED"; r.supNote = note; return wait({ ok: true }); },
     async decide(id, approve, note) {

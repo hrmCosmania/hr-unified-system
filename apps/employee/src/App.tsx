@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CheckCheck, Clock, HandCoins, Home as HomeIcon, LogOut, UserPlus, UserRound } from "lucide-react";
 import { api, DEMO, friendly, isAuthError } from "./lib/api";
+import { disablePush, syncPush } from "./lib/push";
 import type { ReqKind, Me } from "./lib/logic";
 import { Spinner, ToastHost } from "./ui";
 import { ChangePassword, Login } from "./screens/Login";
@@ -11,9 +12,10 @@ import { Approvals } from "./screens/Approvals";
 import { Profile } from "./screens/Profile";
 import { Payslip } from "./screens/Payslip";
 import { Manpower } from "./screens/Manpower";
+import { SelfReview } from "./screens/SelfReview";
 import { QueueSync } from "./screens/QueueSync";
 
-export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "mp" | "me";
+export type Tab = "home" | "time" | "leave" | "approve" | "pay" | "mp" | "self" | "me";
 export interface Ctx { me: Me; reload: () => Promise<void>; go: (t: Tab, opts?: { new?: ReqKind; date?: string }) => void; logout: () => void }
 
 type Stage = { s: "boot" } | { s: "login" } | { s: "change"; name: string } | { s: "app"; me: Me } | { s: "error"; msg: string };
@@ -42,6 +44,7 @@ export default function App() {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (stage.s === "app" && !DEMO) syncPush(api); }, [stage.s]);
   useEffect(() => { history.replaceState(null, "", location.pathname + location.search + "#" + tab); scrollTo(0, 0); }, [tab]);
   useEffect(() => { const f = () => setTab((location.hash.slice(1) as Tab) || "home"); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   // กลับมาที่แอพ (สลับแอพ/ปลดล็อกจอ) → โหลดข้อมูลใหม่
@@ -58,7 +61,7 @@ export default function App() {
     return () => clearInterval(t);
   }, [stage.s]);
 
-  const logout = async () => { try { localStorage.removeItem("ess-me-cache"); } catch { /* */ } await api.logout(); setStage({ s: "login" }); setTab("home"); };
+  const logout = async () => { try { localStorage.removeItem("ess-me-cache"); } catch { /* */ } await disablePush(api).catch(() => {}); await api.logout(); setStage({ s: "login" }); setTab("home"); };
 
   if (stage.s === "boot") return <div className="hero min-h-dvh pt-40"><Spinner /></div>;
   if (stage.s === "login") return <Login onDone={load} />;
@@ -139,6 +142,7 @@ export default function App() {
         {tab === "approve" && <Approvals {...ctx} />}
         {tab === "pay" && <Payslip {...ctx} />}
         {tab === "mp" && <Manpower {...ctx} />}
+        {tab === "self" && <SelfReview {...ctx} />}
         {tab === "me" && <Profile {...ctx} />}
       </div>
       <nav className="app-nav safe-b fixed inset-x-0 bottom-0 z-40 px-2 pt-2 lg:hidden" aria-label="เมนูหลัก">

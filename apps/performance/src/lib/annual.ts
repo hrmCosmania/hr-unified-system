@@ -27,7 +27,7 @@ export interface AnnualForm { comps: CompRow[]; kpi: KpiRow[]; strengths: string
 export type FormStatus = "none" | "draft" | "submitted";
 export interface AnnualItem {
   plan_id: string; year: number; emp_code: string; info: AnnualInfo; role: 1 | 2;
-  form: AnnualForm; status: FormStatus | null; updated_at: string | null; submitted_at: string | null;
+  form: AnnualForm; self?: string; status: FormStatus | null; updated_at: string | null; submitted_at: string | null;
 }
 export interface SaveResult { status: FormStatus; updated_at: string; submitted_at: string | null; form: AnnualForm }
 

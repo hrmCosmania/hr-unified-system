@@ -72,7 +72,7 @@ const Note = ({ icon, tone = "info", children }: { icon: ReactNode; tone?: "info
 );
 
 export interface FormEditorProps {
-  item: Pick<AnnualItem, "plan_id" | "emp_code" | "info" | "form" | "status" | "submitted_at">;
+  item: Pick<AnnualItem, "plan_id" | "emp_code" | "info" | "form" | "self" | "status" | "submitted_at">;
   locked: boolean;
   lockedNote?: ReactNode;
   /** ข้อความแจ้งเหนือแบบฟอร์ม (เช่น เป็นผู้ประเมินคนที่ 2 / HR กรอกแทน) */
@@ -200,6 +200,12 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
             {locked && lockedNote && <div className="mt-4"><Note icon={<Lock size={16} />}>{lockedNote}</Note></div>}
           </Card>
 
+          {item.self?.trim() && (
+            <Card className="p-5">
+              <h3 className="font-display text-[15px] font-semibold text-navy-800">ผลงานของพนักงานในปีที่ผ่านมา <span className="text-xs font-normal text-ink-3">(พนักงานเขียนเอง · ข้อมูลประกอบ ไม่มีคะแนน)</span></h3>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink-2">{item.self.split(/(https?:\/\/[^\s]+)/g).map((t, i) => (i % 2 ? <a key={i} href={t} target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">{t}</a> : t))}</p>
+            </Card>
+          )}
           <Section no={1} title="สมรรถนะและพฤติกรรม" sub={`เต็ม ${fmtN(info.compMax)} คะแนน`}>
             <div className="space-y-5">
               {groupComps(form.comps).map((g) => (

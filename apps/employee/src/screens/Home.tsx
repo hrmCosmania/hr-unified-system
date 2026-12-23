@@ -1,4 +1,4 @@
-import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, HandCoins, UserPlus } from "lucide-react";
+import { Bell, CalendarCheck2, CheckCheck, ChevronRight, Clock, Gift, HandCoins, NotebookPen, UserPlus } from "lucide-react";
 import { api } from "../lib/api";
 import type { Ctx } from "../App";
 import { balances, dayStatus, thDate, initial } from "../lib/logic";
@@ -22,6 +22,8 @@ export function Home(ctx: Ctx) {
   const nt = useNotes(ctx), [showNotes, setShowNotes] = useState(false);
   const [mpWait, setMpWait] = useState(0);
   useEffect(() => { if (me.teamSize) api.mpTeam().then((l) => setMpWait(l.filter((x) => x.status === "PENDING_SUP").length)).catch(() => {}); }, [me.teamSize]);
+  const [selfOn, setSelfOn] = useState(false);
+  useEffect(() => { api.selfGet().then((r) => setSelfOn(!!r.eligible && !!r.open)).catch(() => {}); }, []);
   const notes = nt.unread.length;
   const closeNotes = () => { setShowNotes(false); nt.markAll(); };
 
@@ -29,6 +31,7 @@ export function Home(ctx: Ctx) {
     { th: "การลา", en: "Leave", icon: CalendarCheck2, tile: "bg-sky-50", ic: "text-sky-500", on: () => ctx.go("leave") },
     { th: "การมาทำงาน", en: "Attendance", icon: Clock, tile: "bg-rose-50/70", ic: "text-brand-600", on: () => ctx.go("time") },
     { th: "เงินเดือน", en: "Payroll", icon: HandCoins, tile: "bg-orange-50", ic: "text-amber-500", on: () => ctx.go("pay") },
+    ...(selfOn ? [{ th: "ผลงานของฉัน", en: "Self review", icon: NotebookPen, tile: "bg-teal-50", ic: "text-teal-600", on: () => ctx.go("self") } as Tile] : []),
     ...(me.teamSize ? [{ th: "อนุมัติ", en: "Approval", icon: CheckCheck, tile: "bg-violet-50", ic: "text-violet-600", on: () => ctx.go("approve"), badge: me.pendingApprovals } as Tile,
       { th: "ขออัตรากำลัง", en: "Manpower", icon: UserPlus, tile: "bg-emerald-50", ic: "text-emerald-600", on: () => ctx.go("mp"), badge: mpWait } as Tile] : []),
   ];
@@ -68,12 +71,12 @@ export function Home(ctx: Ctx) {
         </div>
         <div className="space-y-4">
 
-        <section className={`grid gap-2.5 ${tiles.length > 4 ? "grid-cols-3" : tiles.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
+        <section aria-label="เมนูลัด" className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0 lg:pb-0">
           {tiles.map((t) => {
             const soon = !t.on;
             return (
               <button key={t.th} onClick={t.on} disabled={soon} title={soon ? "เร็ว ๆ นี้" : undefined}
-                className={`relative flex aspect-[0.88] lg:aspect-auto lg:h-28 flex-col items-center justify-end gap-1.5 rounded-[1.25rem] border border-white/90 px-1 pb-3 text-center shadow-[0_6px_18px_rgb(13_70_105/.07)] ${t.tile} ${soon ? "cursor-default opacity-90" : "transition active:scale-95"}`}>
+                className={`relative flex h-[7.5rem] w-[6.4rem] shrink-0 snap-start lg:h-28 lg:w-auto flex-col items-center justify-end gap-1.5 rounded-[1.25rem] border border-white/90 px-1 pb-3 text-center shadow-[0_6px_18px_rgb(13_70_105/.07)] ${t.tile} ${soon ? "cursor-default opacity-90" : "transition active:scale-95"}`}>
                 <t.icon size={28} strokeWidth={1.9} className={`${t.ic} ${soon ? "opacity-60" : ""}`} />
                 <span className={`whitespace-nowrap text-[11.5px] font-medium leading-tight tracking-tight ${soon ? "text-ink-3" : "text-ink"}`}>{t.th}<br /><span className="text-[10.5px] font-normal text-ink-3">{t.en}</span></span>
                 {soon && <span className="absolute top-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/90 px-1.5 text-[9px] leading-4 font-medium text-ink-3">เร็วๆ นี้</span>}
