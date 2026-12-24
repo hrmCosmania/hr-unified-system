@@ -53,7 +53,8 @@
   function body(r, co) {
     var c = CO[r.company] || CO.CIL, k = KINDS[r.kind] || KINDS.salary, sg = r.signer || {};
     var rows = lines(r).map(function (x) { return '<tr><td class="k">' + E(x[0]) + '</td><td class="s">:</td><td>' + E(x[1]) + '</td></tr>'; }).join('');
-    return '<div class="lh"><img src="' + E(co.lh) + '" alt=""></div>'
+    var mark = r.voided ? 'ยกเลิก' : r.draft ? 'ร่าง — ยังไม่อนุมัติ' : '';
+    return (mark ? '<div class="wm">' + mark + '</div>' : '') + '<div class="lh"><img src="' + E(co.lh) + '" alt=""></div>'
       + (r.no ? '<div class="ref">เลขที่ ' + E(r.no) + '</div>' : '')
       + '<h1>' + E(k.title) + '</h1>'
       + '<p class="i">หนังสือรับรองฉบับนี้ออกให้เพื่อแสดงว่า <b>' + E(nameTh(r.empName)) + '</b> ได้ปฏิบัติงานกับ <span style="white-space:nowrap">' + E(c.name) + '</span> และมีรายละเอียด ดังนี้</p>'
@@ -74,6 +75,7 @@
     + '.kv .k{width:52mm}.kv .s{width:8mm;text-align:center}'
     + '.fin{display:flex;justify-content:space-between;align-items:flex-end;margin-top:8mm;break-inside:avoid}.stamp{width:64mm;height:60mm;margin-left:12mm;display:flex;align-items:center;justify-content:center}.stamp img{max-width:100%;max-height:100%;mix-blend-mode:multiply;opacity:.9}'
     + '.sg{width:86mm;text-align:center;font-size:12pt}.sg .ln{position:relative;height:20mm;margin:0 8mm 1mm;border-bottom:1.2pt dotted #333}.sg .ln img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:22mm;width:auto;mix-blend-mode:multiply}'
+    + '.wm{position:absolute;top:45%;left:0;right:0;text-align:center;font-size:40pt;font-weight:700;color:rgba(200,0,0,.22);transform:rotate(-24deg);pointer-events:none;z-index:2}'
     + '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
     + '.ft{position:absolute;left:20mm;right:20mm;bottom:0;border-top:1.2pt solid #1b3a7a;height:0}';
 

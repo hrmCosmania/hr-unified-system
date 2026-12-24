@@ -15332,7 +15332,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 </style>
 <script id="cert-script">
 /* หนังสือรับรอง (เงินเดือน/การทำงาน/การผ่านงาน) — หัวกระดาษเปลี่ยนตามบริษัทของพนักงาน; พิมพ์จาก /shared/cert-print.js
-   ตัวเลขเงินเดือนกรอกตอนออกเอกสารเท่านั้น ไม่เก็บใน HR; เก็บเฉพาะชื่อผู้ลงนามต่อบริษัท (settings.certSigners) */
+   ตัวเลขเงินเดือนไม่ลง hr_db; ฉบับที่ส่งอนุมัติเก็บแยกใน hr_document_pay (shared/cert-register.js) · ชื่อผู้ลงนามจำต่อบริษัท (settings.certSigners) */
 (function(){
   'use strict';
   var esc = function(s){ return escapeHtml(String(s==null?'':s)); };
@@ -15361,6 +15361,8 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   function withImgs(r){ var a = asset(r.company); r.stampImg = a.stamp||''; r.signImg = a.sign||''; return r; }
   function blank(){ return {kind:'salary', company:'', empCode:'', empName:'', position:'', startDate:'', endDate:'', baseSalary:'', travel:'', extras:[{label:'',amount:''}], docDate:today(), note:'', purpose:'', signer:{name:'',title:'ผู้จัดการฝ่ายทรัพยากรบุคคล'}, useStamp:true, useSign:true}; }
   window.certNew = function(){ S = blank(); view(); };
+  /* เปิดฉบับที่ถูกตีกลับมาแก้ (เรียกจาก /shared/cert-register.js) */
+  window.certOpen = function(d){ S = Object.assign(blank(), d); if(!S.extras || !S.extras.length) S.extras = [{label:'',amount:''}]; view(); };
   window.certClose = function(){ var o = document.getElementById('certOverlay'); if(o) o.remove(); S = null; };
   window.certPick = function(v){
     var c = String(v||'').split(' · ')[0].trim(), e = emp(c); if(!e) return;
@@ -15404,12 +15406,19 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       SYS = {code:S.empCode, d:d}; applySys(); view();
     }, function(e){ S.useSys = false; view(); toast('ดึงข้อมูลไม่สำเร็จ'); });
   };
-  window.certPrint = function(){
-    if(!S.empCode){ toast('กรุณาเลือกพนักงาน'); return; }
-    if(S.kind==='salary' && !C.money(S.baseSalary)){ toast('หนังสือรับรองเงินเดือนต้องกรอกฐานเงินเดือน'); return; }
+  /* ตรวจว่ากรอกครบ และจำชื่อผู้ลงนามต่อบริษัท */
+  function ready(){
+    if(!S.empCode){ toast('กรุณาเลือกพนักงาน'); return false; }
+    if(S.kind==='salary' && !C.money(S.baseSalary)){ toast('หนังสือรับรองเงินเดือนต้องกรอกฐานเงินเดือน'); return false; }
     if(S.signer.name){ signers()[S.company] = {name:S.signer.name, title:S.signer.title||'ผู้จัดการฝ่ายทรัพยากรบุคคล'}; saveDB(); }
-    C.print(withImgs(JSON.parse(JSON.stringify(S))));
+    return true;
+  }
+  /* ดูตัวอย่าง: ฉบับร่าง ไม่มีตรา/ลายเซ็น/เลขที่ */
+  window.certPrint = function(){
+    if(!ready()) return;
+    C.print(Object.assign(JSON.parse(JSON.stringify(S)), {draft:true, no:'', stampImg:'', signImg:''}));
   };
+  window.certSubmit = function(){ if(ready()) window.HRCertReg.submit(JSON.parse(JSON.stringify(S))); };
   function inp(label, val, on, extra){ return '<div class="ct-f"><label>'+esc(label)+'</label><input value="'+attr(val)+'" onchange="'+on+'" '+(extra||'')+'></div>'; }
   function view(){
     var old = document.getElementById('certOverlay'); if(old) old.remove();
@@ -15429,11 +15438,11 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
         + inp('วันที่เริ่มงาน', r.startDate, "certSet('startDate',this.value)", 'type="date"')
         + inp('วันสุดท้ายของการทำงาน (เว้นว่าง = ยังทำงานอยู่)', r.endDate, "certSet('endDate',this.value);certResys()", 'type="date"')
         + inp('วันที่ออกหนังสือ', r.docDate, "certSet('docDate',this.value)", 'type="date"')
-        + (true ? inp('ฐานเงินเดือน (บาท) — ไม่เก็บในระบบ', r.baseSalary, "certSet('baseSalary',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':''))
+        + (true ? inp('ฐานเงินเดือน (บาท)', r.baseSalary, "certSet('baseSalary',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':''))
           + inp('ค่าเดินทาง (บาท) — เว้นว่างได้', r.travel, "certSet('travel',this.value)", 'inputmode="decimal"'+(r.useSys?' readonly style="background:#F4F8FC"':'')) : '')
         + '</div>'
         + (true ? '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" style="width:auto" '+(r.useSys?'checked':'')+' onchange="certSys(this.checked)"> ใช้ข้อมูลจากระบบเงินเดือน (ฐานเงินเดือน + ค่าเดินทางประจำ)</label>'
-          + (r.sysNote ? '<div class="ce-note">'+esc(r.sysNote)+' · ตัวเลขไม่ถูกบันทึกใน HR · ปลดติ๊กเพื่อกรอกเอง</div>' : '') : '')
+          + (r.sysNote ? '<div class="ce-note">'+esc(r.sysNote)+' · ปลดติ๊กเพื่อกรอกเอง</div>' : '') : '')
         + (true ? r.extras.map(function(x,i){ return '<div class="ct-grid" style="margin-top:8px">'+inp('รายการเพิ่มเติม (เช่น ค่าตำแหน่ง)', x.label, "certExtra("+i+",'label',this.value)")+inp('จำนวนเงิน (บาท)', x.amount, "certExtra("+i+",'amount',this.value)", 'inputmode="decimal"')+'</div>'; }).join('')
           + '<button class="btn-ghost btn-sm" style="margin-top:6px" onclick="certAddExtra()">+ เพิ่มรายการ</button>' : '')
         + '<div class="ct-grid" style="margin-top:8px">'+inp('ข้อความเพิ่มเติม (ถ้ามี)', r.note, "certSet('note',this.value)")+inp('วัตถุประสงค์ท้ายหนังสือ (เว้นว่าง = ค่ามาตรฐาน)', r.purpose, "certSet('purpose',this.value)", 'placeholder="'+attr(C.KINDS[r.kind].purpose)+'"')+'</div></div>'
@@ -15447,8 +15456,9 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
                 + '<button class="btn-ghost btn-sm" style="margin-top:4px" onclick="certImgDel(\''+k+'\')">ลบรูป</button>'
                 : '<div class="ce-note">ยังไม่มีรูป — เว้นว่างไว้ให้'+(k==='stamp'?'ประทับตรา':'เซ็น')+'จริง</div>')
               + '<input type="file" accept="image/*" style="margin-top:6px" onchange="certImg(\''+k+'\',this)"></div>'; }).join('')+'</div>'
-        + '<div class="ce-note">รูปตรา/ลายเซ็นเก็บในฐานข้อมูล HR (เฉพาะผู้ที่ล็อกอิน HR เห็น) ไม่อยู่ในโค้ดสาธารณะ · แนะนำ PNG พื้นหลังโปร่งใส · ชื่อผู้ลงนามจำไว้ต่อบริษัท · เงินเดือนที่กรอกไม่ถูกบันทึกใน HR</div></div>'
-        + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-primary" onclick="certPrint()">🖨️ พิมพ์ / บันทึก PDF</button></div>';
+        + '<div class="ce-note">รูปตรา/ลายเซ็นเก็บในฐานข้อมูล HR (เฉพาะผู้ที่ล็อกอิน HR เห็น) ขึ้นเฉพาะฉบับที่อนุมัติแล้ว ไม่อยู่ในโค้ดสาธารณะ · แนะนำ PNG พื้นหลังโปร่งใส · ชื่อผู้ลงนามจำไว้ต่อบริษัท · เงินเดือนในเอกสารที่ส่งอนุมัติเก็บแยกไว้ ดูได้เฉพาะผู้มีสิทธิ์ดูเงินเดือน</div></div>'
+        + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-ghost" onclick="certPrint()">ดูตัวอย่างร่าง</button><button class="btn-primary" onclick="certSubmit()">ส่งให้ HR Manager อนุมัติ</button></div>';
+      if(r.rejectReason) h += '<div class="ce-note" style="color:#c53030">ถูกตีกลับ: '+esc(r.rejectReason)+'</div>';
     }
     document.body.insertAdjacentHTML('beforeend', h + '</div></div></div>');
   }
@@ -15462,8 +15472,8 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
   function render(){
     var c = ensureCard(); if(!c) return;
     c.innerHTML = '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">📄 หนังสือรับรอง <span class="small" style="font-weight:400">เงินเดือน · การทำงาน · การผ่านงาน</span></h2>'
-      + '<button class="btn-primary btn-sm" style="margin-left:auto" onclick="certNew()">+ ออกหนังสือรับรอง</button></div>'
-      + '<div class="sub">เลือกพนักงาน → ระบบใส่ชื่อ ตำแหน่ง วันเริ่มงาน และใช้หัว–ท้ายกระดาษของบริษัทที่พนักงานสังกัดให้เอง (CMN/CIL) · เงินเดือนกรอกตอนพิมพ์ ไม่เก็บใน HR</div>';
+      + '<button class="btn-primary btn-sm" style="margin-left:auto" onclick="certNew()">+ จัดทำหนังสือรับรอง</button></div>'
+      + '<div class="sub">เลือกพนักงาน → ระบบใส่ชื่อ ตำแหน่ง วันเริ่มงาน และใช้หัว–ท้ายกระดาษของบริษัทที่พนักงานสังกัดให้เอง (CMN/CIL) · HR จัดทำแล้วส่งให้ HR Manager อนุมัติ · เลขที่ออกตอนอนุมัติ</div>';
   }
   if(typeof TAB_RENDERERS!=='undefined' && TAB_RENDERERS['documents']){
     var prev = TAB_RENDERERS['documents'];
@@ -16271,6 +16281,6 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
 }
 </style>
 <script src="/shared/emp-search.js"></script>
-<script src="/shared/work-cert.js"></script>
+<script src="/shared/cert-register.js"></script>
 </body>
 </html>
