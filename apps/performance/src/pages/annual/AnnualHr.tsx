@@ -70,7 +70,7 @@ export default function AnnualHr() {
     } catch (e) { toast(msgOf(e), "crit"); return false; }
   }, [api, load, setOv, toast]);
 
-  const ctx: HrCtx | null = useMemo(() => (ov ? { api, ov, dir, attSrc, autoAtt, results, toast, updatePerson, reload: load, setOv } : null), [api, ov, dir, attSrc, autoAtt, results, toast, updatePerson, load, setOv]);
+  const ctx: HrCtx | null = useMemo(() => (ov && ovAll ? { api, ov, allPeople: ovAll.people, dir, attSrc, autoAtt, results, toast, updatePerson, reload: load, setOv } : null), [api, ov, ovAll, dir, attSrc, autoAtt, results, toast, updatePerson, load, setOv]);
 
   const header = <PageHeader icon={<Award size={22} />} title="ประเมินผลประจำปี" subtitle={ov ? `รอบปี ${ov.year} · พิจารณาโบนัสและปรับเงินเดือน${company ? ` · เฉพาะบริษัท ${company}` : ""}` : "ผู้ประเมิน · สถิติ/วินัย · เกรด · โบนัส · ปรับเงินเดือน"} />;
 

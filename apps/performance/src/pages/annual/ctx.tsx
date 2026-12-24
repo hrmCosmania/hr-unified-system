@@ -6,6 +6,8 @@ import type { AttendanceSource, DirEmployee, HrApi, HrOverview, HrPerson, Person
 export interface HrCtx {
   api: HrApi;
   ov: HrOverview;
+  /** ทุกคนในรอบทั้ง 2 บริษัท (ov ถูกกรองตามบริษัทที่เลือกไว้) — ใช้กับงานที่มีผลทั้งรอบ */
+  allPeople: HrPerson[];
   dir: DirEmployee[];
   attSrc: AttendanceSource | null;           // null = ยังโหลดไม่เสร็จ
   autoAtt: Record<string, AttCounts>;

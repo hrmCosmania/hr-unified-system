@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, CircleCheck, Download, Eraser, Lock, Save, TriangleExclamationPoint, Users } from "lucide-react";
 import { Button, Card, CardTitle, Modal, Progress, Stat, Stepper } from "../../components/ui";
-import { PHASES, inRound, isOut, isResigned, overallStatus, type HrApi, type HrSettings, type ImportResult } from "../../lib/annualHr";
+import { PHASES, inRound, isOut, isResigned, overallStatus, type HrApi, type HrPerson, type HrSettings, type ImportResult } from "../../lib/annualHr";
 import { fmtDate } from "../appraisal/helpers";
 import { useHr } from "./ctx";
 
@@ -45,12 +45,17 @@ function ImportCard({ api, toast, reload, hasData }: { api: HrApi; toast: (t: st
 
 /** ล้างคะแนนทั้งรอบ (หลังทดสอบระบบ) — ต้องพิมพ์คำยืนยัน */
 function ResetAllCard() {
-  const { api, ov, toast, reload } = useHr();
+  const { api, ov, allPeople, toast, reload } = useHr();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const WORD = "ล้างคะแนน";
-  const touched = ov.people.reduce((n, p) => n + p.forms.filter((f) => f.status !== "none" || f.updated_at).length, 0);
+  // api.resetForms() ล้างทุกฉบับในรอบทั้ง 2 บริษัท จึงต้องนับจาก allPeople ไม่ใช่ ov.people ที่กรองบริษัทไว้
+  const filledOf = (people: HrPerson[]) => people.reduce((n, p) => n + p.forms.filter((f) => f.status !== "none" || f.updated_at).length, 0);
+  const touched = filledOf(allPeople);
+  const cmn = filledOf(allPeople.filter((p) => p.info.company?.trim().toUpperCase() === "CMN"));
+  const cil = filledOf(allPeople.filter((p) => p.info.company?.trim().toUpperCase() === "CIL"));
+  const split = `CMN ${cmn} · CIL ${cil}${touched > cmn + cil ? ` · ไม่ระบุบริษัท ${touched - cmn - cil}` : ""}`;
   const locked = ov.settings.phase === 4;
   const close = () => { if (!busy) { setOpen(false); setText(""); } };
   const run = async () => {
@@ -61,15 +66,15 @@ function ResetAllCard() {
   };
   return (
     <Card className="p-5">
-      <CardTitle icon={<Eraser size={18} className="text-crit" />}>ล้างคะแนนทั้งรอบ</CardTitle>
-      <p className="text-sm text-ink-2">ใช้หลังทดสอบระบบ: แบบประเมินทุกฉบับที่มีการกรอก/ส่งแล้ว กลับเป็นแบบเปล่า สถานะ “ยังไม่เริ่ม” · ไม่แตะผู้ประเมินที่มอบหมาย น้ำหนัก ตัวเลือกรายคน สถิติ วินัย และตั้งค่ารอบ · ล้างทีละคนได้ที่แท็บ ผู้ประเมิน › ตัวเลือก</p>
+      <CardTitle icon={<Eraser size={18} className="text-crit" />}>ล้างคะแนนทั้งรอบ (ทั้ง CMN และ CIL)</CardTitle>
+      <p className="text-sm text-ink-2">ใช้หลังทดสอบระบบ: แบบประเมินทุกฉบับ<b>ของทั้ง 2 บริษัท (CMN และ CIL)</b> ที่มีการกรอก/ส่งแล้ว กลับเป็นแบบเปล่า สถานะ “ยังไม่เริ่ม” (มีผลแม้ตอนนี้จะเลือกดูบริษัทเดียว) · ไม่แตะผู้ประเมินที่มอบหมาย น้ำหนัก ตัวเลือกรายคน สถิติ วินัย และตั้งค่ารอบ · ล้างทีละคนได้ที่แท็บ ผู้ประเมิน › ตัวเลือก</p>
       <div className="mt-3 flex items-center gap-3">
         <Button variant="danger" disabled={busy || locked || touched === 0} onClick={() => setOpen(true)}><Eraser size={15} />ล้างคะแนนทั้งรอบ…</Button>
-        <span className="text-[13px] text-ink-3">{locked ? "รอบนี้ประกาศผลแล้ว — เปลี่ยนขั้นตอนกลับก่อน" : touched ? `มีแบบที่กรอกแล้ว ${touched} ฉบับ` : "ยังไม่มีแบบที่กรอก"}</span>
+        <span className="text-[13px] text-ink-3">{locked ? "รอบนี้ประกาศผลแล้ว — เปลี่ยนขั้นตอนกลับก่อน" : touched ? `ทั้ง 2 บริษัทมีแบบที่กรอกแล้ว ${touched} ฉบับ (${split})` : "ยังไม่มีแบบที่กรอกทั้ง CMN และ CIL"}</span>
       </div>
-      <Modal open={open} onClose={close} title="ล้างคะแนนทั้งรอบ?"
+      <Modal open={open} onClose={close} title="ล้างคะแนนทั้ง CMN และ CIL?"
         footer={<><Button variant="secondary" disabled={busy} onClick={close}>ยกเลิก</Button><Button variant="danger" disabled={busy || text.trim() !== WORD} onClick={run}><Eraser size={15} />{busy ? "กำลังล้าง…" : "ล้างคะแนน"}</Button></>}>
-        <p className="text-sm text-ink-2 flex gap-2"><TriangleExclamationPoint size={16} className="text-crit shrink-0 mt-0.5" /><span>คะแนนและความเห็นใน <b>{touched} ฉบับ</b> จะถูกลบ ผู้ประเมินต้องกรอกใหม่ทั้งหมด (ระบบเก็บฉบับเดิมไว้ในประวัติ กู้คืนได้ถ้าจำเป็น)</span></p>
+        <p className="text-sm text-ink-2 flex gap-2"><TriangleExclamationPoint size={16} className="text-crit shrink-0 mt-0.5" /><span>คะแนนและความเห็นของ<b>ทั้ง 2 บริษัท (CMN และ CIL)</b> รวม <b>{touched} ฉบับ</b> ({split}) จะถูกลบ ผู้ประเมินต้องกรอกใหม่ทั้งหมด (ระบบเก็บฉบับเดิมไว้ในประวัติ กู้คืนได้ถ้าจำเป็น)</span></p>
         <label className="block mt-3"><span className="label">พิมพ์คำว่า “{WORD}” เพื่อยืนยัน</span>
           <input className="input" value={text} onChange={(e) => setText(e.target.value)} disabled={busy} autoFocus /></label>
       </Modal>
