@@ -143,6 +143,22 @@ if (fs.existsSync('shared/cert-print.js')) {
   } catch (e) { bad('shared/cert-print.js: ' + e.message); }
 }
 
+/* ---------- 1e) แบบฟอร์มตามทะเบียน (shared/fm-forms.js) ---------- */
+if (fs.existsSync('shared/fm-forms.js')) {
+  try {
+    const M = require(path.resolve('shared/fm-forms.js'));
+    const bad1 = Object.keys(M.FORMS).filter(code => {
+      const F = M.FORMS[code], empty = M.page(code, { rows: [] }, 'CMN', '');
+      const data = { rows: [{}] };
+      F.fields.forEach(f => { data[f.k] = f.t === 'checks' ? [] : f.t === 'date' ? '2026-12-24' : 'x<b>'; });
+      if (F.table) F.table.cols.forEach(c => { data.rows[0][c[0]] = '<i>'; });
+      const full = M.page(code, data, 'CIL', '');
+      return !(empty.includes('>' + code) || empty.includes(code.replace(/-/g, '–'))) || empty.includes('undefined') || full.includes('undefined') || full.includes('x<b>') || full.includes('<i></td>') || (code !== 'FM-HR-0006' && !full.includes('logo-CIL'));
+    });
+    bad1.length ? bad('แบบฟอร์มตามทะเบียน: หน้าพิมพ์ผิด ' + bad1.join(', ')) : ok('แบบฟอร์มตามทะเบียน: หน้าพิมพ์ครบ ' + Object.keys(M.FORMS).length + ' แบบ (แบบเปล่า/กรอกแล้ว)');
+  } catch (e) { bad('shared/fm-forms.js: ' + e.message); }
+}
+
 /* ---------- 2) top-level TAB_RENDERERS.x = fn must point at something that already exists ---------- */
 const main = scriptsByFile['index.html'] || [];
 const declared = main.map((s) => {
