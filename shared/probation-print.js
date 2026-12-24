@@ -110,7 +110,7 @@
     + '.sig{width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-size:10pt}.sig td{padding:2mm 1mm;vertical-align:top}.sig .line{margin-top:6mm}';
 
   function page(p, base){
-    var name = 'Probation_Evaluation_' + (p && p.emp_name || 'Employee');
+    var name = ['แบบประเมินทดลองงาน', p && p.emp_id, p && p.emp_name, p && p.eval_date].filter(Boolean).join('_');
     return '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + E(name.replace(/[\\/:*?"<>|]/g, '_')) + '</title>'
       + '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet"><style>' + CSS + '</style></head><body>' + body(p, base) + '</body></html>';
   }

@@ -118,7 +118,7 @@
       var co = { lh: (base || '') + '/doc-assets/letterhead-' + (k === 'continuity' ? r.toCo : r.fromCo) + '.png' };
       return '<div class="doc"' + (i ? ' style="break-before:page"' : '') + '>' + body(r, k, co) + '</div>';
     }).join('');
-    return '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + E((kinds.length > 1 ? 'เอกสารโอนย้าย' : TITLES[kinds[0]] || 'เอกสารโอนย้าย') + ' ' + (r.empCode || '')) + '</title>'
+    return '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + E((kinds.length > 1 ? 'เอกสารโอนย้าย' : TITLES[kinds[0]] || 'เอกสารโอนย้าย') + '_' + [r.empCode, r.empName].filter(Boolean).join('_')) + '</title>'
       + '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet"><style>' + CSS + '</style></head><body>' + bodies + '</body></html>';
   }
   function print(r, kinds) {

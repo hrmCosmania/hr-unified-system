@@ -155,6 +155,7 @@
       );
       el.querySelector('[data-act="csv"]').addEventListener('click', () => UI.exportCSV(`time-report-${s6.view}_${pk}.csv`, csvCols, t._rows));
       el.querySelector('[data-act="print"]').addEventListener('click', () => {
+        if (window.HRPdf) window.HRPdf.next(window.HRPdf.name('รายงานเวลาทำงาน', pk));
         t.o.pageSize = 100000;
         t.render();
         window.print();
@@ -302,6 +303,7 @@
       ];
       el.querySelector('[data-act="csv"]').addEventListener('click', () => UI.exportCSV(`incomplete-time_${pk}.csv`, csv, t._rows));
       el.querySelector('[data-act="print"]').addEventListener('click', () => {
+        if (window.HRPdf) window.HRPdf.next(window.HRPdf.name('เวลาทำงานไม่ครบ', pk));
         t.o.pageSize = 100000;
         t.render();
         window.print();

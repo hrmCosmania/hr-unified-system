@@ -406,7 +406,7 @@
 
   function page(code, d, co, base){
     var F0 = FORMS[code], c = co === 'CIL' ? 'CIL' : 'CMN';
-    return '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + E(code + ' ' + F0.title) + '</title>'
+    return '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + E([code, F0.title, d && d.code, d && (d.name || d.dept || d.year)].filter(Boolean).join('_').replace(/\//g, '-')) + '</title>'
       + '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet"><style>' + css(F0.landscape) + '</style></head><body><div class="page">'
       + F0.page(d || {}, c, base) + '</div></body></html>';
   }

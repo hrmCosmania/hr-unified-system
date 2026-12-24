@@ -246,13 +246,13 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
         Object.assign(old, { fromDoc:f.fromDoc||old.fromDoc||'', empCode:f.empCode, empName:f.empName, company:f.company, snap:snap, updatedAt:new Date().toISOString(), updatedBy:by });
         if(old.status==='ลงนามแล้ว'){ old.status='ร่าง'; delete old.signedAt; }
         editingId = null; persist(old); SAL[old.id] = f.salary;
-        printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
+        printDoc([KINDS[kind].label, f.empCode, f.empName].filter(Boolean).join('_'), build(kind,f));
         closeModal(); render(); toast('บันทึกการแก้ไขแล้ว'); return;
       }
       var rec = { id:uid('ctd_'), empCode:f.empCode, empName:f.empName, company:f.company, kind:kind, createdAt:new Date().toISOString(), by:by, status:'ร่าง', files:[],
         fromDoc:f.fromDoc||'', snap:snap };
       DOCS.push(rec); persist(rec); SAL[rec.id] = f.salary;
-      printDoc(KINDS[kind].label+' - '+f.empName, build(kind,f));
+      printDoc([KINDS[kind].label, f.empCode, f.empName].filter(Boolean).join('_'), build(kind,f));
       closeModal(); render(); toast('สร้างเอกสารแล้ว');
     });
   };
@@ -343,7 +343,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     var f = Object.assign({ company:d.company, empCode:d.empCode, empName:d.empName, address:'', salary:'' }, d.snap||{});
     if(!f.idNumber) f.idNumber = e.idNumber||''; if(!f.age) f.age = ageAt(e.birthDate, f.docDate);
     if(d.kind!=='nda') toast('พิมพ์ซ้ำ: เงินเดือนไม่ได้บันทึกไว้ จะเป็นช่องว่างให้เขียนเอง (หรือกด ✏️ แก้ไข เพื่อกรอก)');
-    printDoc(KINDS[d.kind].label+' - '+d.empName, build(d.kind,f));
+    printDoc([KINDS[d.kind].label, d.empCode, d.empName].filter(Boolean).join('_'), build(d.kind,f));
   };
   window.ctStatus = function(id,s){ var d=DOCS.find(function(x){return x.id===id;}); if(!d) return; d.status=s; if(s==='ลงนามแล้ว') d.signedAt=new Date().toISOString(); persist(d); render(); };
   window.ctDel = function(id){ if(!confirm('ลบรายการเอกสารนี้ใช่ไหม? (ไฟล์ที่แนบไว้จะถูกลบด้วย กู้คืนไม่ได้)')) return;

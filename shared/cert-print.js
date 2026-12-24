@@ -82,7 +82,7 @@
   /** r = {kind, company, empName, empCode, position, startDate, endDate, baseSalary, travel, extras[{label,amount}], docDate, note, purpose, no, signer{name,title}} — ตราบริษัท/ลายเซ็นเป็นภาพ (stampImg/signImg เป็น data URL + useStamp/useSign) ไม่มีภาพ = เว้นว่างให้ประทับ/เซ็นจริง */
   function page(r, base) {
     var co = { lh: (base || '') + '/doc-assets/letterhead-' + (CO[r.company] ? r.company : 'CIL') + '.png'};
-    return '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + E((KINDS[r.kind] || KINDS.salary).title + ' ' + (r.empCode || '')) + '</title>'
+    return '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + E([(KINDS[r.kind] || KINDS.salary).title, r.no, r.empCode, r.empName, r.docDate].filter(Boolean).join('_').replace(/\//g, '-')) + '</title>'
       + '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet"><style>' + CSS + '</style></head><body><div class="doc">' + body(r, co) + '</div></body></html>';
   }
   function print(r) {
