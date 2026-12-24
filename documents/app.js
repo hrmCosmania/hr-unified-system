@@ -140,18 +140,61 @@
       + '<a href="' + OLD + '">เริ่มจัดทำเอกสาร →</a></section>';
   }
 
-  function center() {
+  /* ศูนย์รวมเอกสาร = รายการด้านซ้าย + รายละเอียด/ตัวอย่างด้านขวา (จอแคบ: กดรายการแล้วสลับไปหน้ารายละเอียด) */
+  function idOf(t) { return t.k || t.code || t.name; }
+  function co() { return (window.HRUCompany && window.HRUCompany.get()) || 'CMN'; }
+  function formOf(t) { return t.fm && window.HRFmDocs && window.HRFmDocs.FORMS[t.fm]; }
+  function ofType(t) { return rows().filter(function (r) { return r.doc_type === t.k; }); }
+  function shownTypes() {
     var k = S.q.trim().toLowerCase();
-    var list = TYPES.filter(function (t) { return (!S.cat || t.cat === S.cat) && (!k || (t.name + ' ' + (t.code || '') + ' ' + t.cat).toLowerCase().indexOf(k) >= 0); });
-    var chip = function (v, label) { return '<button data-cat="' + v + '" class="' + (S.cat === v ? 'on' : '') + '">' + label + '</button>'; };
-    return '<section class="hero"><div><h1>ศูนย์รวมเอกสาร</h1><p>ค้นหา จัดการ และติดตามเอกสารได้ในที่เดียว</p></div></section>'
-      + '<div class="tabs" style="margin-top:14px">' + chip('', 'ทั้งหมด') + CATS.map(function (c) { return chip(c, c); }).join('') + '</div>'
-      + (list.length ? '<div class="grid types">' + list.map(function (t) {
-        var n = t.register ? rows().filter(function (r) { return r.doc_type === t.k; }).length : null;
-        return '<a class="card type" href="' + OLD + '"' + (t.fm ? ' data-fm="' + t.fm + '"' : '') + '><span class="ic lg c-' + t.c + '">' + icon(t.ic) + '</span><b>' + E(t.name) + '</b><small>'
-          + E(n === null ? (t.code || t.cat) + (t.fm ? ' · กดเพื่อกรอก / พิมพ์' : ' · ยังทำที่หน้าเดิม') : 'ในทะเบียน ' + n + ' ฉบับ') + '</small></a>';
-      }).join('') + '</div>' : '<div class="card empty">ไม่พบแบบเอกสารที่ค้นหา</div>');
+    return TYPES.filter(function (t) { return (!S.cat || t.cat === S.cat) && (!k || (t.name + ' ' + (t.code || '') + ' ' + t.cat).toLowerCase().indexOf(k) >= 0); });
   }
+  function detail(t) {
+    var f = formOf(t), mine = t.register ? ofType(t) : [];
+    var btn = function (cls, label, attr) { return '<a class="btn ' + cls + '" ' + attr + '>' + label + '</a>'; };
+    var head = '<button class="ld-back" data-back="1">← กลับรายการ</button><div class="ld-head"><span class="ic c-' + t.c + '">' + icon(t.ic) + '</span><div><h2>' + E(t.name) + '</h2><small>' + E((t.code ? t.code + ' · ' : '') + t.cat) + '</small></div></div>';
+    if (f) {
+      return head + '<div class="ld-act">' + btn('main', 'กรอกและพิมพ์', 'href="' + OLD + '" data-fm="' + t.fm + '"') + btn('', 'พิมพ์แบบเปล่า', 'href="#" data-blank="' + t.fm + '"') + '</div>'
+        + '<small class="hint">ตัวอย่างแบบเปล่า · หัวกระดาษ ' + co() + '</small><div class="prev"><div class="fit"><iframe id="prev" title="ตัวอย่างแบบฟอร์ม" data-land="' + (f.landscape ? 1 : '') + '"></iframe></div></div>';
+    }
+    if (t.register) {
+      return head + '<div class="ld-act">' + btn('main', 'จัดทำหนังสือ', 'href="' + OLD + '"') + '</div>'
+        + '<p class="hint">ฝ่ายบุคคลจัดทำ → HR Manager อนุมัติ → ออกเลขที่เอกสาร</p>'
+        + '<div class="nums">' + [['ทั้งหมด', mine.length], ['รออนุมัติ', mine.filter(function (r) { return r.status === 'pending'; }).length], ['อนุมัติแล้ว', mine.filter(function (r) { return r.status === 'approved'; }).length]].map(function (x) { return '<div><b>' + x[1] + '</b>' + x[0] + '</div>'; }).join('') + '</div>'
+        + table(mine.slice(0, 8), 'ยังไม่มีเอกสารประเภทนี้ในทะเบียน');
+    }
+    return head + '<div class="ld-act">' + btn('main', 'เปิดหน้าทำเอกสาร', 'href="' + OLD + '"') + '</div><p class="hint">แบบฟอร์มนี้ยังจัดทำที่หน้าเดิม ยังไม่มีตัวอย่างให้ดูที่หน้านี้</p>';
+  }
+  function center() {
+    var list = shownTypes();
+    var sel = list.filter(function (t) { return idOf(t) === S.sel; })[0] || list[0];
+    var chip = function (v, label) { return '<button data-cat="' + v + '" class="' + (S.cat === v ? 'on' : '') + '">' + label + '</button>'; };
+    var items = CATS.map(function (c) {
+      var group = list.filter(function (t) { return t.cat === c; });
+      return group.length ? '<h3>' + c + '</h3>' + group.map(function (t) {
+        return '<button data-sel="' + E(idOf(t)) + '" class="' + (t === sel ? 'on' : '') + '"><span class="ic sm c-' + t.c + '">' + icon(t.ic) + '</span><span><b>' + E(t.name) + '</b><small>'
+          + E(t.register ? 'ในทะเบียน ' + ofType(t).length + ' ฉบับ' : (t.code || 'ทำที่หน้าเดิม')) + '</small></span></button>';
+      }).join('') : '';
+    }).join('');
+    return '<div class="ld-title"><h1>ศูนย์รวมเอกสาร</h1><div class="tabs">' + chip('', 'ทั้งหมด') + CATS.map(function (c) { return chip(c, c); }).join('') + '</div></div>'
+      + (sel ? '<div class="ld' + (S.open ? ' show' : '') + '"><nav class="card ld-list" id="ldList" aria-label="รายการแบบเอกสาร">' + items + '</nav><section class="card ld-detail">' + detail(sel) + '</section></div>'
+        : '<div class="card empty">ไม่พบแบบเอกสารที่ค้นหา</div>');
+  }
+  /* ตัวอย่างแบบฟอร์ม: วาดใน iframe ขนาดกระดาษจริงแล้วย่อให้พอดีช่อง */
+  function fit() {
+    var f = $('prev'); if (!f || !f.contentDocument || !f.contentDocument.body || !f.clientWidth) return;
+    var box = f.parentNode, w = f.dataset.land ? 1123 : 794, k = Math.min(1, box.parentNode.clientWidth / w);
+    f.style.width = w + 'px'; f.style.transform = 'scale(' + k + ')';
+    var h = f.contentDocument.querySelector('.page').offsetHeight;
+    f.style.height = h + 'px'; box.style.width = w * k + 'px'; box.style.height = h * k + 'px';
+  }
+  function preview() {
+    var f = $('prev'); if (!f) return;
+    var code = document.querySelector('[data-blank]').dataset.blank;
+    f.onload = fit;
+    f.srcdoc = window.HRFmDocs.page(code, { rows: [] }, co(), location.origin).replace('</head>', '<style>body{background:#fff}.page{margin:0;width:100%}</style></head>');
+  }
+  window.addEventListener('resize', fit);
 
   function listView(title, list, empty, tabs) {
     return '<section class="card"><h2>' + E(title) + '</h2>' + (tabs ? statusTabs() : '') + table(list, empty) + '</section>';
@@ -165,24 +208,31 @@
     }).join('');
     $('user').innerHTML = S.email ? '<span class="av">' + E(S.email.charAt(0).toUpperCase()) + '</span><span><b>' + E(S.email.split('@')[0]) + '</b><small>' + (S.me.approver ? 'ผู้อนุมัติเอกสาร' : 'ฝ่ายบุคคล') + '</small></span>' : '';
     $('bell').innerHTML = icon('bell') + (pending ? '<i>' + pending + '</i>' : '');
+    var top = $('ldList') ? $('ldList').scrollTop : 0;
     $('view').innerHTML = S.view === 'center' ? center()
       : S.view === 'approvals' ? listView('เอกสารรออนุมัติ', filtered('pending'), 'ไม่มีเอกสารรออนุมัติ')
       : S.view === 'register' ? listView('ทะเบียนเอกสาร', filtered(S.tab), 'ยังไม่มีเอกสารในทะเบียน', true)
       : home();
+    if ($('ldList')) $('ldList').scrollTop = top;
+    preview();
   }
   function notice(html) { $('notice').innerHTML = html ? '<div class="notice">' + html + '</div>' : ''; }
 
   document.addEventListener('click', function (ev) {
     var f = ev.target.closest('[data-fm]');
     if (f) { try { sessionStorage.setItem('hru_open_fm', f.dataset.fm); } catch (e) {} return; }
-    var t = ev.target.closest('[data-go],[data-tab],[data-cat]'); if (!t) return;
+    var b = ev.target.closest('[data-blank]');
+    if (b) { ev.preventDefault(); if (!window.HRFmDocs.print(b.dataset.blank, { rows: [] }, co())) alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต pop-up ของเว็บนี้'); return; }
+    var t = ev.target.closest('[data-go],[data-tab],[data-cat],[data-sel],[data-back]'); if (!t) return;
     ev.preventDefault();
-    if (t.dataset.go) { S.view = t.dataset.go; S.tab = ''; }
+    if (t.dataset.sel) { S.sel = t.dataset.sel; S.open = true; paint(); if (window.innerWidth <= 900) window.scrollTo(0, 0); return; }
+    if (t.dataset.back) { S.open = false; }
+    else if (t.dataset.go) { S.view = t.dataset.go; S.tab = ''; S.open = false; }
     else if (t.dataset.tab !== undefined) S.tab = t.dataset.tab;
-    else S.cat = t.dataset.cat;
+    else { S.cat = t.dataset.cat; S.open = false; }
     paint();
   });
-  $('q').addEventListener('input', function (ev) { S.q = ev.target.value; paint(); });
+  $('q').addEventListener('input', function (ev) { S.q = ev.target.value; S.open = false; if (S.q) S.view = 'center'; paint(); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-icon]'), function (el) { el.innerHTML = icon(el.dataset.icon); });
   window.addEventListener('hru-company-change', paint);
   if (window.HRUCompany) window.HRUCompany.mount($('company'));
