@@ -4,7 +4,10 @@
 (function () {
   'use strict';
   var sb = null, forms = [], saved = {};
-  window.DB = { employees: [], settings: { certSigners: {}, certAssets: {} } };
+  window.DB = { employees: [], settings: { certSigners: {}, certAssets: {}, docTemplates: {} } };
+  window.DB_KEY = 'hr_documents_app'; // contract-docs.js: ไม่มีเอกสารค้างในเครื่องให้ย้าย
+  window.uid = function (p) { return (p || '') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
+  window.HRContractExternal = true;
   window.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   window.v4EscapeAttr = window.escapeHtml;
   window.toast = function (m) { window.alert(m); };
@@ -41,9 +44,10 @@
   window.HRDocData = {
     load: function (client) {
       sb = client; window.supabaseClient = client;
-      var emp = sb.from('hr_db').select('employees:data->employees').eq('id', 'main').then(check).then(function (rows) {
+      var emp = sb.from('hr_db').select('employees:data->employees,tpl:data->settings->docTemplates').eq('id', 'main').then(check).then(function (rows) {
         if (!rows || !rows[0]) throw new Error('บัญชีนี้ไม่มีสิทธิ์อ่านฐานข้อมูลพนักงาน');
         DB.employees = rows[0].employees || [];
+        DB.settings.docTemplates = rows[0].tpl || {}; // แม่แบบสัญญาที่แก้ไว้ในแอปหลัก (อ่านอย่างเดียว)
       });
       var fm = sb.from('hr_fm_docs').select('doc').is('deleted_at', null).order('created_at').limit(2000).then(check).then(function (rows) { forms = rows.map(function (r) { return r.doc; }); });
       var set = sb.from('hr_doc_settings').select('company,data').then(check).then(function (rows) {
@@ -60,9 +64,9 @@
     demo: function () {
       DB.employees = [{ empCode: 'DEMO1', fullName: 'พนักงาน ตัวอย่างหนึ่ง', company: 'CMN', position: 'เจ้าหน้าที่', department: 'บัญชี', startDate: '2023-03-01' },
         { empCode: 'DEMO2', fullName: 'พนักงาน ตัวอย่างสอง', company: 'CMN', position: 'หัวหน้างาน', department: 'บัญชี', startDate: '2021-01-04' }];
-      var chain = { select: function () { return chain; }, order: function () { return chain; }, limit: function () { return chain; }, eq: function () { return chain; },
+      var chain = { is: function () { return chain; }, upsert: function () { return chain; }, update: function () { return chain; }, select: function () { return chain; }, order: function () { return chain; }, limit: function () { return chain; }, eq: function () { return chain; },
         then: function (ok, no) { return Promise.resolve({ data: [] }).then(ok, no); } };
-      window.supabaseClient = { from: function () { return chain; }, rpc: function () { return Promise.resolve({ data: { approver: true, admin: false, approvers: ['demo@example.test'] } }); } };
+      window.supabaseClient = { auth: { getSession: function () { return Promise.resolve({ data: {} }); } }, from: function () { return chain; }, rpc: function () { return Promise.resolve({ data: { approver: true, admin: false, approvers: ['demo@example.test'] } }); } };
     }
   };
 })();

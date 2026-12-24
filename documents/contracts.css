@@ -1,0 +1,17 @@
+/* หน้าสัญญาจ้าง & NDA (/shared/contract-docs.js) */
+#contractsPanel .ct-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+#contractsPanel .ct-kind{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--v4-border,#e2e8f3);border-radius:16px;padding:16px;background:#fff;cursor:pointer;transition:transform .2s,box-shadow .2s;text-align:left;font-family:inherit;color:inherit}
+#contractsPanel .ct-kind:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.10)}
+#contractsPanel .ct-kind .ic{font-size:28px}#contractsPanel .ct-kind b{display:block;margin:6px 0 2px;font-size:15px}#contractsPanel .ct-kind span{font-size:12.5px;color:#6c6c70}
+#contractsPanel .ct-warn{background:rgba(255,149,0,.12);border:1px solid rgba(255,149,0,.35);color:#8a4b00;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px}
+.ct-modal .ct-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.ct-modal .ct-form .full{grid-column:1/-1}
+.ct-modal .ct-form label{display:block;font-size:12.5px;margin-bottom:3px;color:#6c6c70}
+.ct-modal .ct-form input,.ct-modal .ct-form select,.ct-modal .ct-form textarea{width:100%;box-sizing:border-box}
+.ct-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
+.ct-modal{background:#fff;border-radius:20px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)}
+@media(max-width:700px){#contractsPanel .ct-grid,.ct-modal .ct-form{grid-template-columns:1fr}}
+.ct-modal .ct-warn{background:#fff3e0;border:1px solid #ffd59a;color:#8a4b00;border-radius:12px;padding:10px 14px;font-size:13px}
+.ct-modal input,.ct-modal select,.ct-modal textarea{font:inherit;font-size:13.5px;border:1px solid #cfdcec;border-radius:9px;padding:7px 9px}
+#contractsPanel .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#contractsPanel .card{margin-bottom:14px}#contractsPanel .table-wrap{overflow:auto}#contractsPanel a.btn-ghost{text-decoration:none}
+#contractsPanel .sub{color:var(--mute);font-size:13px;margin-top:6px}

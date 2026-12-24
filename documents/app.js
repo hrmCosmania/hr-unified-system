@@ -1,6 +1,6 @@
 /* ระบบเอกสาร HR+ (ต้นแบบ) — หน้าหลักและศูนย์รวมเอกสาร อ่านอย่างเดียว
    ข้อมูล = ทะเบียน hr_documents (supabase/migrations/20261224000200_hr_documents.sql) · บัญชีเดียวกับระบบ HR
-   หนังสือรับรองและแบบฟอร์ม FM-HR ทำจบในหน้านี้ (documents/data.js) · สัญญาจ้าง/แจ้งเปลี่ยนสถานะ/อื่นๆ ยังอยู่ /#app=docs · ?demo=1 = ข้อมูลตัวอย่าง ไม่แตะฐานข้อมูล */
+   หนังสือรับรองและแบบฟอร์ม FM-HR ทำจบในหน้านี้ (documents/data.js) · สัญญาจ้าง & NDA ใช้ /shared/contract-docs.js · แจ้งเปลี่ยนสถานะ/อื่นๆ ยังอยู่ /#app=docs · ?demo=1 = ข้อมูลตัวอย่าง ไม่แตะฐานข้อมูล */
 (function () {
   'use strict';
   var OLD = '/#app=docs';
@@ -26,7 +26,7 @@
     { k: 'cert_salary', name: 'หนังสือรับรองเงินเดือน', cat: 'หนังสือรับรอง', ic: 'docs', c: 'violet', register: true },
     { k: 'cert_work', name: 'หนังสือรับรองการทำงาน', cat: 'หนังสือรับรอง', ic: 'docs', c: 'blue', register: true },
     { k: 'cert_pass', name: 'หนังสือรับรองการผ่านงาน', cat: 'หนังสือรับรอง', ic: 'docs', c: 'teal', register: true },
-    { name: 'สัญญาจ้าง & NDA', cat: 'จ้างงาน', ic: 'pen', c: 'green' },
+    { name: 'สัญญาจ้าง & NDA', view: 'contracts', cat: 'จ้างงาน', ic: 'pen', c: 'green' },
     { name: 'ขออัตรากำลัง', code: 'FM-HR-0006', fm: 'FM-HR-0006', cat: 'จ้างงาน', ic: 'user', c: 'blue' },
     { name: 'แจ้งเปลี่ยนแปลงสถานะพนักงาน', code: 'FM-HR 015', cat: 'ปรับสถานะ', ic: 'move', c: 'orange' },
     { name: 'สอบสวนข้อเท็จจริง', code: 'FM-HR 016', cat: 'วินัย', ic: 'search', c: 'orange' },
@@ -122,9 +122,9 @@
 
   function home() {
     var s = stats(), n = s.now;
-    var quick = [['หนังสือรับรอง', 'เงินเดือน · การทำงาน', 'Certificate', 'docs', 'blue', 'cert_salary'], ['สัญญาจ้าง & NDA', 'จ้างงาน / บรรจุ', 'Employment', 'pen', 'green'],
+    var quick = [['หนังสือรับรอง', 'เงินเดือน · การทำงาน', 'Certificate', 'docs', 'blue', 'cert_salary'], ['สัญญาจ้าง & NDA', 'จ้างงาน / บรรจุ', 'Employment', 'pen', 'green', 'contracts'],
       ['เปลี่ยนสถานะ', 'โยกย้าย / ปรับตำแหน่ง', 'FM-HR 015', 'move', 'violet'], ['หนังสือเตือน', 'วินัยพนักงาน', 'FM-HR-0027', 'warn', 'orange', 'FM-HR-0027']];
-    var go = function (key) { return key ? 'href="#" data-pick="' + key + '"' : 'href="' + OLD + '"'; };
+    var go = function (key) { return key === 'contracts' ? 'href="#" data-go="contracts"' : key ? 'href="#" data-pick="' + key + '"' : 'href="' + OLD + '"'; };
     var stat = [[n.total, 'เอกสารทั้งหมด', 'total', 'docs', 'blue'], [n.pct === null ? '-' : Math.round(n.pct) + '%', 'อนุมัติแล้ว', 'pct', 'check', 'green'],
       [n.pending, 'รอการอนุมัติ', 'pending', 'clock', 'orange'], [n.avg === null ? '-' : n.avg.toFixed(1) + ' วัน', 'ระยะเวลาอนุมัติเฉลี่ย', 'avg', 'clock', 'violet']];
     var tile = function (attr, ic, c, a, b, sub) { return '<a class="card tile" ' + attr + '><span class="ic c-' + c + '">' + icon(ic) + '</span><span class="tx"><b>' + a + '</b>' + b + '<small>' + sub + '<i>→</i></small></span></a>'; };
@@ -154,6 +154,9 @@
     var f = formOf(t), mine = t.register ? ofType(t) : [];
     var btn = function (cls, label, attr) { return '<a class="btn ' + cls + '" ' + attr + '>' + label + '</a>'; };
     var head = '<button class="ld-back" data-back="1">← กลับรายการ</button><div class="ld-head"><span class="ic c-' + t.c + '">' + icon(t.ic) + '</span><div><h2>' + E(t.name) + '</h2><small>' + E((t.code ? t.code + ' · ' : '') + t.cat) + '</small></div></div>';
+    if (t.view) {
+      return head + '<div class="ld-act">' + btn('main', 'จัดทำสัญญา', 'href="#" data-go="' + t.view + '"') + '</div><p class="hint">สัญญาจ้างพนักงานประจำ · มีกำหนดระยะเวลา · NDA — สร้าง พิมพ์ และแนบฉบับเซ็นได้ในหน้านี้</p>';
+    }
     if (f) {
       return head + '<div class="ld-act">' + btn('main', 'กรอกและพิมพ์', 'href="#" data-new="' + t.fm + '"') + btn('', 'พิมพ์แบบเปล่า', 'href="#" data-blank="' + t.fm + '"') + '</div>'
         + '<small class="hint">ตัวอย่างแบบเปล่า · หัวกระดาษ ' + co() + '</small><div class="prev"><div class="fit"><iframe id="prev" title="ตัวอย่างแบบฟอร์ม" data-land="' + (f.landscape ? 1 : '') + '"></iframe></div></div><div id="fmSaved"></div>';
@@ -172,7 +175,7 @@
       var group = list.filter(function (t) { return t.cat === c; });
       return group.length ? '<h3>' + c + '</h3>' + group.map(function (t) {
         return '<button data-sel="' + E(idOf(t)) + '" class="' + (t === sel ? 'on' : '') + '"><span class="ic sm c-' + t.c + '">' + icon(t.ic) + '</span><span><b>' + E(t.name) + '</b><small>'
-          + E(t.register ? 'ในทะเบียน ' + ofType(t).length + ' ฉบับ' : (t.code || 'ทำที่หน้าเดิม')) + '</small></span></button>';
+          + E(t.register ? 'ในทะเบียน ' + ofType(t).length + ' ฉบับ' : (t.code || (t.view ? 'สร้างในหน้านี้' : 'ทำที่หน้าเดิม'))) + '</small></span></button>';
       }).join('') : '';
     }).join('');
     return '<div class="ld-title"><h1>ศูนย์รวมเอกสาร</h1><div class="tabs">' + chip('', 'ทั้งหมด') + CATS.map(function (c) { return chip(c, c); }).join('') + '</div></div>'
@@ -211,9 +214,11 @@
     var top = $('ldList') ? $('ldList').scrollTop : 0;
     $('view').innerHTML = S.view === 'center' ? center()
       : S.view === 'approvals' ? listView('เอกสารรออนุมัติ', filtered('pending'), 'ไม่มีเอกสารรออนุมัติ')
+      : S.view === 'contracts' ? '<div id="contractsPanel"></div>'
       : S.view === 'register' ? listView('ทะเบียนเอกสาร', filtered(S.tab), 'ยังไม่มีเอกสารในทะเบียน', true)
       : home();
     if ($('ldList')) $('ldList').scrollTop = top;
+    if ($('contractsPanel')) { if (S.ready) window.renderContractsPanel(); else $('contractsPanel').innerHTML = '<div class="card empty">กำลังโหลด...</div>'; }
     preview();
     if ($('certCard') && window.HRCertReg) window.HRCertReg.mount();
     if ($('fmSaved') && window.HRFmReg) window.HRFmReg.paint($('fmSaved'), document.querySelector('[data-new]').dataset.new);
