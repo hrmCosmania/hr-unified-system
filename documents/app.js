@@ -27,14 +27,21 @@
     { k: 'cert_work', name: 'หนังสือรับรองการทำงาน', cat: 'หนังสือรับรอง', ic: 'docs', c: 'blue', register: true },
     { k: 'cert_pass', name: 'หนังสือรับรองการผ่านงาน', cat: 'หนังสือรับรอง', ic: 'docs', c: 'teal', register: true },
     { name: 'สัญญาจ้าง & NDA', cat: 'จ้างงาน', ic: 'pen', c: 'green' },
-    { name: 'ขออัตรากำลัง', code: 'FM-HR 005', cat: 'จ้างงาน', ic: 'user', c: 'blue' },
+    { name: 'ขออัตรากำลัง', code: 'FM-HR-0006', fm: 'FM-HR-0006', cat: 'จ้างงาน', ic: 'user', c: 'blue' },
     { name: 'แจ้งเปลี่ยนแปลงสถานะพนักงาน', code: 'FM-HR 015', cat: 'ปรับสถานะ', ic: 'move', c: 'orange' },
     { name: 'สอบสวนข้อเท็จจริง', code: 'FM-HR 016', cat: 'วินัย', ic: 'search', c: 'orange' },
-    { name: 'หนังสือเตือน', code: 'FM-HR 017', cat: 'วินัย', ic: 'warn', c: 'orange' },
-    { name: 'เบิก / คืนทรัพย์สิน', code: 'FM-HR 013', cat: 'อื่นๆ', ic: 'check', c: 'teal' },
-    { name: 'ใบส่งมอบงาน', code: 'FM-HR 019', cat: 'อื่นๆ', ic: 'list', c: 'green' },
+    { name: 'หนังสือเตือน', code: 'FM-HR-0027', fm: 'FM-HR-0027', cat: 'วินัย', ic: 'warn', c: 'orange' },
+    { name: 'เบิก / คืนทรัพย์สิน', code: 'FM-HR-0036', fm: 'FM-HR-0036', cat: 'อื่นๆ', ic: 'check', c: 'teal' },
+    { name: 'ใบส่งมอบงาน', code: 'FM-HR-0038', fm: 'FM-HR-0038', cat: 'ปรับสถานะ', ic: 'list', c: 'green' },
     { name: 'ขออนุมัติฝึกอบรม', code: 'FM-HR 026', cat: 'อื่นๆ', ic: 'list', c: 'violet' }
   ];
+  /* แบบฟอร์มตามทะเบียนที่เหลือ (แบบพิมพ์อยู่ใน /shared/fm-forms.js) */
+  [['0005', 'ปรับสถานะ', 'user', 'orange'], ['0009', 'จ้างงาน', 'check', 'green'], ['0030', 'จ้างงาน', 'chart', 'blue'], ['0031', 'จ้างงาน', 'chart', 'teal'],
+    ['0032', 'จ้างงาน', 'chart', 'violet'], ['0033', 'จ้างงาน', 'search', 'blue'], ['0035', 'อื่นๆ', 'list', 'teal'], ['0039', 'ปรับสถานะ', 'pen', 'orange'],
+    ['0042', 'อื่นๆ', 'pen', 'violet'], ['0043', 'อื่นๆ', 'list', 'green']].forEach(function (x) {
+    var code = 'FM-HR-' + x[0], f = window.HRFmDocs && window.HRFmDocs.FORMS[code];
+    if (f) TYPES.push({ name: f.title, code: code, fm: code, cat: x[1], ic: x[2], c: x[3] });
+  });
   var STATUS = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ตีกลับ', cancelled: 'ยกเลิก', void: 'ยกเลิกเลขที่' };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -116,18 +123,18 @@
   function home() {
     var s = stats(), n = s.now;
     var quick = [['หนังสือรับรอง', 'เงินเดือน · การทำงาน', 'Certificate', 'docs', 'blue'], ['สัญญาจ้าง & NDA', 'จ้างงาน / บรรจุ', 'Employment', 'pen', 'green'],
-      ['เปลี่ยนสถานะ', 'โยกย้าย / ปรับตำแหน่ง', 'FM-HR 015', 'move', 'violet'], ['หนังสือเตือน', 'วินัยพนักงาน', 'FM-HR 017', 'warn', 'orange']];
+      ['เปลี่ยนสถานะ', 'โยกย้าย / ปรับตำแหน่ง', 'FM-HR 015', 'move', 'violet'], ['หนังสือเตือน', 'วินัยพนักงาน', 'FM-HR-0027', 'warn', 'orange', 'FM-HR-0027']];
     var stat = [[n.total, 'เอกสารทั้งหมด', 'total', 'docs', 'blue'], [n.pct === null ? '-' : Math.round(n.pct) + '%', 'อนุมัติแล้ว', 'pct', 'check', 'green'],
       [n.pending, 'รอการอนุมัติ', 'pending', 'clock', 'orange'], [n.avg === null ? '-' : n.avg.toFixed(1) + ' วัน', 'ระยะเวลาอนุมัติเฉลี่ย', 'avg', 'clock', 'violet']];
     var tile = function (attr, ic, c, a, b, sub) { return '<a class="card tile" ' + attr + '><span class="ic c-' + c + '">' + icon(ic) + '</span><span class="tx"><b>' + a + '</b>' + b + '<small>' + sub + '<i>→</i></small></span></a>'; };
     return '<section class="hero"><div><h1>ระบบเอกสารอัตโนมัติสำหรับงาน HR</h1><p>ลดงานเอกสาร เพิ่มเวลาให้สิ่งที่สำคัญกว่า</p></div><em>Work Smarter<br>Grow Together</em></section>'
-      + '<div class="grid quick">' + quick.map(function (q) { return tile('href="' + OLD + '"', q[3], q[4], q[0], q[1], q[2]); }).join('')
+      + '<div class="grid quick">' + quick.map(function (q) { return tile('href="' + OLD + '"' + (q[5] ? ' data-fm="' + q[5] + '"' : ''), q[3], q[4], q[0], q[1], q[2]); }).join('')
       + tile('href="#center" data-go="center"', 'grid', 'teal', 'อื่นๆ อีกมาก', 'ศูนย์รวมเอกสาร', 'ดูทั้งหมด') + '</div>'
       + '<div class="grid stats">' + stat.map(function (x) { return '<div class="card stat c-' + x[4] + '-line"><span class="ic c-' + x[4] + '">' + icon(x[3]) + '</span><span class="v"><b>' + x[0] + '</b><span class="t">' + x[1] + '</span></span><span class="trend">' + delta(s, x[2]) + spark(s, x[2]) + '</span></div>'; }).join('') + '</div>'
       + '<div class="grid cols"><section class="card"><h2>' + icon('docs') + ' รายการเอกสารล่าสุด<button data-go="register">ดูทั้งหมด →</button></h2>' + statusTabs()
       + table(filtered(S.tab).slice(0, 6), 'ยังไม่มีเอกสารในทะเบียน') + '</section>'
       + '<div class="stack"><section class="card"><h2>' + icon('clock') + ' กิจกรรมล่าสุด</h2>' + activity() + '</section>'
-      + '<section class="card"><h2><span class="gold">' + icon('star') + '</span> แบบเอกสารที่ใช้บ่อย<button data-go="center">ดูทั้งหมด →</button></h2><div class="links">' + [0, 1, 7, 5].map(function (i) { return '<a href="' + OLD + '"><span class="c-' + TYPES[i].c + ' mini">' + icon('docs') + '</span>' + E(TYPES[i].name) + '<i>→</i></a>'; }).join('') + '</div></section></div></div>'
+      + '<section class="card"><h2><span class="gold">' + icon('star') + '</span> แบบเอกสารที่ใช้บ่อย<button data-go="center">ดูทั้งหมด →</button></h2><div class="links">' + [0, 1, 7, 5].map(function (i) { return '<a href="' + OLD + '"' + (TYPES[i].fm ? ' data-fm="' + TYPES[i].fm + '"' : '') + '><span class="c-' + TYPES[i].c + ' mini">' + icon('docs') + '</span>' + E(TYPES[i].name) + '<i>→</i></a>'; }).join('') + '</div></section></div></div>'
       + '<section class="banner"><span class="big">' + icon('check') + '</span><div><b>เอกสารถูกต้อง โปร่งใส ตรวจสอบได้</b><small>อนุมัติก่อนออกเลขที่ และบันทึกว่าใครทำ เมื่อไร</small></div>'
       + [['bolt', 'ทำงานรวดเร็ว', 'ดึงข้อมูลพนักงานให้'], ['shield', 'ปลอดภัย', 'เห็นเฉพาะฝ่ายบุคคล'], ['chart', 'ติดตามได้', 'รู้สถานะทุกฉบับ']].map(function (f) { return '<p>' + icon(f[0]) + '<span><b>' + f[1] + '</b><small>' + f[2] + '</small></span></p>'; }).join('')
       + '<a href="' + OLD + '">เริ่มจัดทำเอกสาร →</a></section>';
@@ -141,8 +148,8 @@
       + '<div class="tabs" style="margin-top:14px">' + chip('', 'ทั้งหมด') + CATS.map(function (c) { return chip(c, c); }).join('') + '</div>'
       + (list.length ? '<div class="grid types">' + list.map(function (t) {
         var n = t.register ? rows().filter(function (r) { return r.doc_type === t.k; }).length : null;
-        return '<a class="card type" href="' + OLD + '"><span class="ic lg c-' + t.c + '">' + icon(t.ic) + '</span><b>' + E(t.name) + '</b><small>'
-          + E(n === null ? (t.code || t.cat) + ' · ยังทำที่หน้าเดิม' : 'ในทะเบียน ' + n + ' ฉบับ') + '</small></a>';
+        return '<a class="card type" href="' + OLD + '"' + (t.fm ? ' data-fm="' + t.fm + '"' : '') + '><span class="ic lg c-' + t.c + '">' + icon(t.ic) + '</span><b>' + E(t.name) + '</b><small>'
+          + E(n === null ? (t.code || t.cat) + (t.fm ? ' · กดเพื่อกรอก / พิมพ์' : ' · ยังทำที่หน้าเดิม') : 'ในทะเบียน ' + n + ' ฉบับ') + '</small></a>';
       }).join('') + '</div>' : '<div class="card empty">ไม่พบแบบเอกสารที่ค้นหา</div>');
   }
 
@@ -166,6 +173,8 @@
   function notice(html) { $('notice').innerHTML = html ? '<div class="notice">' + html + '</div>' : ''; }
 
   document.addEventListener('click', function (ev) {
+    var f = ev.target.closest('[data-fm]');
+    if (f) { try { sessionStorage.setItem('hru_open_fm', f.dataset.fm); } catch (e) {} return; }
     var t = ev.target.closest('[data-go],[data-tab],[data-cat]'); if (!t) return;
     ev.preventDefault();
     if (t.dataset.go) { S.view = t.dataset.go; S.tab = ''; }

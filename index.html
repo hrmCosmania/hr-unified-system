@@ -13737,7 +13737,7 @@ html body.app-home{background:#e6f4fd!important;color:#0b2b5c!important}
   /* ปุ่ม 06–08 เปิดเมนูของตัวเอง (ไม่มีกลุ่ม "เครื่องมือส่วนกลาง" แล้ว) */
   var EMP = { key:'emp', icon:'👥', c:'#4f46e5', th:'ฐานข้อมูลพนักงาน', en:'Employee Database', tabs:['employees'] };
   var ANA = { key:'analytics', icon:'📊', c:'#0f766e', th:'วิเคราะห์ข้อมูล HR', en:'HR Analytics', tabs:['reports'] };
-  var DOCS = { key:'docs', icon:'📄', c:'#f59e0b', th:'เอกสารอัตโนมัติ', en:'Document Automation', tabs:['documents'] };
+  var DOCS = { key:'docs', icon:'📄', c:'#f59e0b', th:'เอกสารอัตโนมัติ', en:'Document Automation', tabs:['documents'], home:'/documents/' };
   /* ตั้งค่าองค์กร = ตั้งค่าระบบ + ผังองค์กร + จัดการตำแหน่งงาน (ปุ่มที่ 9 ในเครื่องมือส่วนกลาง) */
   var ORG = { key:'org', icon:'⚙️', c:'#6b7280', th:'ตั้งค่าองค์กร', en:'Organization Settings', tabs:['settings','orgchart','jobpositions'] };
   /* ลำดับการ์ดหน้ารวมแอพ: ฐานข้อมูลพนักงานเป็นอันดับ 2 */
@@ -13942,6 +13942,7 @@ html body.app-home{background:#e6f4fd!important;color:#0b2b5c!important}
   window.hrSelectApp = function(key, tab){
     var a = byKey(key); if(!a) return;
     if(a.link){ location.href = a.link; return; }
+    if(a.home && tab){ location.href = a.home; return; }   // กดไอคอน/เมนู → หน้าแรกของหมวด · /#app=docs (ไม่มี tab) → หน้าทำเอกสารเดิม
     apply(key);
     openTab(tab || a.tabs[0]);
     window.scrollTo(0, 0);

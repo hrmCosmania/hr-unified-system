@@ -143,6 +143,15 @@
     }
   }
 
+  /* มาจากหน้า /documents/ โดยกดแบบฟอร์ม → เปิดช่องกรอกให้เลย (รอให้โหลดข้อมูลเสร็จก่อน) */
+  function openWanted(tries){
+    var code; try { code = sessionStorage.getItem('hru_open_fm'); } catch(e){}
+    if(!code) return;
+    if(document.documentElement.classList.contains('auth-checking') && tries < 40) return setTimeout(function(){ openWanted(tries + 1); }, 500);
+    try { sessionStorage.removeItem('hru_open_fm'); } catch(e){}
+    if(FM.FORMS[code]) open({ code:code, company:company(), data:{ rows:[] } });
+  }
+
   var prev = TAB_RENDERERS.documents;
-  TAB_RENDERERS.documents = function(){ prev.apply(this, arguments); paint(); };
+  TAB_RENDERERS.documents = function(){ prev.apply(this, arguments); paint(); setTimeout(function(){ openWanted(0); }, 0); };
 })();
