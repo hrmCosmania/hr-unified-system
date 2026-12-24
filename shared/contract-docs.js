@@ -139,7 +139,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
       +'<div class="full"><label>ที่อยู่ลูกจ้าง (ต่อจาก "อยู่บ้านเลขที่")</label><input id="ct_addr" placeholder="เช่น 55/1 หมู่ที่ 1 ต.บางใหญ่ อ.บางใหญ่ จ.นนทบุรี — ตามบัตรประชาชน"></div>'
       +'<div><label>ตำแหน่ง</label><input id="ct_pos"></div>'
       +'<div><label>แผนก</label><input id="ct_dept"></div>'
-      +'<div><label>วันเริ่มงาน</label><input id="ct_start" type="date"></div>'
+      +'<div><label>วันเริ่มงาน</label><input id="ct_start" type="date" onchange="ctEndDate()"></div>'
       +(kind==='fixed'?'<div><label>วันสิ้นสุดสัญญา</label><input id="ct_end" type="date"></div>':'')
       +(/\{\{probationDays\}\}/.test(tpl(kind))?'<div><label>ระยะทดลองงาน (วัน)</label><input id="ct_prob" type="number" value="120"></div>':'')
       +(kind!=='nda'?'<div><label>เงินเดือน (บาท) — ไม่บันทึกในระบบ</label><input id="ct_sal" placeholder="เช่น 25,000" oninput="ctSalText()"><div class="small" id="ct_saltext"></div></div>':'')
@@ -168,6 +168,7 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     if(e && !coOnly){
       set('ct_co', e.company||'CMN'); set('ct_name', e.fullName); set('ct_id', e.idNumber||''); set('ct_pos', e.position); set('ct_dept', e.department);
       set('ct_start', (e.startDate||'').slice(0,10)); set('ct_prob', e.probationDays||120); set('ct_end', (e.contractEndDate||'').slice(0,10));
+      if(!e.contractEndDate) window.ctEndDate();
     }
     if(e) set('ct_age', ageAt(e.birthDate, val('ct_date')));
     /* พนักงานที่มีสัญญาจ้างในระบบ: ดึงเลขบัตร ที่อยู่ คำนำหน้า จากสัญญาฉบับล่าสุดของคนนั้น */
@@ -178,6 +179,11 @@ nda: "สัญญาเก็บรักษาความลับ\nสัญ
     }
     if(coOnly==='age') return;
     var co = val('ct_co')||'CMN', s = signerOf(co); set('ct_sname', s.name); set('ct_stitle', s.title); set('ct_w1', s.w1); set('ct_w2', s.w2);
+  };
+  /* สัญญามีกำหนดระยะเวลา: วันสิ้นสุด = วันเริ่มงาน + 119 วัน (ช่วงทดลองงาน 120 วันนับวันแรก) · แก้เองทีหลังได้ */
+  window.ctEndDate = function(){
+    var end = document.getElementById('ct_end'), t = Date.parse(val('ct_start')); if(!end) return;
+    end.value = isNaN(t) ? '' : new Date(t + 119*86400000).toISOString().slice(0,10);
   };
   window.ctSalText = function(){ var el=document.getElementById('ct_saltext'); if(el) el.textContent = bahtText(val('ct_sal')) ? '('+bahtText(val('ct_sal'))+')' : ''; };
 
