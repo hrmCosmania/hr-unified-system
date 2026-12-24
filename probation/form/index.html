@@ -1292,10 +1292,27 @@
     }
 
     function validatePayload(payload) {
-      if (!payload.emp_name) return 'กรุณากรอกชื่อ-นามสกุลพนักงาน';
-      if (!payload.evaluator) return 'กรุณากรอกชื่อผู้ประเมิน';
+      if (!payload.emp_name) return 'กรุณากรอกชื่อ-นามสกุลพนักงาน (หัวข้อ A ด้านบน)';
+      if (!payload.evaluator) return 'กรุณากรอกชื่อผู้ประเมิน (หัวข้อ A ด้านบน)';
       if (!payload.result) return 'กรุณาเลือกผลการทดลองงาน';
       return '';
+    }
+
+    // ชื่อ/ตำแหน่งผู้ประเมินมี 2 ที่ (หัวข้อ A และช่องลายมือชื่อ) — กรอกที่เดียวพอ เติมอีกที่ให้
+    function syncEvaluator() {
+      [['evaluator', 'sig_evaluator_name'], ['eval_position', 'sig_evaluator_pos']].forEach(([a, b]) => {
+        const x = byId(a), y = byId(b);
+        if (!x.value.trim()) x.value = y.value.trim();
+        else if (!y.value.trim()) y.value = x.value.trim();
+      });
+    }
+
+    // เลื่อนไปที่ช่องที่ยังขาด จะได้ไม่ต้องหาเอง
+    function showMissing(payload) {
+      const el = !payload.emp_name ? byId('emp_name') : !payload.evaluator ? byId('evaluator') : document.querySelector('input[name="result"]');
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
     }
 
     function showToast(message, isError = false) {
@@ -1349,9 +1366,10 @@
 
     async function submitForm() {
       if (IS_PREVIEW) { showToast('หน้าตัวอย่าง — ส่งผลไม่ได้', true); return; }
+      syncEvaluator();
       const payload = buildPayload();
       const validation = validatePayload(payload);
-      if (validation) { showToast(validation, true); return; }
+      if (validation) { showToast(validation, true); showMissing(payload); return; }
       if (LINK_TOKEN) return submitToHr(payload);
 
       buildPrintDoc(payload);
