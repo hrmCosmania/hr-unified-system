@@ -1575,7 +1575,7 @@
   
     // ── เติมข้อมูลพนักงานจากลิงก์ (ระบบ HR สร้างลิงก์ให้): ?emp_id=&emp_name=&position=&department=&start_date=&end_date=&evaluator=&eval_position=
     function applyPrefillFromLink() {
-      const q = new URLSearchParams(location.search);
+      const q = LINK_Q;
       ['emp_name', 'emp_id', 'position', 'department', 'start_date', 'end_date', 'evaluator', 'eval_position'].forEach((k) => {
         const v = q.get(k), el = byId(k);
         if (v && el && !el.value) el.value = v;
@@ -1612,6 +1612,27 @@
       updateProgress();
     }
     applyPrefillFromLink();
+    // ลิงก์สั้นมีแค่ ?t= — ขอข้อมูลพนักงานที่ HR เก็บไว้กับโทเค็น (ลิงก์ยาวแบบเดิมมีข้อมูลมาแล้ว)
+    async function loadPrefill() {
+      if (!LINK_TOKEN || LINK_Q.get('emp_name')) return;
+      try {
+        const res = await fetch(HR_API + '/rest/v1/rpc/probation_link_prefill', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: HR_KEY, Authorization: 'Bearer ' + HR_KEY },
+          body: JSON.stringify({ p_token: LINK_TOKEN })
+        });
+        if (!res.ok) throw new Error('http_' + res.status);
+        const data = await res.json();
+        if (!data) { showModal('⚠️', 'ลิงก์นี้ใช้ส่งผลไปแล้วหรือหมดอายุ', 'โปรดขอลิงก์ใหม่จากฝ่ายบุคคล'); return; }
+        Object.keys(data).forEach((k) => LINK_Q.set(k, data[k]));
+        applyPrefillFromLink();
+        document.dispatchEvent(new Event('prefill'));
+      } catch (err) {
+        console.warn('prefill:', err);
+        showToast('โหลดข้อมูลพนักงานไม่สำเร็จ กรุณาเปิดลิงก์ใหม่', true);
+      }
+    }
+    loadPrefill();
     if (LINK_TOKEN || IS_PREVIEW) {
       byId('submitBtn').textContent = 'ส่งผลประเมินให้ HR';
       document.querySelectorAll('body *').forEach(el => { if (!el.children.length && el.tagName !== 'SCRIPT' && el.textContent.includes('ข้อมูลส่ง Google Sheets')) el.textContent = el.textContent.replace('ข้อมูลส่ง Google Sheets', 'ข้อมูลส่งให้ฝ่ายบุคคล'); });
@@ -1620,10 +1641,13 @@
 <script id="hru-theme-script">
   /* หัวหน้าเว็บ: บริษัท + ชื่อพนักงานจากลิงก์ · ป้ายชื่อช่องตารางสำหรับมือถือ */
   (function () {
-    var q = new URLSearchParams(location.search);
+    var q = LINK_Q;
     var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
-    var co = (q.get('company') || (/^CIL/i.test(val('emp_id')) ? 'CIL' : val('emp_id') ? 'CMN' : '')).toUpperCase();
-    if (co === 'CMN' || co === 'CIL') document.getElementById('coChip').textContent = co === 'CIL' ? 'คอสซูติค (CIL)' : 'คอสเมเนีย (CMN)';
+    var chip = function () {
+      var co = (q.get('company') || (/^CIL/i.test(val('emp_id')) ? 'CIL' : val('emp_id') ? 'CMN' : '')).toUpperCase();
+      if (co === 'CMN' || co === 'CIL') document.getElementById('coChip').textContent = co === 'CIL' ? 'คอสซูติค (CIL)' : 'คอสเมเนีย (CMN)';
+    };
+    chip();
     var person = document.getElementById('heroPerson');
     var show = function () {
       var parts = [val('emp_name'), val('emp_id'), val('position'), val('end_date') ? 'ครบทดลองงาน ' + HRProbationDoc.date(val('end_date')).replace(/&[^;]+;/g, '') : ''].filter(Boolean);
@@ -1632,6 +1656,7 @@
       person.style.display = parts.length ? 'flex' : 'none';
     };
     show();
+    document.addEventListener('prefill', function () { chip(); show(); });
     ['emp_name', 'emp_id', 'position', 'end_date'].forEach(function (id) { document.getElementById(id).addEventListener('input', show); });
     document.querySelectorAll('.data-table').forEach(function (table) {
       var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (h) { return h.textContent.trim(); });

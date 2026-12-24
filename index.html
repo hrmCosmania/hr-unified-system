@@ -14582,7 +14582,15 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
     input.value = 'กำลังเตรียมลิงก์…'; if(els.copy) els.copy.disabled = true;
     if(els.open) els.open.style.pointerEvents = 'none';
     if(els.mail) els.mail.style.pointerEvents = 'none';
-    linkToken(emp).then(function(token){ apply(base + '&t=' + token, '✓ ลิงก์พร้อมใช้ — ส่งได้ครั้งเดียว อายุ 90 วัน ผลเข้าระบบทันที'); },
+    /* ลิงก์สั้น: ข้อมูลพนักงาน/KPI เก็บกับโทเค็น แทนการแนบในลิงก์ · เก็บไม่สำเร็จ = ใช้ลิงก์ยาวพร้อมโทเค็น */
+    linkToken(emp).then(function(token){
+      var u = new URL(base), prefill = {};
+      u.searchParams.forEach(function(v, k){ prefill[k] = v; });
+      return supabaseClient.from('hr_probation_links').update({ prefill: prefill }).eq('token', token).then(function(x){
+        if(x.error) console.warn('probation prefill:', x.error);
+        apply(x.error ? base + '&t=' + token : u.origin + u.pathname + '?t=' + token, '✓ ลิงก์พร้อมใช้ — ส่งได้ครั้งเดียว อายุ 90 วัน ผลเข้าระบบทันที');
+      });
+    },
       function(err){ console.warn('probation link:', err); apply(base, '⚠️ สร้างลิงก์ส่งเข้าระบบไม่ได้ — ลิงก์นี้จะส่งผลไป Google Sheets แบบเดิม'); });
   };
 
