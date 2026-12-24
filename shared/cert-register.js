@@ -180,8 +180,17 @@
       + '</tbody></table>';
   }
 
+  /* ทางเข้าหน้าระบบเอกสารใหม่ (/documents/) อยู่บนสุดของหน้าจัดทำเอกสาร */
+  function appLink(){
+    var view = document.getElementById('view-documents'); if(!view || document.getElementById('docAppLink')) return;
+    var a = document.createElement('a'); a.id = 'docAppLink'; a.href = '/documents/'; a.className = 'btn-primary';
+    a.style.cssText = 'display:inline-block;text-decoration:none;margin:0 0 12px;padding:11px 18px;border-radius:12px';
+    a.textContent = '📊 เปิดหน้าระบบเอกสาร (ภาพรวม · รออนุมัติ · ทะเบียน) →';
+    view.insertBefore(a, view.firstChild);
+  }
+
   if(typeof TAB_RENDERERS !== 'undefined' && TAB_RENDERERS.documents){
     var prev = TAB_RENDERERS.documents;
-    TAB_RENDERERS.documents = function(){ prev.apply(this, arguments); paint(); load(); };
+    TAB_RENDERERS.documents = function(){ prev.apply(this, arguments); appLink(); paint(); load(); };
   }
 })();
