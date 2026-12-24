@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" preserveAspectRatio="xMaxYMax slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6fb"/><stop offset="1" stop-color="#f2f8fe"/></linearGradient>
+<linearGradient id="f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<rect width="720" height="220" fill="url(#s)"/>
+<g fill="#b9d6f0"><path d="M150 150V70h34v80zM196 150V40h28v110zM236 150V88h40v62zM470 150V60h30v90zM512 150V92h38v58zM566 150V46h26v104zM606 150V80h44v70z"/></g>
+<g stroke="#fff" stroke-width="7" fill="none"><path d="M130 0v168M250 0v168M370 0v168M490 0v168M610 0v168M130 30h590"/></g>
+<rect y="168" width="720" height="52" fill="#dfe9f4"/>
+<g fill="#8fa9c7"><rect x="250" y="160" width="190" height="9" rx="3"/><rect x="262" y="169" width="6" height="40"/><rect x="420" y="169" width="6" height="40"/><rect x="470" y="160" width="150" height="9" rx="3"/><rect x="482" y="169" width="6" height="40"/><rect x="602" y="169" width="6" height="40"/></g>
+<g fill="#2b4a73"><rect x="286" y="128" width="46" height="30" rx="3"/><rect x="306" y="156" width="6" height="6"/><rect x="368" y="132" width="40" height="26" rx="3"/><rect x="385" y="156" width="6" height="6"/><rect x="516" y="130" width="44" height="28" rx="3"/><rect x="535" y="156" width="6" height="6"/></g>
+<g fill="#3d5f8c"><path d="M338 210v-34q0-9 16-9t16 9v34h-6v-22h-20v22zM566 210v-34q0-9 16-9t16 9v34h-6v-22h-20v22z"/></g>
+<g><path d="M667 210l-7-40h40l-7 40z" fill="#e9eef5"/><g fill="#2f9e77"><ellipse cx="680" cy="130" rx="11" ry="38"/><ellipse cx="660" cy="144" rx="10" ry="30" transform="rotate(-34 660 144)"/><ellipse cx="700" cy="144" rx="10" ry="30" transform="rotate(34 700 144)"/></g></g>
+<g><path d="M194 208l-5-30h30l-5 30z" fill="#fff"/><g fill="#48b08a"><ellipse cx="204" cy="150" rx="8" ry="28"/><ellipse cx="190" cy="162" rx="7" ry="20" transform="rotate(-36 190 162)"/><ellipse cx="218" cy="162" rx="7" ry="20" transform="rotate(36 218 162)"/></g></g>
+<rect width="720" height="220" fill="url(#f)"/>
+</svg>
