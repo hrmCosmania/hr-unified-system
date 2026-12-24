@@ -1,6 +1,6 @@
 /* ระบบเอกสาร HR+ (ต้นแบบ) — หน้าหลักและศูนย์รวมเอกสาร อ่านอย่างเดียว
    ข้อมูล = ทะเบียน hr_documents (supabase/migrations/20261224000200_hr_documents.sql) · บัญชีเดียวกับระบบ HR
-   การจัดทำ/อนุมัติ/พิมพ์ยังทำที่หน้าเดิม (/#app=docs) · ?demo=1 = ข้อมูลตัวอย่าง ไม่แตะฐานข้อมูล */
+   หนังสือรับรองและแบบฟอร์ม FM-HR ทำจบในหน้านี้ (documents/data.js) · สัญญาจ้าง/แจ้งเปลี่ยนสถานะ/อื่นๆ ยังอยู่ /#app=docs · ?demo=1 = ข้อมูลตัวอย่าง ไม่แตะฐานข้อมูล */
 (function () {
   'use strict';
   var OLD = '/#app=docs';
@@ -94,7 +94,7 @@
           + '<td>' + E(r.emp_name) + '<small>' + E(r.emp_code) + ' · ' + E(r.company) + '</small></td>'
           + '<td>' + E((r.snap && r.snap.purpose) || '-') + '</td>'
           + '<td><span class="pill s-' + E(r.status) + '">' + E(STATUS[r.status] || r.status) + '</span>' + (r.reason ? '<small>' + E(r.reason) + '</small>' : '') + '</td>'
-          + '<td><a class="open" href="' + OLD + '">' + (r.status === 'pending' && S.me.approver ? 'ไปอนุมัติ' : 'ดูรายละเอียด') + '</a></td></tr>';
+          + '<td><a class="open" href="#" data-open="' + E(r.id) + '">' + (r.status === 'pending' && S.me.approver ? 'ไปอนุมัติ' : 'ดูรายละเอียด') + '</a></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function statusTabs() {
@@ -122,22 +122,23 @@
 
   function home() {
     var s = stats(), n = s.now;
-    var quick = [['หนังสือรับรอง', 'เงินเดือน · การทำงาน', 'Certificate', 'docs', 'blue'], ['สัญญาจ้าง & NDA', 'จ้างงาน / บรรจุ', 'Employment', 'pen', 'green'],
+    var quick = [['หนังสือรับรอง', 'เงินเดือน · การทำงาน', 'Certificate', 'docs', 'blue', 'cert_salary'], ['สัญญาจ้าง & NDA', 'จ้างงาน / บรรจุ', 'Employment', 'pen', 'green'],
       ['เปลี่ยนสถานะ', 'โยกย้าย / ปรับตำแหน่ง', 'FM-HR 015', 'move', 'violet'], ['หนังสือเตือน', 'วินัยพนักงาน', 'FM-HR-0027', 'warn', 'orange', 'FM-HR-0027']];
+    var go = function (key) { return key ? 'href="#" data-pick="' + key + '"' : 'href="' + OLD + '"'; };
     var stat = [[n.total, 'เอกสารทั้งหมด', 'total', 'docs', 'blue'], [n.pct === null ? '-' : Math.round(n.pct) + '%', 'อนุมัติแล้ว', 'pct', 'check', 'green'],
       [n.pending, 'รอการอนุมัติ', 'pending', 'clock', 'orange'], [n.avg === null ? '-' : n.avg.toFixed(1) + ' วัน', 'ระยะเวลาอนุมัติเฉลี่ย', 'avg', 'clock', 'violet']];
     var tile = function (attr, ic, c, a, b, sub) { return '<a class="card tile" ' + attr + '><span class="ic c-' + c + '">' + icon(ic) + '</span><span class="tx"><b>' + a + '</b>' + b + '<small>' + sub + '<i>→</i></small></span></a>'; };
     return '<section class="hero"><div><h1>ระบบเอกสารอัตโนมัติสำหรับงาน HR</h1><p>ลดงานเอกสาร เพิ่มเวลาให้สิ่งที่สำคัญกว่า</p></div><em>Work Smarter<br>Grow Together</em></section>'
-      + '<div class="grid quick">' + quick.map(function (q) { return tile('href="' + OLD + '"' + (q[5] ? ' data-fm="' + q[5] + '"' : ''), q[3], q[4], q[0], q[1], q[2]); }).join('')
+      + '<div class="grid quick">' + quick.map(function (q) { return tile(go(q[5]), q[3], q[4], q[0], q[1], q[2]); }).join('')
       + tile('href="#center" data-go="center"', 'grid', 'teal', 'อื่นๆ อีกมาก', 'ศูนย์รวมเอกสาร', 'ดูทั้งหมด') + '</div>'
       + '<div class="grid stats">' + stat.map(function (x) { return '<div class="card stat c-' + x[4] + '-line"><span class="ic c-' + x[4] + '">' + icon(x[3]) + '</span><span class="v"><b>' + x[0] + '</b><span class="t">' + x[1] + '</span></span><span class="trend">' + delta(s, x[2]) + spark(s, x[2]) + '</span></div>'; }).join('') + '</div>'
       + '<div class="grid cols"><section class="card"><h2>' + icon('docs') + ' รายการเอกสารล่าสุด<button data-go="register">ดูทั้งหมด →</button></h2>' + statusTabs()
       + table(filtered(S.tab).slice(0, 6), 'ยังไม่มีเอกสารในทะเบียน') + '</section>'
       + '<div class="stack"><section class="card"><h2>' + icon('clock') + ' กิจกรรมล่าสุด</h2>' + activity() + '</section>'
-      + '<section class="card"><h2><span class="gold">' + icon('star') + '</span> แบบเอกสารที่ใช้บ่อย<button data-go="center">ดูทั้งหมด →</button></h2><div class="links">' + [0, 1, 7, 5].map(function (i) { return '<a href="' + OLD + '"' + (TYPES[i].fm ? ' data-fm="' + TYPES[i].fm + '"' : '') + '><span class="c-' + TYPES[i].c + ' mini">' + icon('docs') + '</span>' + E(TYPES[i].name) + '<i>→</i></a>'; }).join('') + '</div></section></div></div>'
+      + '<section class="card"><h2><span class="gold">' + icon('star') + '</span> แบบเอกสารที่ใช้บ่อย<button data-go="center">ดูทั้งหมด →</button></h2><div class="links">' + [0, 1, 7, 5].map(function (i) { return '<a ' + go(idOf(TYPES[i]) === TYPES[i].name ? '' : idOf(TYPES[i])) + '><span class="c-' + TYPES[i].c + ' mini">' + icon('docs') + '</span>' + E(TYPES[i].name) + '<i>→</i></a>'; }).join('') + '</div></section></div></div>'
       + '<section class="banner"><span class="big">' + icon('check') + '</span><div><b>เอกสารถูกต้อง โปร่งใส ตรวจสอบได้</b><small>อนุมัติก่อนออกเลขที่ และบันทึกว่าใครทำ เมื่อไร</small></div>'
       + [['bolt', 'ทำงานรวดเร็ว', 'ดึงข้อมูลพนักงานให้'], ['shield', 'ปลอดภัย', 'เห็นเฉพาะฝ่ายบุคคล'], ['chart', 'ติดตามได้', 'รู้สถานะทุกฉบับ']].map(function (f) { return '<p>' + icon(f[0]) + '<span><b>' + f[1] + '</b><small>' + f[2] + '</small></span></p>'; }).join('')
-      + '<a href="' + OLD + '">เริ่มจัดทำเอกสาร →</a></section>';
+      + '<a href="#center" data-go="center">เริ่มจัดทำเอกสาร →</a></section>';
   }
 
   /* ศูนย์รวมเอกสาร = รายการด้านซ้าย + รายละเอียด/ตัวอย่างด้านขวา (จอแคบ: กดรายการแล้วสลับไปหน้ารายละเอียด) */
@@ -154,14 +155,12 @@
     var btn = function (cls, label, attr) { return '<a class="btn ' + cls + '" ' + attr + '>' + label + '</a>'; };
     var head = '<button class="ld-back" data-back="1">← กลับรายการ</button><div class="ld-head"><span class="ic c-' + t.c + '">' + icon(t.ic) + '</span><div><h2>' + E(t.name) + '</h2><small>' + E((t.code ? t.code + ' · ' : '') + t.cat) + '</small></div></div>';
     if (f) {
-      return head + '<div class="ld-act">' + btn('main', 'กรอกและพิมพ์', 'href="' + OLD + '" data-fm="' + t.fm + '"') + btn('', 'พิมพ์แบบเปล่า', 'href="#" data-blank="' + t.fm + '"') + '</div>'
-        + '<small class="hint">ตัวอย่างแบบเปล่า · หัวกระดาษ ' + co() + '</small><div class="prev"><div class="fit"><iframe id="prev" title="ตัวอย่างแบบฟอร์ม" data-land="' + (f.landscape ? 1 : '') + '"></iframe></div></div>';
+      return head + '<div class="ld-act">' + btn('main', 'กรอกและพิมพ์', 'href="#" data-new="' + t.fm + '"') + btn('', 'พิมพ์แบบเปล่า', 'href="#" data-blank="' + t.fm + '"') + '</div>'
+        + '<small class="hint">ตัวอย่างแบบเปล่า · หัวกระดาษ ' + co() + '</small><div class="prev"><div class="fit"><iframe id="prev" title="ตัวอย่างแบบฟอร์ม" data-land="' + (f.landscape ? 1 : '') + '"></iframe></div></div><div id="fmSaved"></div>';
     }
     if (t.register) {
-      return head + '<div class="ld-act">' + btn('main', 'จัดทำหนังสือ', 'href="' + OLD + '"') + '</div>'
-        + '<p class="hint">ฝ่ายบุคคลจัดทำ → HR Manager อนุมัติ → ออกเลขที่เอกสาร</p>'
-        + '<div class="nums">' + [['ทั้งหมด', mine.length], ['รออนุมัติ', mine.filter(function (r) { return r.status === 'pending'; }).length], ['อนุมัติแล้ว', mine.filter(function (r) { return r.status === 'approved'; }).length]].map(function (x) { return '<div><b>' + x[1] + '</b>' + x[0] + '</div>'; }).join('') + '</div>'
-        + table(mine.slice(0, 8), 'ยังไม่มีเอกสารประเภทนี้ในทะเบียน');
+      return head + '<div class="ld-act">' + btn('main', 'จัดทำหนังสือ', 'href="#" data-cert="' + t.k.slice(5) + '"') + '</div>'
+        + '<p class="hint">ฝ่ายบุคคลจัดทำ → HR Manager อนุมัติ → ออกเลขที่เอกสาร · ประเภทนี้ในทะเบียน ' + mine.length + ' ฉบับ</p><section id="certCard"></section>';
     }
     return head + '<div class="ld-act">' + btn('main', 'เปิดหน้าทำเอกสาร', 'href="' + OLD + '"') + '</div><p class="hint">แบบฟอร์มนี้ยังจัดทำที่หน้าเดิม ยังไม่มีตัวอย่างให้ดูที่หน้านี้</p>';
   }
@@ -185,7 +184,8 @@
     var f = $('prev'); if (!f || !f.contentDocument || !f.contentDocument.body || !f.clientWidth) return;
     var box = f.parentNode, w = f.dataset.land ? 1123 : 794, k = Math.min(1, box.parentNode.clientWidth / w);
     f.style.width = w + 'px'; f.style.transform = 'scale(' + k + ')';
-    var h = f.contentDocument.querySelector('.page').offsetHeight;
+    var page = f.contentDocument.querySelector('.page'); if (!page) return; // ตัวอย่างยังโหลดไม่เสร็จ
+    var h = page.offsetHeight;
     f.style.height = h + 'px'; box.style.width = w * k + 'px'; box.style.height = h * k + 'px';
   }
   function preview() {
@@ -215,12 +215,23 @@
       : home();
     if ($('ldList')) $('ldList').scrollTop = top;
     preview();
+    if ($('certCard') && window.HRCertReg) window.HRCertReg.mount();
+    if ($('fmSaved') && window.HRFmReg) window.HRFmReg.paint($('fmSaved'), document.querySelector('[data-new]').dataset.new);
   }
   function notice(html) { $('notice').innerHTML = html ? '<div class="notice">' + html + '</div>' : ''; }
 
   document.addEventListener('click', function (ev) {
-    var f = ev.target.closest('[data-fm]');
-    if (f) { try { sessionStorage.setItem('hru_open_fm', f.dataset.fm); } catch (e) {} return; }
+    var act = ev.target.closest('[data-new],[data-cert],[data-open],[data-pick]');
+    if (act) {
+      ev.preventDefault();
+      var d = act.dataset;
+      if (d.pick) { S.view = 'center'; S.cat = ''; S.q = ''; $('q').value = ''; S.sel = d.pick; S.open = true; paint(); window.scrollTo(0, 0); }
+      else if (!S.ready) alert('กำลังโหลดข้อมูลพนักงาน ลองอีกครั้งในสักครู่');
+      else if (d.new) window.HRFmReg.open(d.new);
+      else if (d.cert) window.certNew(d.cert);
+      else window.HRCertReg.open(d.open);
+      return;
+    }
     var b = ev.target.closest('[data-blank]');
     if (b) { ev.preventDefault(); if (!window.HRFmDocs.print(b.dataset.blank, { rows: [] }, co())) alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต pop-up ของเว็บนี้'); return; }
     var t = ev.target.closest('[data-go],[data-tab],[data-cat],[data-sel],[data-back]'); if (!t) return;
@@ -252,25 +263,34 @@
     });
   }
 
+  var sb = null;
+  function loadRegister() {
+    return Promise.all([sb.from('hr_documents').select('*').order('submitted_at', { ascending: false }).limit(1000), sb.rpc('hr_doc_me')]).then(function (res) {
+      S.loading = false;
+      var err = res[0].error || res[1].error;
+      if (err) notice('เปิดทะเบียนเอกสารไม่ได้: ' + E(err.message));
+      S.rows = res[0].data || []; S.me = res[1].data || S.me; paint();
+    });
+  }
+  if (window.HRCertReg) window.HRCertReg.onChange = function () { if (sb && !demo) loadRegister(); };
+  if (window.HRFmReg) window.HRFmReg.onChange = paint;
+
   function start() {
     paint();
     if (demo) {
-      S.rows = sample(); S.me = { approver: true }; S.email = 'demo@example.test'; S.loading = false;
+      window.HRDocData.demo();
+      S.rows = sample(); S.me = { approver: true }; S.email = 'demo@example.test'; S.loading = false; S.ready = true;
       notice('กำลังดู<b>ข้อมูลตัวอย่าง</b> ไม่ใช่ข้อมูลจริง'); paint(); return;
     }
     var cfg = window.PL_CONFIG;
-    var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey); // storage key เริ่มต้น = session เดียวกับระบบ HR
+    sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey); // storage key เริ่มต้น = session เดียวกับระบบ HR
     sb.auth.getSession().then(function (r) {
       var session = r.data && r.data.session;
       if (!session) { location.replace('/'); return null; }
       S.email = session.user.email;
       if (window.HRUCompany) window.HRUCompany.ensure();
-      return Promise.all([sb.from('hr_documents').select('*').order('submitted_at', { ascending: false }).limit(1000), sb.rpc('hr_doc_me')]).then(function (res) {
-        S.loading = false;
-        var err = res[0].error || res[1].error;
-        if (err) notice('เปิดทะเบียนเอกสารไม่ได้: ' + E(err.message));
-        S.rows = res[0].data || []; S.me = res[1].data || S.me; paint();
-      });
+      window.HRDocData.load(sb).then(function () { S.ready = true; paint(); }, function (e) { notice('โหลดข้อมูลสำหรับจัดทำเอกสารไม่ได้: ' + E(e.message)); });
+      return loadRegister();
     }).catch(function (e) { S.loading = false; notice('เชื่อมต่อไม่สำเร็จ: ' + E(e.message)); paint(); });
   }
   start();

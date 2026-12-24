@@ -1,4 +1,4 @@
-/* ทะเบียนและการอนุมัติหนังสือรับรอง (หน้าจัดทำเอกสาร) — ต่อท้ายการ์ด #certCard ของ script#cert-script
+/* ทะเบียนและการอนุมัติหนังสือรับรอง (หน้า /documents/) — วาดใน #certCard · ช่องกรอกอยู่ใน /shared/cert-form.js
    HR ส่งอนุมัติ → ผู้อนุมัติตรวจ (เห็นฉบับร่าง) → อนุมัติ = ออกเลขที่ · พิมพ์ฉบับจริง (ตรา/ลายเซ็น) ได้เฉพาะที่อนุมัติแล้ว
    ฐานข้อมูล: supabase/migrations/20261224000200_hr_documents.sql */
 (function(){
@@ -68,7 +68,7 @@
     supabaseClient.rpc(name, args).then(function(r){
       busy = false;
       if(r.error){ say(r.error.message); } else if(done) done(Array.isArray(r.data) ? r.data[0] : r.data);
-      load();
+      load().then(function(){ if(api.onChange) api.onChange(); });
     }, function(e){ busy = false; say(e.message); });
   }
 
@@ -180,17 +180,10 @@
       + '</tbody></table>';
   }
 
-  /* ทางเข้าหน้าระบบเอกสารใหม่ (/documents/) อยู่บนสุดของหน้าจัดทำเอกสาร */
-  function appLink(){
-    var view = document.getElementById('view-documents'); if(!view || document.getElementById('docAppLink')) return;
-    var a = document.createElement('a'); a.id = 'docAppLink'; a.href = '/documents/'; a.className = 'btn-primary';
-    a.style.cssText = 'display:inline-block;text-decoration:none;margin:0 0 12px;padding:11px 18px;border-radius:12px';
-    a.textContent = '📊 เปิดหน้าระบบเอกสาร (ภาพรวม · รออนุมัติ · ทะเบียน) →';
-    view.insertBefore(a, view.firstChild);
-  }
-
-  if(typeof TAB_RENDERERS !== 'undefined' && TAB_RENDERERS.documents){
-    var prev = TAB_RENDERERS.documents;
-    TAB_RENDERERS.documents = function(){ prev.apply(this, arguments); appLink(); paint(); load(); };
-  }
+  /* หน้า /documents/ เรียกใช้: วาดทะเบียนลงใน #certCard · เปิดเอกสารจากเลขแถว · แจ้งกลับเมื่อข้อมูลเปลี่ยน */
+  api.mount = function(){ paint(); if(!loaded) load(); };
+  api.open = function(id){
+    load().then(function(){ var rec = rows.find(function(x){ return String(x.id) === String(id); }); if(rec) review(rec); else say(err || 'ไม่พบเอกสาร'); });
+  };
+  api.onChange = null;
 })();

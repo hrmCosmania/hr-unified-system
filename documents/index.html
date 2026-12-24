@@ -6,12 +6,13 @@
 <title>HR+ ระบบเอกสาร · PeopleConnect</title>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Caveat:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="forms.css">
 </head>
 <body>
 <aside class="side">
   <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1b74e4"/><stop offset="1" stop-color="#22d3c5"/></linearGradient></defs><rect x="3" y="3" width="42" height="42" rx="14" fill="url(#lg)"/><path d="M15 33c10 2 8-18 18-18M15 22c3-6 8-8 12-7M21 33c5 0 10-2 12-7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><span><b>HR<i>+</i></b><small>Smart Document Automation</small></span></div>
   <nav id="nav"></nav>
-  <a class="cta" href="/#app=docs"><span data-icon="pen"></span><b>จัดทำเอกสาร</b><small>หนังสือรับรองและแบบฟอร์ม HR</small><em>เริ่มเลย →</em></a>
+  <a class="cta" href="#center" data-go="center"><span data-icon="pen"></span><b>จัดทำเอกสาร</b><small>หนังสือรับรองและแบบฟอร์ม HR</small><em>เริ่มเลย →</em></a>
   <a class="back" href="/#home">← กลับระบบ HR</a>
   <div class="user" id="user"></div>
 </aside>
@@ -28,7 +29,12 @@
 <script src="/shared/company.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="/payroll/js/config.js"></script>
+<script src="data.js"></script>
 <script src="/shared/fm-forms.js"></script>
+<script src="/shared/fm-register.js"></script>
+<script src="/shared/cert-print.js"></script>
+<script src="/shared/cert-form.js"></script>
+<script src="/shared/cert-register.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

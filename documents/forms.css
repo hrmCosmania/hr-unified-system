@@ -1,0 +1,17 @@
+/* ช่องกรอก หน้าตรวจ และทะเบียนในหน้าเอกสาร (ชื่อคลาสเดียวกับที่ /shared/cert-*.js และ fm-register.js ใช้) */
+.ct-overlay{position:fixed;inset:0;z-index:1000;background:rgba(13,43,69,.55);display:flex;justify-content:center;overflow:auto;padding:18px}
+.ct-box{background:#fff;color:#142b45;border-radius:18px;width:100%;max-width:900px;align-self:flex-start;box-shadow:0 24px 80px rgba(0,0,0,.35);overflow:hidden}
+.ct-hd{padding:16px 22px;background:linear-gradient(120deg,#0d2b45,#1677d2);color:#fff;display:flex;gap:12px;align-items:center}
+.ct-hd h2{margin:0;font-size:18px;flex:1}.ct-hd button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+.ct-bd{padding:18px 22px;display:grid;gap:14px;min-width:0}.ct-bd>*{min-width:0}
+.ct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:start}
+.ct-f,.ct-f label{font-size:12px;color:#60758a}.ct-f>label{display:block;margin-bottom:3px}
+.ct-f input,.ct-f select,.ct-f textarea,.ct-bd td input,.ct-bd td select,#certCard input[type=email],#certCard input#cr_q{font:inherit;font-size:13.5px;color:#142b45;border:1px solid #cfdcec;border-radius:9px;padding:7px 10px;background:#fff}
+.ct-f input,.ct-f select,.ct-f textarea{width:100%}.ct-f input[type=checkbox]{width:auto}
+.ct-sec{border:1px solid #dce6f0;border-radius:12px;padding:12px 14px}.ct-sec h3{margin:0 0 8px;font-size:14px;color:#0d2b45}
+.ce-note{font-size:12px;color:var(--mute);margin-top:6px}
+.btn-primary,.btn-ghost,.btn-danger{border:1px solid transparent;border-radius:9px;padding:8px 16px;cursor:pointer;font:inherit;font-weight:500}
+.btn-primary{background:var(--blue);color:#fff}.btn-ghost{background:#eef4fb;color:#163a6b;border-color:#d5e3f3}.btn-danger{background:#fde8e8;color:#c53030}
+.btn-sm{padding:4px 11px;font-size:12px}
+.small{font-size:12px;color:var(--mute)}
+#fmSaved h3{font-size:14px;margin:18px 0 8px}#fmSaved table{min-width:0}
