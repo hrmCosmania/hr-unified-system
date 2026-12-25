@@ -93,9 +93,14 @@ export function DataProvider({ children }) {
   }, [data, session])
 
   // พนักงานที่ผู้ใช้มองเห็น: HR = ทั้งหมด, หัวหน้า = ทีมทั้งสายบังคับบัญชา, พนักงาน = ตนเอง
-  const visibleEmpIds = useMemo(() => {
-    if (!data || !me) return new Set()
-    if (['admin', 'hr'].includes(me.role)) return new Set(data.employees.map((e) => e.id))
+  // archiveEmpIds = คนลาออกที่ผู้ใช้มีสิทธิ์ดูย้อนหลัง (หน้าพนักงาน › พนักงานลาออก) · ทุกหน้าอื่นใช้ visibleEmpIds ซึ่งไม่มีคนลาออก
+  const [visibleEmpIds, archiveEmpIds] = useMemo(() => {
+    if (!data || !me) return [new Set(), new Set()]
+    const split = (ids) => {
+      const gone = new Set(data.employees.filter((e) => ids.has(e.id) && e.status === 'resigned' && e.id !== me.employee?.id).map((e) => e.id))
+      return [new Set([...ids].filter((id) => !gone.has(id))), gone]
+    }
+    if (['admin', 'hr'].includes(me.role)) return split(new Set(data.employees.map((e) => e.id)))
     const out = new Set(me.employee ? [me.employee.id] : [])
     if (me.role === 'manager' && me.employee) {
       const stack = [me.employee.id]
@@ -104,7 +109,7 @@ export function DataProvider({ children }) {
         for (const r of idx.reportsByMgr[id] || []) if (!out.has(r.id)) { out.add(r.id); stack.push(r.id) }
       }
     }
-    return out
+    return split(out)
   }, [data, idx, me])
 
   // ---------- รายชื่อพนักงานชุดเดียวกับระบบ HR ----------
@@ -142,7 +147,7 @@ export function DataProvider({ children }) {
   }
 
   const value = {
-    data, idx, error, session, me, isDemo, visibleEmpIds, reload, signIn, signOut, toast, notify, syncNote, company,
+    data, idx, error, session, me, isDemo, visibleEmpIds, archiveEmpIds, reload, signIn, signOut, toast, notify, syncNote, company,
     insert: safe(insert), update: safe(update), remove: safe(remove),
     isHR: me && ['admin', 'hr'].includes(me.role),
     isManager: me && ['admin', 'hr', 'manager'].includes(me.role),

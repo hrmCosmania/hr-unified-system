@@ -48,13 +48,16 @@
     return '<label class="ct-f">' + E(f.l) + input(key, v, f.t) + '</label>';
   }
 
+  function empOpts(gone){
+    return (DB.employees || []).filter(function(e){ return gone || e.status !== 'Inactive'; }).map(function(e){ return '<option value="' + E(e.empCode + ' · ' + (e.fullName || '')) + '"' + (e.status === 'Inactive' ? ' label="' + E(e.fullName || '') + ' (ลาออกแล้ว)"' : '') + '>'; }).join('');
+  }
   function view(){
     var F = FM.FORMS[S.code], old = document.getElementById('fmOverlay'), top = old ? old.scrollTop : 0;
     if(old) old.remove();
     var h = '<div class="ct-box" style="max-width:' + (F.table ? '1100px' : '820px') + '"><div class="ct-hd"><h2>' + S.code + ' · ' + E(F.title) + '</h2><button data-a="close">ปิด</button></div><div class="ct-bd">';
     h += '<div class="ct-grid"><label class="ct-f">บริษัท (หัวกระดาษ)' + input('data-co="1"', S.company, '', ['CMN', 'CIL']) + '</label>';
     if(F.employee) h += '<label class="ct-f">เลือกพนักงาน (เติมข้อมูลให้)<input data-emp="1" list="fmEmps" placeholder="พิมพ์รหัสหรือชื่อ"><datalist id="fmEmps">'
-      + (DB.employees || []).map(function(e){ return '<option value="' + E(e.empCode + ' · ' + (e.fullName || '')) + '">'; }).join('') + '</datalist></label>';
+      + empOpts(false) + '</datalist><span style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12.5px;font-weight:400"><input type="checkbox" data-gone="1" style="width:auto"> รวมพนักงานที่ลาออกแล้ว</span></label>';
     h += F.fields.map(field).join('') + '</div>';
     if(F.table){
       h += (F.pull ? '<p><button class="btn-ghost btn-sm" data-a="pull">⬇️ ดึงตำแหน่งและจำนวนคนจากฐานข้อมูลพนักงาน</button></p>' : '')
@@ -77,6 +80,7 @@
   }
   function onChange(ev){
     var t = ev.target;
+    if(t.dataset.gone){ document.getElementById('fmEmps').innerHTML = empOpts(t.checked); return; }
     if(t.dataset.co){ S.company = t.value; return; }
     if(t.dataset.emp){
       var e = emp(t.value.split(' · ')[0].trim()); if(!e) return;

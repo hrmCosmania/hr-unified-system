@@ -256,7 +256,7 @@
           return;
         }
         const s = Store.s;
-        const pool = PL.Co ? PL.Co.employees() : s.employees;
+        const R = Store.range(), pool = (PL.Co ? PL.Co.employees() : s.employees).filter((e) => e.active !== false || PL.Engine.activeIn(e, R)); // คนลาออก: เห็นเฉพาะงวดที่ยังทำงานอยู่
         const emps = pool.filter((e) => `${e.code} ${e.card} ${e.name} ${e.dept} ${e.position}`.toLowerCase().includes(q)).slice(0, 8);
         const depts = [...new Set(pool.map((e) => e.dept))].filter((d) => d.toLowerCase().includes(q)).slice(0, 4);
         const pages = PL.NAV.filter((n) => `${n.th} ${n.en}`.toLowerCase().includes(q)).slice(0, 5);

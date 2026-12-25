@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/app'
 import { useLoad } from '../lib/hooks'
 import { list, rpc } from '../lib/api'
+import { taskAlive } from '../lib/journey'
 import { Avatar, Badge, Cover, Icon, Ring, Stat, thDate, thTime, ago, daysUntil, fullName, NOW } from '../components/ui'
 
 const QUICK = [
@@ -50,7 +51,7 @@ export default function Dashboard() {
   const answered = openSurvey && d?.part?.some((p) => p.survey_id === openSurvey.id)
   const headcount = app.employees.filter((e) => e.status !== 'resigned').length
   const myTeam = new Set(app.employees.filter((e) => e.manager_id === app.me.id).map((e) => e.id))
-  const myTasks = (d?.miles || []).filter((m) => m.status !== 'done' && m.status !== 'skipped' &&
+  const myTasks = (d?.miles || []).filter((m) => m.status !== 'done' && m.status !== 'skipped' && taskAlive(m, app.empById[m.employee_id]) &&
     ((m.employee_id === app.me.id && m.owner_role === 'employee') || (app.isHR && m.owner_role === 'hr') || (myTeam.has(m.employee_id) && m.owner_role === 'manager')))
     .filter((m) => daysUntil(m.due_date) <= 21).sort((a, b) => (a.due_date > b.due_date ? 1 : -1))
   const newFb = (d?.fb || []).filter((f) => f.status === 'new').length

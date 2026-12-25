@@ -91,12 +91,13 @@
   function view(){
     var old = document.getElementById('certOverlay'); if(old) old.remove();
     var r = S, cf = (typeof companyFilter!=='undefined') ? companyFilter : 'ALL';
-    var emps = (DB.employees||[]).filter(function(x){ return cf==='ALL' || x.company===cf; });
+    var gone = false, opts = function(){ return (DB.employees||[]).filter(function(x){ return (gone || x.status!=='Inactive') && (cf==='ALL' || x.company===cf); }).map(function(x){ return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · ')+(x.status==='Inactive'?' (ลาออกแล้ว)':''))+'"></option>'; }).join(''); };
+    window.certGone = function(on){ gone = on; document.getElementById('certEmpList').innerHTML = opts(); };
     var h = '<div class="ct-overlay" id="certOverlay" onmousedown="if(event.target===this)certClose()"><div class="ct-box">'
       + '<div class="ct-hd"><h2>📄 หนังสือรับรอง'+(r.company?' · หัวกระดาษ '+esc(r.company):'')+'</h2><button onclick="certClose()">ปิด</button></div><div class="ct-bd">'
       + '<div class="ct-sec"><h3>1) พนักงานและประเภทเอกสาร</h3><div class="ct-grid">'
       + '<div class="ct-f"><label>เลือกพนักงาน (ค้นหาด้วยรหัส ชื่อ หรือชื่อเล่น)</label><input list="certEmpList" value="'+attr(r.empCode?r.empCode+' · '+r.empName:'')+'" onchange="certPick(this.value)" placeholder="พิมพ์เพื่อค้นหา">'
-      + '<datalist id="certEmpList">'+emps.map(function(x){ return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · '))+'"></option>'; }).join('')+'</datalist></div>'
+      + '<datalist id="certEmpList">'+opts()+'</datalist><label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12.5px;font-weight:400"><input type="checkbox" style="width:auto" onchange="certGone(this.checked)"> รวมพนักงานที่ลาออกแล้ว</label></div>'
       + '<div class="ct-f"><label>ประเภท</label><select onchange="certSet(\'kind\',this.value,true)">'+Object.keys(C.KINDS).map(function(k){ return '<option value="'+k+'"'+(k===r.kind?' selected':'')+'>'+esc(C.KINDS[k].title)+'</option>'; }).join('')+'</select></div>'
       + (r.company ? '<div class="ct-f"><label>หัวกระดาษ/บริษัทที่ออกเอกสาร</label><select onchange="certSet(\'company\',this.value,true)"><option value="CMN"'+(r.company==='CMN'?' selected':'')+'>CMN — คอสเมเนีย</option><option value="CIL"'+(r.company==='CIL'?' selected':'')+'>CIL — คอสซูติค</option></select></div>' : '')
       + '</div></div>';

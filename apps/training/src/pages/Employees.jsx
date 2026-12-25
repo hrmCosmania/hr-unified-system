@@ -7,15 +7,16 @@ import { downloadCSV, fmtDate, fullName } from '../lib/format'
 import { useStore } from '../lib/store'
 
 export default function Employees() {
-  const { data, idx, visibleEmpIds } = useStore()
+  const { data, idx, visibleEmpIds, archiveEmpIds } = useStore()
   const nav = useNavigate()
   const [q, setQ] = useState('')
   const [bu, setBu] = useState('')
   const [dept, setDept] = useState('')
   const [flag, setFlag] = useState('')
-  const rows = useMemo(() => data.employees.filter((e) => visibleEmpIds.has(e.id)).map((e) => ({
+  const [gone, setGone] = useState(false)
+  const rows = useMemo(() => data.employees.filter((e) => (gone ? archiveEmpIds : visibleEmpIds).has(e.id)).map((e) => ({
     ...e, hours: employeeHours(idx, e.id), idp: idx.idpByEmp[e.id], talent: idx.talentByEmp[e.id]?.is_talent,
-  })), [data, idx, visibleEmpIds])
+  })), [data, idx, visibleEmpIds, archiveEmpIds, gone])
   const list = rows.filter((e) => (!q || `${fullName(e)} ${e.employee_code} ${e.nickname || ''}`.includes(q)) && (!bu || e.business_unit_id === bu) && (!dept || e.department_id === dept)
     && (!flag || (flag === 'talent' && e.talent) || (flag === 'noidp' && !e.idp) || (flag === 'notrain' && !e.hours) || (flag === 'probation' && e.status === 'probation')))
 
@@ -26,8 +27,10 @@ export default function Employees() {
 
   return (
     <div>
-      <PageHeader title="พนักงาน" subtitle={`ข้อมูลจาก HR Core (sync อัตโนมัติ) · ${list.length.toLocaleString()} คน`} crumbs={[{ label: 'HRD', to: '/' }, { label: 'พนักงาน' }]}
-        actions={<Button variant="secondary" onClick={exportCsv}><Download size={16} />Export CSV</Button>} />
+      <PageHeader title={gone ? 'พนักงานลาออก (Archive)' : 'พนักงาน'} subtitle={`ข้อมูลจาก HR Core (sync อัตโนมัติ) · ${list.length.toLocaleString()} คน`} crumbs={[{ label: 'HRD', to: '/' }, { label: 'พนักงาน' }]}
+        actions={<>
+          <Button variant="secondary" onClick={() => setGone(!gone)}>{gone ? '← พนักงานปัจจุบัน' : `📦 พนักงานลาออก (${archiveEmpIds.size})`}</Button>
+          <Button variant="secondary" onClick={exportCsv}><Download size={16} />Export CSV</Button></>} />
       <Card>
         <div className="mb-3 grid gap-3 md:grid-cols-4">
           <Input placeholder="ค้นหาชื่อ / รหัส / ชื่อเล่น" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -42,7 +45,7 @@ export default function Employees() {
           { key: 'h', label: 'วันเริ่มงาน', className: 'hidden md:table-cell', render: (e) => fmtDate(e.hire_date) },
           { key: 'hr', label: 'ชม.อบรมปีนี้', render: (e) => e.hours },
           { key: 'i', label: 'IDP', render: (e) => (e.idp ? `${idpProgress(idx, e.idp.id)}%` : <span className="text-slate-300">-</span>) },
-          { key: 't', label: '', render: (e) => <div className="flex gap-1">{e.talent && <Badge tone="violet">Talent</Badge>}{e.status === 'probation' && <Badge tone="amber">ทดลองงาน</Badge>}</div> },
+          { key: 't', label: '', render: (e) => <div className="flex gap-1">{e.talent && <Badge tone="violet">Talent</Badge>}{gone && <Badge>ลาออกแล้ว</Badge>}{e.status === 'probation' && <Badge tone="amber">ทดลองงาน</Badge>}</div> },
         ]} />
       </Card>
     </div>

@@ -4,7 +4,7 @@
   const PL = g.PL, U = PL.U, E = PL.Engine, UI = PL.UI, Store = PL.Store;
   PL.Views = PL.Views || {};
   const esc = U.esc;
-  const st = { tab: 'general', q: '', dept: '', closed: new Set() };
+  const st = { tab: 'general', q: '', dept: '', gone: false, closed: new Set() };
 
   // ฐานข้อมูลพนักงาน: เมนูก่อนขั้นตอนบันทึกเวลา (ใช้ตารางพนักงานเดียวกับ ตั้งค่า > พนักงาน)
   PL.Views.employees = {
@@ -92,6 +92,7 @@
           <input class="input sm search-in" data-q placeholder="ค้นหารหัส / ชื่อ / เลขบัตร" value="${esc(st.q)}">
           <button class="btn sm" data-act="open-all">${UI.icon('chevronDown', 15)} กางทั้งหมด</button>
           <button class="btn sm" data-act="close-all">${UI.icon('chevronRight', 15)} หุบทั้งหมด</button>
+          <button class="btn sm" data-act="gone"></button>
           <span class="spacer"></span>
           <label class="btn sm">${UI.icon('upload', 15)} นำเข้า CSV<input type="file" accept=".csv,.txt" hidden data-imp></label>
           <button class="btn sm" data-act="tpl">${UI.icon('download', 15)} ไฟล์ต้นแบบ</button>
@@ -122,11 +123,15 @@
       const apply = () => {
         const q = st.q.toLowerCase();
         t.o.forceOpen = !!q; // กำลังค้นหา: กางทุกแผนกที่พบ
-        t.setRows(s.employees.filter((e) => (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${U.nick(e.code)} ${e.card}`.toLowerCase().includes(q))));
+        // พนักงานลาออก = Archive: ไม่แสดงในรายการปกติ กดปุ่ม 📦 เพื่อดูย้อนหลัง
+        const pool = PL.Co ? PL.Co.employees() : s.employees;
+        body.querySelector('[data-act="gone"]').textContent = st.gone ? '← พนักงานปัจจุบัน' : `📦 พนักงานลาออก (${pool.filter((e) => e.active === false).length})`;
+        t.setRows(s.employees.filter((e) => (e.active === false) === st.gone && (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${U.nick(e.code)} ${e.card}`.toLowerCase().includes(q))));
       };
       apply();
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));
       body.querySelector('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), apply()), 150));
+      body.querySelector('[data-act="gone"]').addEventListener('click', () => ((st.gone = !st.gone), apply()));
       body.querySelector('[data-act="open-all"]').addEventListener('click', () => t.setAllGroups(true));
       body.querySelector('[data-act="close-all"]').addEventListener('click', () => t.setAllGroups(false));
       body.querySelector('[data-act="add"]').addEventListener('click', () => this.empForm(null));

@@ -654,7 +654,7 @@ html body #authGate#authGate .auth-gate-box{background:rgba(255,255,255,.94)!imp
 </div>
 </form>
 </section>
-<section class="card subview active" id="employee-sub-search"><input class="hidden" id="empSearch" value=""/><div class="toolbar"><div><h2>ค้นหาพนักงาน</h2><div class="sub">ใช้ตัวกรองร่วมกันเพื่อค้นหารายชื่อได้อย่างแม่นยำ</div></div><div class="toolbar-right small" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="empCount"></span><button class="btn-ghost btn-sm" id="empPayToggle" type="button" onclick="empPayToggle()">👁 แสดงเงินเดือน</button></div></div><div class="filter-grid"><div class="field"><label>ฝ่าย</label><select id="empDivisionFilter" onchange="renderEmployeesTable()"><option value="">ทุกฝ่าย</option></select></div><div class="field"><label>แผนก</label><select id="empDepartmentFilter" onchange="renderEmployeesTable()"><option value="">ทุกแผนก</option></select></div><div class="field"><label>ตำแหน่ง</label><select id="empPositionFilter" onchange="renderEmployeesTable()"><option value="">ทุกตำแหน่ง</option></select></div><div class="field"><label>สถานะ</label><select id="empStatusFilter" onchange="renderEmployeesTable()"><option value="">ทุกสถานะ</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div><div class="field"><label>ชื่อหรือรหัสพนักงาน</label><input id="empNameFilter" oninput="renderEmployeesTable()" placeholder="ชื่อ รหัส ชื่อเล่น Email"/></div><div class="filter-actions"><button class="btn-ghost" id="empClearFilters" onclick="clearEmployeeFilters()">ล้างตัวกรอง</button></div></div><div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>พนักงาน</th><th>บริษัท</th><th>ตำแหน่ง / แผนก</th><th style="text-align:right">เงินเดือน</th><th>Job Code</th><th>หัวหน้างาน</th><th>สถานะ</th><th>Email</th><th>การดำเนินการ</th></tr></thead><tbody id="employeesTbody"></tbody></table></div><div class="empty hidden" id="employeesEmpty">ยังไม่มีข้อมูลพนักงาน</div></section>
+<section class="card subview active" id="employee-sub-search"><input class="hidden" id="empSearch" value=""/><div class="toolbar"><div><h2>ค้นหาพนักงาน</h2><div class="sub">ใช้ตัวกรองร่วมกันเพื่อค้นหารายชื่อได้อย่างแม่นยำ</div></div><div class="toolbar-right small" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="empCount"></span><button class="btn-ghost btn-sm" id="empArchiveToggle" type="button" onclick="empArchiveOpen()">📦 พนักงานลาออก</button><button class="btn-ghost btn-sm" id="empPayToggle" type="button" onclick="empPayToggle()">👁 แสดงเงินเดือน</button></div></div><div class="filter-grid"><div class="field"><label>ฝ่าย</label><select id="empDivisionFilter" onchange="renderEmployeesTable()"><option value="">ทุกฝ่าย</option></select></div><div class="field"><label>แผนก</label><select id="empDepartmentFilter" onchange="renderEmployeesTable()"><option value="">ทุกแผนก</option></select></div><div class="field"><label>ตำแหน่ง</label><select id="empPositionFilter" onchange="renderEmployeesTable()"><option value="">ทุกตำแหน่ง</option></select></div><div class="field"><label>สถานะ</label><select id="empStatusFilter" onchange="refreshEmployeeFilters();renderEmployeesTable()"><option value="">พนักงานปัจจุบัน</option><option value="Inactive">ลาออกแล้ว (Archive)</option><option value="ALL">ทั้งหมด รวมลาออก</option></select></div><div class="field"><label>ชื่อหรือรหัสพนักงาน</label><input id="empNameFilter" oninput="renderEmployeesTable()" placeholder="ชื่อ รหัส ชื่อเล่น Email"/></div><div class="filter-actions"><button class="btn-ghost" id="empClearFilters" onclick="clearEmployeeFilters()">ล้างตัวกรอง</button></div></div><div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>พนักงาน</th><th>บริษัท</th><th>ตำแหน่ง / แผนก</th><th style="text-align:right">เงินเดือน</th><th>Job Code</th><th>หัวหน้างาน</th><th>สถานะ</th><th>Email</th><th>การดำเนินการ</th></tr></thead><tbody id="employeesTbody"></tbody></table></div><div class="empty hidden" id="employeesEmpty">ยังไม่มีข้อมูลพนักงาน</div></section>
 </div>
 <!-- ============ ORG CHART ============ -->
 <div class="view" id="view-orgchart"><section class="card"><div class="module-intro"><div><h2>ผังองค์กร</h2><div class="sub">แสดงโครงสร้างตาม JSON ของแต่ละบริษัท พร้อมค้นหา ย่อ/ขยาย และปรับระดับการมองเห็น</div></div><div class="actions" style="margin-top:0"><select id="orgCompanySelect" onchange="v4OrgCollapsed.clear();renderOrgChartV4()"><option value="CMN">CMN — คอสเมเนีย</option><option value="CIL">CIL — คอสซูติค</option></select><input class="search-input" id="orgSearchV4" oninput="renderOrgChartV4()" placeholder="ค้นหาชื่อ แผนก หรือตำแหน่ง"/></div></div></section><div class="org-shell"><aside class="org-outline-panel"><div class="org-outline-head"><strong>โครงสร้างองค์กร</strong><div class="small" id="orgNodeCount"></div></div><div class="org-outline-body" id="orgTreeOutline"></div></aside><section class="org-canvas-panel"><div class="org-canvas-toolbar"><div class="actions" style="margin:0"><button class="btn-ghost btn-sm" onclick="expandAllOrg()">ขยายทั้งหมด</button><button class="btn-ghost btn-sm" onclick="collapseOrgGroups()">ย่อกลุ่ม</button><button class="btn-ghost btn-sm" onclick="fitOrgChart()">พอดีหน้าจอ</button></div><div class="actions" style="margin:0"><button class="btn-ghost btn-sm" onclick="setOrgZoom(-.1)">−</button><span class="small" id="orgZoomLabel">100%</span><button class="btn-ghost btn-sm" onclick="setOrgZoom(.1)">＋</button><button class="btn-ghost btn-sm" onclick="window.print()">พิมพ์</button><button id="orgFullscreenBtnV47" type="button" class="btn-ghost btn-sm org-fullscreen-button-v47" onclick="toggleOrgFullscreenV47()" title="ขยายผังองค์กรเต็มหน้าจอ" aria-label="ขยายผังองค์กรเต็มหน้าจอ"></button></div></div><div class="org-viewport" id="orgChartViewport"><div class="org-canvas" id="orgChartCanvas"></div></div></section></div></div>
@@ -1480,12 +1480,12 @@ function renderEmployeesTable(){
 function renderEmployeeSummary(){
   const all = companyFilter === 'ALL' ? DB.employees : DB.employees.filter(e => e.company === companyFilter);
   const active = all.filter(e => e.status !== 'Inactive');
-  const depts = new Set(all.map(e => e.department || '(ไม่ระบุแผนก)'));
-  const cmn = DB.employees.filter(e => e.company === 'CMN').length;
-  const cil = DB.employees.filter(e => e.company === 'CIL').length;
+  const depts = new Set(active.map(e => e.department || '(ไม่ระบุแผนก)'));
+  const cmn = DB.employees.filter(e => e.company === 'CMN' && e.status !== 'Inactive').length;
+  const cil = DB.employees.filter(e => e.company === 'CIL' && e.status !== 'Inactive').length;
   document.getElementById('empSummaryGrid').innerHTML = `
-    <div class="gs-stat-card"><div class="gs-glow" style="background:#b79bff"></div><div class="gs-chip">👥</div><div class="gs-num">${all.length}</div><div class="gs-label">พนักงานทั้งหมด</div></div>
-    <div class="gs-stat-card"><div class="gs-glow" style="background:#4fe0bd"></div><div class="gs-chip">✓</div><div class="gs-num">${active.length}</div><div class="gs-label">ใช้งานอยู่ (Active)</div></div>
+    <div class="gs-stat-card"><div class="gs-glow" style="background:#b79bff"></div><div class="gs-chip">👥</div><div class="gs-num">${active.length}</div><div class="gs-label">พนักงานปัจจุบัน</div></div>
+    <div class="gs-stat-card" style="cursor:pointer" title="คลิกเพื่อดูรายชื่อพนักงานลาออก" onclick="empArchiveOpen(true)"><div class="gs-glow" style="background:#4fe0bd"></div><div class="gs-chip">📦</div><div class="gs-num">${all.length - active.length}</div><div class="gs-label">ลาออกแล้ว (Archive)</div></div>
     <div class="gs-stat-card"><div class="gs-glow" style="background:#ffb168"></div><div class="gs-chip">🏢</div><div class="gs-num">${depts.size}</div><div class="gs-label">จำนวนแผนก</div></div>
     <div class="gs-stat-card"><div class="gs-glow" style="background:#8fa0ff"></div><div class="gs-chip">◆</div><div class="gs-num">${cmn}</div><div class="gs-label">CMN</div></div>
     <div class="gs-stat-card"><div class="gs-glow" style="background:#4fe0bd"></div><div class="gs-chip">◆</div><div class="gs-num">${cil}</div><div class="gs-label">CIL</div></div>
@@ -1859,7 +1859,7 @@ function applySelectedEmployeeRequests(){
    ====================================================================== */
 function bdayVisibleEmployees(){
   const base = companyFilter === 'ALL' ? DB.employees : DB.employees.filter(e => e.company === companyFilter);
-  return base.filter(e => !!e.birthDate);
+  return base.filter(e => !!e.birthDate && e.status !== 'Inactive');
 }
 
 function nextBirthdayDate(emp){
@@ -2512,7 +2512,7 @@ function getAllPositionOptions(){
     const key=frameworkKey(j.company,j.jobCode,j.position);
     map.set(key,{company:j.company,position:j.position,jobCode:j.jobCode||'',department:j.department||'',level:j.level||'',employeeCount:0});
   });
-  DB.employees.filter(e=>allowedCompany(e.company)).forEach(e => {
+  DB.employees.filter(e=>e.status!=='Inactive'&&allowedCompany(e.company)).forEach(e => {
     if(!e.position && !e.jobCode) return;
     const jd=e.jobCode ? DB.jd.find(j=>j.jobCode===e.jobCode) : null;
     const key=frameworkKey(e.company,e.jobCode,e.position);
@@ -2585,7 +2585,7 @@ function renderJdKpiCompRows(){
 
 function renderJdKpiPositionEmployees(){
   if(!jdkpiSelected) return;
-  const rows = DB.employees.filter(e => jdkpiSelected.jobCode ? e.jobCode===jdkpiSelected.jobCode : (e.company===jdkpiSelected.company && e.position===jdkpiSelected.position))
+  const rows = DB.employees.filter(e => e.status!=='Inactive' && (jdkpiSelected.jobCode ? e.jobCode===jdkpiSelected.jobCode : (e.company===jdkpiSelected.company && e.position===jdkpiSelected.position)))
     .sort((a,b) => (a.fullName||'').localeCompare(b.fullName||'','th'));
   document.getElementById('jdkpiPositionEmployees').innerHTML = rows.map(e =>
     `<tr><td>${escapeHtml(e.empCode)}</td><td>${escapeHtml(e.fullName)}</td><td>${escapeHtml(e.department||'-')}</td><td>${statusBadge(e.status)}</td></tr>`
@@ -2687,7 +2687,7 @@ function renderKpiDictRows(){
 
 function renderFrameworkSummary(){
   const jobs = new Set(DB.jd.map(j=>j.jobCode).filter(Boolean));
-  const assigned = DB.employees.filter(e=>e.jobCode).length;
+  const assigned = DB.employees.filter(e=>e.jobCode&&e.status!=='Inactive').length;
   const quality = buildDataQualityReport(DB);
   const warnings = quality.filter(x=>x.severity==='warning').length;
   document.getElementById('frameworkSummaryGrid').innerHTML = `
@@ -3329,7 +3329,7 @@ function confirmOffboarding(empCode){
   renderEmployeesTable();
   renderEmployeeSummary();
   offboardingDraft = null;
-  toast(wasActive ? 'สิ้นสุดสถานะพนักงานและบันทึก Offboarding แล้ว' : 'บันทึกข้อมูล Offboarding แล้ว');
+  toast(wasActive ? 'สิ้นสุดสถานะแล้ว — ย้ายไป 📦 พนักงานลาออก' : 'บันทึกข้อมูล Offboarding แล้ว');
 }
 
 /* ---------- Job position management ---------- */
@@ -3569,7 +3569,7 @@ function renderJobPositionDetail(){
   document.getElementById('jobPositionDetailTitle').textContent = `${jobSelected.position||'(ไม่ระบุตำแหน่ง)'}`;
   document.getElementById('jobPositionDetailMeta').textContent = `${jobSelected.company} · ${jobSelected.department||'-'} · ${jobSelected.jobCode||'ไม่มี Job Code'} · ระดับ ${jobSelected.level||'-'}`;
   document.getElementById('jobPositionPreview').innerHTML = frameworkPreviewHtml(currentFrameworkData(jobSelected));
-  const emps=DB.employees.filter(e=>jobSelected.jobCode?e.jobCode===jobSelected.jobCode:(e.company===jobSelected.company&&e.position===jobSelected.position)).sort((a,b)=>(a.fullName||'').localeCompare(b.fullName||'','th'));
+  const emps=DB.employees.filter(e=>e.status!=='Inactive'&&(jobSelected.jobCode?e.jobCode===jobSelected.jobCode:(e.company===jobSelected.company&&e.position===jobSelected.position))).sort((a,b)=>(a.fullName||'').localeCompare(b.fullName||'','th'));
   document.getElementById('jobPositionEmployees').innerHTML = emps.map(e=>`<tr><td>${escapeHtml(e.empCode)}</td><td>${escapeHtml(e.fullName)}</td><td>${escapeHtml(e.department||'-')}</td><td>${statusBadge(e.status)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">ยังไม่มีพนักงานในตำแหน่งนี้</td></tr>';
 }
 function editPositionFramework(){
@@ -3883,13 +3883,23 @@ function dottedComboSearch(query){
 }
 function resetEmployeeForm(){v4OldResetEmployeeForm();var div=document.getElementById('emp_division');if(div)div.value='';clearSupervisorSelection();var posSearch=document.getElementById('emp_positionSearch');if(posSearch)posSearch.value='';var posBox=document.getElementById('empPositionOptions');if(posBox)posBox.classList.add('hidden');v4SetInlineMessage('employeeFormError','');}
 function editEmployee(code){v4OldEditEmployee(code);var e=getEmployeeByCode(code);if(!e)return;var div=document.getElementById('emp_division');if(div)div.value=e.division||employeeDivision(e);var posSearch=document.getElementById('emp_positionSearch');if(posSearch)posSearch.value=e.position||'';var parent=getEmployeeByCode(e.parentId||'');if(parent)selectSupervisor(parent.empCode);else clearSupervisorSelection();showEmployeeSubtab('add');}
+/* พนักงานลาออก (status Inactive) = Archive: ไม่แสดงในรายการปกติ · ดูย้อนหลังด้วยตัวกรองสถานะ / ปุ่ม 📦 */
+function empStatusMatch(e){var v=(document.getElementById('empStatusFilter')||{}).value||'';return v==='ALL'||(v==='Inactive')===(e.status==='Inactive');}
+function empArchiveOpen(open,q){
+  var sel=document.getElementById('empStatusFilter');if(!sel)return;
+  if(open===undefined)open=sel.value!=='Inactive';
+  ['empDivisionFilter','empDepartmentFilter','empPositionFilter','empNameFilter'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  sel.value=open?'Inactive':'';
+  if(q)document.getElementById('empNameFilter').value=q;
+  refreshEmployeeFilters();renderEmployeesTable();
+}
 function refreshEmployeeFilters(){
-  var rows=companyFilter==='ALL'?DB.employees:DB.employees.filter(function(e){return e.company===companyFilter;});
+  var rows=DB.employees.filter(function(e){return (companyFilter==='ALL'||e.company===companyFilter)&&empStatusMatch(e);});
   v4SelectOptions('empDivisionFilter',v4Unique(rows.map(employeeDivision)),'ทุกฝ่าย');
   v4SelectOptions('empDepartmentFilter',v4Unique(rows.map(function(e){return e.department;})),'ทุกแผนก');
   v4SelectOptions('empPositionFilter',v4Unique(rows.map(function(e){return e.position;})),'ทุกตำแหน่ง');
 }
-function clearEmployeeFilters(){['empDivisionFilter','empDepartmentFilter','empPositionFilter','empStatusFilter','empNameFilter'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});renderEmployeesTable();}
+function clearEmployeeFilters(){['empDivisionFilter','empDepartmentFilter','empPositionFilter','empStatusFilter','empNameFilter'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});refreshEmployeeFilters();renderEmployeesTable();}
 function renderEmployeesTable(){
   var name=(document.getElementById('empNameFilter')||{}).value||'';
   var division=(document.getElementById('empDivisionFilter')||{}).value||'';
@@ -3899,14 +3909,15 @@ function renderEmployeesTable(){
   var q=name.trim().toLowerCase();
   var rows=DB.employees.filter(function(e){
     if(companyFilter!=='ALL'&&e.company!==companyFilter)return false;
-    if(status&&String(e.status||'Active')!==status)return false;
+    if(!empStatusMatch(e))return false;
     if(division&&employeeDivision(e)!==division)return false;
     if(dept&&(e.department||'')!==dept)return false;
     if(pos&&(e.position||'')!==pos)return false;
     if(q&&![e.empCode,e.fullName,e.nickname,e.email,e.phone,e.hashtags,e.nameEnFirst,e.nameEnLast,e.nickEn].join(' ').toLowerCase().includes(q))return false;
     return true;
-  }).sort(function(a,b){return (a.department||'').localeCompare(b.department||'','th')||(a.fullName||'').localeCompare(b.fullName||'','th');});
+  }).sort(function(a,b){return (status==='Inactive'?String(b.endDate||'').localeCompare(String(a.endDate||'')):0)||(a.department||'').localeCompare(b.department||'','th')||(a.fullName||'').localeCompare(b.fullName||'','th');});
   var tbody=document.getElementById('employeesTbody'); if(!tbody)return;
+  var offb={};(DB.offboardingRecords||[]).forEach(function(r){offb[r.employeeCode]=r;});
   tbody.innerHTML=rows.map(function(e){
     var initials=gsInitials(e.fullName);
     var grad=gsAvatarGradient(e.company);
@@ -3918,12 +3929,14 @@ function renderEmployeesTable(){
     +'<td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">'+(window.empPayCell?window.empPayCell(e.empCode):'-')+'</td>'
     +'<td class="gs-mono">'+escapeHtml(e.jobCode||'-')+'</td>'
     +'<td class="gs-muted">'+escapeHtml(getEmployeeName(e.parentId)||'-')+'</td>'
-    +'<td><span class="gs-status-pill '+statusKey+'"><span class="dot"></span>'+statusLabel+'</span></td>'
+    +'<td><span class="gs-status-pill '+statusKey+'"><span class="dot"></span>'+statusLabel+'</span>'+(e.status==='Inactive'?'<div class="gs-dept" style="margin-top:4px">'+(e.endDate?'วันสุดท้าย '+escapeHtml(formatThaiDate(e.endDate)):'ไม่ระบุวันสุดท้าย')+((offb[e.empCode]||{}).reason?'<br>'+escapeHtml(offb[e.empCode].reason):'')+'</div>':'')+'</td>'
     +'<td class="gs-muted">'+escapeHtml(e.email||'-')+'</td>'
     +'<td><div class="row-actions"><button class="btn-ghost btn-sm" onclick="editEmployee(\''+v4EscapeAttr(e.empCode)+'\')">แก้ไขประวัติ</button>'+'<button class="btn-ghost btn-sm" onclick="openEmployeeJdEditor(\''+v4EscapeAttr(e.empCode)+'\')">JD/KPI/Competency</button>'+'<button class="btn-ghost btn-sm" onclick="printEmployeePositionDocument(\''+v4EscapeAttr(e.empCode)+'\')">🖨️ พิมพ์</button>'+(e.status!=='Inactive'?'<button class="btn-danger btn-sm" onclick="openOffboardingModal(\''+v4EscapeAttr(e.empCode)+'\')">สิ้นสุดสถานะ</button>':'<button class="btn-ghost btn-sm" onclick="openOffboardingModal(\''+v4EscapeAttr(e.empCode)+'\')">ดู Offboarding</button>')+'</div></td></tr>';
   }).join('');
   document.getElementById('employeesEmpty').classList.toggle('hidden',rows.length>0);
-  document.getElementById('empCount').textContent='แสดง '+rows.length+' จาก '+DB.employees.length+' คน';
+  var scope=DB.employees.filter(function(e){return companyFilter==='ALL'||e.company===companyFilter;}),gone=scope.filter(function(e){return e.status==='Inactive';}).length;
+  document.getElementById('empCount').textContent='แสดง '+rows.length+' จาก '+(status==='ALL'?scope.length:status==='Inactive'?gone:scope.length-gone)+' คน'+(status==='Inactive'?' (ลาออกแล้ว)':'');
+  var ab=document.getElementById('empArchiveToggle');if(ab)ab.textContent=status==='Inactive'?'← พนักงานปัจจุบัน':'📦 พนักงานลาออก ('+gone+')';
 }
 
 /* Organization chart */
@@ -4132,7 +4145,7 @@ function showPositionDetailTab(tab){v4PositionDetailTab=tab;renderJobPositionDet
 function renderJobPositionDetail(){
   var panel=document.getElementById('jobPositionDetailV4');if(!panel)return;
   if(!jobSelected){panel.innerHTML='<div class="position-detail-empty">เลือกตำแหน่งงานจากรายการด้านซ้ายเพื่อดู JD, KPI, Competency และรายชื่อพนักงาน</div>';return;}
-  var data=currentFrameworkData(jobSelected);var emps=DB.employees.filter(function(e){return jobSelected.jobCode?e.jobCode===jobSelected.jobCode:(e.company===jobSelected.company&&e.position===jobSelected.position);});
+  var data=currentFrameworkData(jobSelected);var emps=DB.employees.filter(function(e){return e.status!=='Inactive'&&(jobSelected.jobCode?e.jobCode===jobSelected.jobCode:(e.company===jobSelected.company&&e.position===jobSelected.position));});
   var tabs=[['jd','JD'],['kpi','KPI ('+data.kpis.length+')'],['comp','Competency ('+data.comps.length+')'],['people','พนักงาน ('+emps.length+')']];
   var content='';
   if(v4PositionDetailTab==='jd')content='<div class="clean-note" style="white-space:pre-wrap">'+escapeHtml(data.jd.responsibility||'ยังไม่มีข้อมูล Job Description')+'</div>';
@@ -4351,7 +4364,7 @@ function renderReportWorkspace(){
   refreshReportFilters();var d=getReportDataset();var active=d.employees.filter(function(e){return e.status!=='Inactive';});var completed=d.employees.filter(function(e){return isProbationCompleted(e.empCode);}).length;var orgPositions=[];['CMN','CIL'].forEach(function(c){if(d.company==='ALL'||d.company===c)orgPositions=orgPositions.concat(orgChartData(c).positions||[]);});var orphan=orgPositions.filter(function(p){return p.parentId&&!orgPositions.some(function(x){return String(x.id)===String(p.parentId);});}).length;
   document.getElementById('reportSummaryGrid').innerHTML='<div class="summary-card"><div class="num">'+active.length+'</div><div class="label">พนักงาน Active</div></div><div class="summary-card"><div class="num">'+d.courses.length+'</div><div class="label">หลักสูตรในช่วง</div></div><div class="summary-card"><div class="num">'+d.enrollments.length+'</div><div class="label">รายการเข้าร่วมอบรม</div></div><div class="summary-card"><div class="num">'+completed+'</div><div class="label">ทดลองงานดำเนินการแล้ว</div></div><div class="summary-card"><div class="num">'+orphan+'</div><div class="label">Orphan Nodes</div></div>';
   var html='';
-  if(v4ReportTopic==='headcount'){var items=Object.entries(v4CountBy(d.employees,function(e){return e.department;})).sort(function(a,b){return b[1]-a[1];});html='<h2>อัตรากำลังตามแผนก</h2>'+renderAccessibleBarChart(items,'แผนก');}
+  if(v4ReportTopic==='headcount'){var items=Object.entries(v4CountBy(active,function(e){return e.department;})).sort(function(a,b){return b[1]-a[1];});html='<h2>อัตรากำลังตามแผนก</h2>'+renderAccessibleBarChart(items,'แผนก');}
   else if(v4ReportTopic==='lifecycle'){html=renderAccessibleBarChart(Object.entries(v4CountBy(d.employees,function(e){return e.status||'Active';})),'สถานะพนักงาน')+'<h3 class="section-title" style="margin-top:18px">รายการสิ้นสุดสถานะ</h3><div class="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>วันที่สิ้นสุด</th></tr></thead><tbody>'+d.employees.filter(function(e){return e.status==='Inactive';}).map(function(e){return '<tr><td>'+escapeHtml(e.empCode)+'</td><td>'+escapeHtml(e.fullName)+'</td><td>'+escapeHtml(e.department||'-')+'</td><td>'+formatThaiDate(e.endDate)+'</td></tr>';}).join('')+'</tbody></table></div>';}
   else if(v4ReportTopic==='tenure'){
     var ageCounts=v4CountBy(active,ageBand);
@@ -4371,7 +4384,7 @@ function renderReportWorkspace(){
       +'<h3 class="section-title" style="margin-top:16px">แนวโน้มการลาออกรายเดือน</h3>'+renderAccessibleBarChart(monthItems,'เดือน')
       +'<h3 class="section-title" style="margin-top:16px">เหตุผลการลาออก</h3>'+(reasonCounts&&Object.keys(reasonCounts).length?renderAccessibleBarChart(Object.entries(reasonCounts),'เหตุผล'):'<div class="empty">ยังไม่มีข้อมูล Offboarding ในช่วงนี้</div>');
   }
-  else if(v4ReportTopic==='onboarding'){var pending=d.employees.filter(function(e){return e.startDate&&!isProbationCompleted(e.empCode);});html='<div class="summary-grid"><div class="summary-card"><div class="num">'+d.employees.filter(function(e){return !!e.birthDate;}).length+'</div><div class="label">มีข้อมูลวันเกิด</div></div><div class="summary-card"><div class="num">'+pending.length+'</div><div class="label">ทดลองงานรอดำเนินการ</div></div><div class="summary-card"><div class="num">'+completed+'</div><div class="label">ดำเนินการแล้ว</div></div></div><div class="table-wrap"><table><thead><tr><th>พนักงาน</th><th>แผนก</th><th>ครบกำหนด</th><th>สถานะ</th></tr></thead><tbody>'+pending.slice(0,50).map(function(e){return '<tr><td>'+escapeHtml(e.fullName)+'</td><td>'+escapeHtml(e.department||'-')+'</td><td>'+formatThaiDate(probationDueDate(e))+'</td><td>'+probationStatusBadge(e)+'</td></tr>';}).join('')+'</tbody></table></div>';}
+  else if(v4ReportTopic==='onboarding'){var pending=active.filter(function(e){return e.startDate&&!isProbationCompleted(e.empCode);});html='<div class="summary-grid"><div class="summary-card"><div class="num">'+active.filter(function(e){return !!e.birthDate;}).length+'</div><div class="label">มีข้อมูลวันเกิด</div></div><div class="summary-card"><div class="num">'+pending.length+'</div><div class="label">ทดลองงานรอดำเนินการ</div></div><div class="summary-card"><div class="num">'+completed+'</div><div class="label">ดำเนินการแล้ว</div></div></div><div class="table-wrap"><table><thead><tr><th>พนักงาน</th><th>แผนก</th><th>ครบกำหนด</th><th>สถานะ</th></tr></thead><tbody>'+pending.slice(0,50).map(function(e){return '<tr><td>'+escapeHtml(e.fullName)+'</td><td>'+escapeHtml(e.department||'-')+'</td><td>'+formatThaiDate(probationDueDate(e))+'</td><td>'+probationStatusBadge(e)+'</td></tr>';}).join('')+'</tbody></table></div>';}
   else if(v4ReportTopic==='positions'){var opts=v4JobOptions();html='<div class="table-wrap"><table><thead><tr><th>บริษัท</th><th>แผนก</th><th>Job Code</th><th>ตำแหน่ง</th><th>คน</th><th>JD</th><th>KPI</th><th>Competency</th></tr></thead><tbody>'+opts.map(function(o){var f=currentFrameworkData(o);return '<tr><td>'+escapeHtml(o.company)+'</td><td>'+escapeHtml(o.department||'-')+'</td><td>'+escapeHtml(o.jobCode||'-')+'</td><td>'+escapeHtml(o.position||'-')+'</td><td>'+o.employeeCount+'</td><td>'+(f.jd.responsibility?'✓':'—')+'</td><td>'+f.kpis.length+'</td><td>'+f.comps.length+'</td></tr>';}).join('')+'</tbody></table></div>';}
   else if(v4ReportTopic==='training'){
     var byCourse=v4CountBy(d.enrollments,function(e){var c=courseById(e.courseId);return c?c.title:'ไม่พบหลักสูตร';});
@@ -4393,10 +4406,11 @@ function renderReportWorkspace(){
   else {var byCompany=v4CountBy(orgPositions,function(p){return p.group?'กลุ่ม/แผนก':'ตำแหน่ง/พนักงาน';});html=renderAccessibleBarChart(Object.entries(byCompany),'องค์ประกอบผังองค์กร')+'<div class="clean-note" style="margin-top:14px">จำนวนโหนด '+orgPositions.length+' · Orphan Nodes '+orphan+' · ปัญหา Data Quality '+buildDataQualityReport(DB).length+'</div>';}
   document.getElementById('reportContent').innerHTML=html;
 }
-function reportSheetData(){var d=getReportDataset();var org=[];['CMN','CIL'].forEach(function(c){if(d.company==='ALL'||d.company===c)(orgChartData(c).positions||[]).forEach(function(p){org.push([c,p.id,p.name||'',p.title||'',p.dept||'',p.parentId||'',p.group?'Group':'Node']);});});return {
+function reportSheetData(){var d=getReportDataset();var cur=d.employees.filter(function(e){return e.status!=='Inactive';}),gone=d.employees.filter(function(e){return e.status==='Inactive';});var org=[];['CMN','CIL'].forEach(function(c){if(d.company==='ALL'||d.company===c)(orgChartData(c).positions||[]).forEach(function(p){org.push([c,p.id,p.name||'',p.title||'',p.dept||'',p.parentId||'',p.group?'Group':'Node']);});});return {
   Summary:[['หัวข้อ','ค่า'],['พนักงานทั้งหมด',d.employees.length],['พนักงาน Active',d.employees.filter(function(e){return e.status!=='Inactive';}).length],['หลักสูตร',d.courses.length],['ผู้เข้าร่วม',d.enrollments.length]],
-  Headcount:[['รหัส','บริษัท','ชื่อ-นามสกุล','ฝ่าย','แผนก','ตำแหน่ง','Job Code','สถานะ']].concat(d.employees.map(function(e){return [e.empCode,e.company,e.fullName,employeeDivision(e),e.department,e.position,e.jobCode,e.status];})),
-  Onboarding:[['รหัส','ชื่อ','วันเกิด','วันเริ่มงาน','ครบทดลองงาน','ดำเนินการแล้ว']].concat(d.employees.map(function(e){return [e.empCode,e.fullName,e.birthDate,e.startDate,dateToInput(probationDueDate(e)),isProbationCompleted(e.empCode)?'Yes':'No'];})),
+  Headcount:[['รหัส','บริษัท','ชื่อ-นามสกุล','ฝ่าย','แผนก','ตำแหน่ง','Job Code','สถานะ']].concat(cur.map(function(e){return [e.empCode,e.company,e.fullName,employeeDivision(e),e.department,e.position,e.jobCode,e.status];})),
+  Resigned:[['รหัส','บริษัท','ชื่อ-นามสกุล','แผนก','ตำแหน่ง','วันเริ่มงาน','วันทำงานวันสุดท้าย']].concat(gone.map(function(e){return [e.empCode,e.company,e.fullName,e.department,e.position,e.startDate,e.endDate];})),
+  Onboarding:[['รหัส','ชื่อ','วันเกิด','วันเริ่มงาน','ครบทดลองงาน','ดำเนินการแล้ว']].concat(cur.map(function(e){return [e.empCode,e.fullName,e.birthDate,e.startDate,dateToInput(probationDueDate(e)),isProbationCompleted(e.empCode)?'Yes':'No'];})),
   Positions:[['บริษัท','แผนก','Job Code','ตำแหน่ง','พนักงาน','JD','KPI','Competency']].concat(v4JobOptions().map(function(o){var f=currentFrameworkData(o);return [o.company,o.department,o.jobCode,o.position,o.employeeCount,f.jd.responsibility?1:0,f.kpis.length,f.comps.length];})),
   Training:[['Course ID','หลักสูตร','วันที่','ชั่วโมง','ค่าใช้จ่าย','รหัสพนักงาน','ชื่อพนักงาน','Attendance','Result','Certificate']].concat(d.enrollments.map(function(e){var c=courseById(e.courseId)||{},emp=getEmployeeByCode(e.employeeCode)||{};return [e.courseId,c.title,c.startDate,c.hours,c.cost,e.employeeCode,emp.fullName,e.attendance,e.result,e.certificate];})),
   Organization:[['บริษัท','ID','ชื่อ','ตำแหน่ง/กลุ่ม','แผนก','Parent ID','ประเภท']].concat(org),
@@ -5260,7 +5274,7 @@ var LEAVE_SUBTYPES = ['ลาป่วย','ลากิจ','ลาพักร
 
 function perfCompanyEmployees(activeOnly){
   var list = companyFilter==='ALL' ? DB.employees.slice() : DB.employees.filter(function(e){return e.company===companyFilter;});
-  if(activeOnly) list = list.filter(function(e){return e.status!=='Inactive';});
+  list = list.filter(function(e){return e.status!=='Inactive';});
   return list.sort(function(a,b){return (a.department||'').localeCompare(b.department||'','th')||(a.fullName||'').localeCompare(b.fullName||'','th');});
 }
 function perfEmployeeOptionsHtml(activeOnly,includeAll){
@@ -6929,7 +6943,7 @@ window.showFrameworkDictionaryV47=showFrameworkDictionaryV47;window.hideFramewor
 window.renderJobPositionDetail=function(){
   var panel=document.getElementById('jobPositionDetailV4');if(!panel)return;
   if(!jobSelected){panel.innerHTML='<div class="position-detail-empty">เลือกตำแหน่งงานจากรายการด้านซ้ายเพื่อดู JD, KPI, Competency และรายชื่อพนักงาน</div>';return;}
-  var selEmp=jobSelectedEmp?getEmployeeByCode(jobSelectedEmp):null;var data=selEmp?currentFrameworkDataForEmployee(selEmp):currentFrameworkData(jobSelected),objective=jobObjectiveTextV47(data.jd);var emps=DB.employees.filter(function(e){return jobSelected.jobCode?e.jobCode===jobSelected.jobCode:(e.company===jobSelected.company&&e.position===jobSelected.position);});
+  var selEmp=jobSelectedEmp?getEmployeeByCode(jobSelectedEmp):null;var data=selEmp?currentFrameworkDataForEmployee(selEmp):currentFrameworkData(jobSelected),objective=jobObjectiveTextV47(data.jd);var emps=DB.employees.filter(function(e){return e.status!=='Inactive'&&(jobSelected.jobCode?e.jobCode===jobSelected.jobCode:(e.company===jobSelected.company&&e.position===jobSelected.position));});
   var tabs=[['jd','JD'],['kpi','KPI ('+data.kpis.length+')'],['comp','Competency ('+data.comps.length+')'],['template','ข้อมูลเต็มตาม Template'+(jdTemplateHasDetail(data.jd)?' ✓':'')],['people','พนักงาน ('+emps.length+')']],content='';
   if(v4PositionDetailTab==='jd')content='<div class="detail-section"><h3>วัตถุประสงค์ตำแหน่งงาน / Job Objective</h3><div class="clean-note jd-objective-v47">'+escapeHtml(objective||'ยังไม่มีข้อมูลวัตถุประสงค์ตำแหน่งงาน')+'</div></div><div class="detail-section"><h3>หน้าที่และความรับผิดชอบ / Job Description</h3><div class="clean-note" style="white-space:pre-wrap">'+escapeHtml(data.jd.responsibility||'ยังไม่มีข้อมูล Job Description')+'</div></div>';
   if(v4PositionDetailTab==='template')content=buildJdTemplateSectionsHtml(data.jd);
@@ -7541,10 +7555,11 @@ window.applyJdTemplateImport = applyJdTemplateImport;
     var b = box(); if(!b) return;
     q = String(q||'').trim().toLowerCase();
     if(!q){ b.classList.add('hidden'); b.innerHTML=''; return; }
-    var emps = (DB.employees||[]).filter(function(e){
+    var hits = (DB.employees||[]).filter(function(e){
       if(companyFilter!=='ALL' && e.company!==companyFilter) return false;
       return [e.empCode,e.fullName,e.nickname,e.position,e.department].join(' ').toLowerCase().indexOf(q)>=0;
-    }).slice(0,8);
+    });
+    var emps = hits.filter(function(e){ return e.status!=='Inactive'; }).slice(0,8), goneN = hits.filter(function(e){ return e.status==='Inactive'; }).length;
     var seen = {}; var poss = [];
     (DB.jd||[]).forEach(function(j){
       var key = j.jobCode || (j.company+'|'+j.position);
@@ -7564,18 +7579,22 @@ window.applyJdTemplateImport = applyJdTemplateImport;
         return '<button class="gs-res-item" onclick="globalSearchGo(\'pos\',decodeURIComponent(\''+encodeURIComponent(j.jobCode||'')+'\'))">'+esc(j.position||'-')+'<small>'+esc(j.company||'')+' · '+esc(j.jobCode||'ไม่มี Job Code')+' · '+esc(j.department||'-')+'</small></button>';
       }).join('');
     }
+    if(goneN) html += '<button class="gs-res-item" onclick="globalSearchGo(\'arch\',decodeURIComponent(\''+encodeURIComponent(q).replace(/\'/g,'%27')+'\'))">📦 พบในพนักงานลาออก '+goneN+' คน<small>กดเพื่อดูย้อนหลัง</small></button>';
     b.innerHTML = html || '<div class="gs-res-group">ไม่พบผลลัพธ์</div>';
     b.classList.remove('hidden');
   };
   window.globalSearchGo = function(type, val){
     var b = box(); if(b) b.classList.add('hidden');
     var inp = document.getElementById('globalSearchInput'); if(inp) inp.value='';
-    if(type==='emp'){
+    if(type==='arch'){
       showTab('employees');
       if(typeof showEmployeeSubtab==='function') try{ showEmployeeSubtab('search'); }catch(e){}
-      var s = document.getElementById('empSearch');
-      if(s){ s.value = val; s.dispatchEvent(new Event('input',{bubbles:true})); }
+      empArchiveOpen(true,val);
+    } else if(type==='emp'){
+      showTab('employees');
+      if(typeof showEmployeeSubtab==='function') try{ showEmployeeSubtab('search'); }catch(e){}
       if(TAB_RENDERERS.employees) TAB_RENDERERS.employees();
+      empArchiveOpen(false,val);
     } else {
       showTab('jobpositions');
       var opt = (typeof v4JobOptions==='function') ? v4JobOptions().find(function(o){return o.jobCode===val;}) : null;
@@ -7873,7 +7892,7 @@ window.refreshPerfEmployeeSelects=function(){
   var v=document.getElementById('view-performance-tracking'); if(!v)return;
   var esc=function(s){return escapeHtml(String(s==null?'':s));};
   var build=function(activeOnly,includeAll){
-    var list=(DB.employees||[]).filter(function(e){return (companyFilter==='ALL'||e.company===companyFilter)&&(!activeOnly||e.status!=='Inactive');})
+    var list=(DB.employees||[]).filter(function(e){return (companyFilter==='ALL'||e.company===companyFilter)&&e.status!=='Inactive';})
       .sort(function(a,b){return (a.department||'').localeCompare(b.department||'','th')||(a.fullName||'').localeCompare(b.fullName||'','th');});
     return (includeAll?'<option value="">ทั้งหมด</option>':'')+list.map(function(e){return '<option value="'+esc(e.empCode)+'">'+esc(e.fullName)+' ('+esc(e.empCode)+') · '+esc(e.department||'-')+'</option>';}).join('');
   };
@@ -9751,7 +9770,7 @@ window.refreshPerfEmployeeSelects=function(){
     var tabs = '<div class="card ep-tabs">'+TABS.map(function(t){return '<button type="button" class="ep-tab'+(currentTab===t[0]?' active':'')+'" onclick="epTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>';
     var cards = [cardPersonal(e), cardWork(e), cardLeave(e), cardPerf(e), cardJd(e), cardSummary(e), cardMiles(e)].join('') + (window.hrdEmpExt ? window.hrdEmpExt.cards(e) : '') + (window.subAppEmpCards ? window.subAppEmpCards(e) : '');
     el.innerHTML = '<div class="ep-wrap"><div class="ep-actions"><button class="btn-ghost ep-back" onclick="showEmployeeSubtab(\'search\')">← กลับรายชื่อพนักงาน</button>'
-      + '<input class="ep-jump" list="epJumpList" placeholder="🔎 สลับไปดูพนักงานคนอื่น" onchange="epJump(this.value)" style="max-width:240px"><datalist id="epJumpList">'+(DB.employees||[]).map(function(x){return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('')+'</datalist>'
+      + '<input class="ep-jump" list="epJumpList" placeholder="🔎 สลับไปดูพนักงานคนอื่น" onchange="epJump(this.value)" style="max-width:240px"><datalist id="epJumpList">'+(DB.employees||[]).filter(function(x){return x.status!=='Inactive';}).map(function(x){return '<option value="'+attr(x.empCode+' · '+x.fullName)+'" label="'+attr([x.nickname,x.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('')+'</datalist>'
       + '<button class="btn-ghost" onclick="editEmployee(\''+attr(e.empCode)+'\')">✏️ แก้ไขประวัติ</button>'
       + '<button class="btn-ghost" onclick="printEmployeePositionDocument(\''+attr(e.empCode)+'\')">🖨️ พิมพ์ JD/KPI</button></div>'
       + '<div class="ep-top">'+head+tiles+'</div>'+tabs+'<div class="ep-grid" id="epGrid">'+cards+'</div></div>';
@@ -10112,7 +10131,7 @@ window.refreshPerfEmployeeSelects=function(){
         }
         var dl = document.getElementById('hrdEmpList');
         if(!dl){ document.body.insertAdjacentHTML('beforeend','<datalist id="hrdEmpList"></datalist>'); dl=document.getElementById('hrdEmpList'); }
-        dl.innerHTML = (DB.employees||[]).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('');
+        dl.innerHTML = (DB.employees||[]).filter(function(e){return e.status!=='Inactive';}).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('');
         renderForm(); renderTable();
       },
       add: function(prefill){ st.editing=null; st.show=true; st.prefill=prefill||null; renderForm(); var b=document.getElementById(cfg.id+'-form'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'}); },
@@ -10827,7 +10846,7 @@ html:not(.theme-soft) .side-sub button.on{background:rgba(255,255,255,.14);color
     d.innerHTML='<div class="hx-box"><h3>'+esc(title)+'</h3><div class="hx-grid">'+fields.map(function(f){ return '<div class="'+(f.span?'f2':'')+'"><label>'+esc(f.label)+(f.req?' *':'')+'</label>'+inp(f)+'</div>'; }).join('')+'</div><div class="hx-err" id="hxErr"></div><div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button class="btn-ghost" type="button" id="hxCancel">ยกเลิก</button><button class="btn-primary" type="button" id="hxSave">บันทึก</button></div></div>';
     document.body.appendChild(d);
     var dl=document.getElementById('hxEmpList'); if(!dl){ document.body.insertAdjacentHTML('beforeend','<datalist id="hxEmpList"></datalist>'); dl=document.getElementById('hxEmpList'); }
-    dl.innerHTML=(DB.employees||[]).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('');
+    dl.innerHTML=(DB.employees||[]).filter(function(e){return e.status!=='Inactive';}).map(function(e){return '<option value="'+attr(e.empCode+' · '+e.fullName)+'" label="'+attr([e.nickname,e.fullName].filter(Boolean).join(' · '))+'"></option>';}).join('');
     d.addEventListener('click',function(ev){ if(ev.target===d) d.remove(); });
     document.getElementById('hxCancel').onclick=function(){ d.remove(); };
     document.getElementById('hxSave').onclick=function(){

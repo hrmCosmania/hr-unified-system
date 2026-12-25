@@ -353,6 +353,41 @@ t('retro เต็ม: รวมส่วนต่าง OT ตามอัต�
   Object.assign(run, { status: 'APPROVED', approvedAt: U.nowISO() });
   assert.deepStrictEqual(Pay.retro(st, '2026-11', e), []);
 });
+t('ปรับเงินเดือนผ่านโปร: วันที่ + ยอดโปรเรท ตรงกับการคำนวณจริง และไม่แก้ข้อมูลก่อนบันทึก', () => {
+  assert.strictEqual(Pay.probationFrom({ start: '2026-08-01' }, 120), '2026-11-29');
+  assert.strictEqual(Pay.probationFrom({ start: '2026-08-01' }), '2026-11-29');
+  assert.strictEqual(Pay.probationFrom({}, 120), '');
+  const st = fresh(), e = monthly(st), R = E.range(st, '2026-10'), old = e.salary, before = JSON.stringify(st);
+  const p = Pay.probationPlan(st, e, old + 2000, R.days[15]);
+  assert.strictEqual(JSON.stringify(st), before);
+  assert.strictEqual(p.old, old);
+  assert.strictEqual(p.pk, '2026-10');
+  assert.deepStrictEqual(p.segs.map((g) => g.days), [15, R.days.length - 15]);
+  assert.strictEqual(U.r2(p.segs[0].amount + p.segs[1].amount), p.base);
+  Pay.setRate(e, old + 2000, R.days[15], Pay.PROBATION_NOTE);
+  assert.strictEqual(E.payBase(st, '2026-10', e).base, p.base);
+  assert.strictEqual(Pay.probationPlan(st, e, old + 3000, U.addDays(R.end, 5)).done, true);
+});
+t('ปรับเงินเดือนผ่านโปร: กรณีที่ต้องไม่ให้บันทึก', () => {
+  const st = fresh(), e = monthly(st), R = E.range(st, '2026-10'), err = (...a) => Pay.probationPlan(st, e, ...a).error || '';
+  assert.ok(err(e.salary + 1, ''));
+  assert.ok(err(0, R.days[3]));
+  assert.ok(err(e.salary, R.days[3]));
+  assert.ok(e.start && err(e.salary + 1, U.addDays(e.start, -1)));
+  Pay.setRate(e, e.salary + 500, R.days[10]);
+  assert.ok(/หลังจากวันนี้/.test(err(e.salary + 1000, R.days[3])));
+  assert.ok(Pay.probationPlan(st, e, e.salary + 1000, R.days[10]).dup);
+  e.salary = 0; e.rates = [];
+  assert.ok(/ยังไม่มีเงินเดือนเดิม/.test(err(20000, R.days[3])));
+});
+t('ปรับเงินเดือนผ่านโปร: ย้อนไปงวดที่ปิดแล้ว → ยอดตกเบิกตรงกับที่ระบบคิดจริง', () => {
+  const st = fresh(), e = monthly(st), S9 = E.range(st, '2026-09');
+  st.pay.settings.retroFull = false;
+  const p = Pay.probationPlan(st, e, e.salary + 1000, S9.days[10]);
+  assert.ok(p.closed.includes('2026-09') && p.retro > 0);
+  Pay.setRate(e, e.salary + 1000, S9.days[10], Pay.PROBATION_NOTE);
+  assert.strictEqual(U.r2(U.sum(Pay.retro(st, '2026-10', e), (x) => x.amount)), p.retro);
+});
 t('approval check flags invalid tax ID', () => {
   const st = fresh(), e = monthly(st);
   e.pay.taxId = '1101700203451';

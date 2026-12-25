@@ -11,13 +11,13 @@ import { Ring } from './Career'
 
 export default function EmployeeProfile() {
   const { id } = useParams()
-  const { data, idx, visibleEmpIds, isHR } = useStore()
+  const { data, idx, visibleEmpIds, archiveEmpIds, isHR } = useStore()
   const [tab, setTab] = useState('overview')
   const [cert, setCert] = useState(null)
   const [editTalent, setEditTalent] = useState(false)
   const e = idx.emp[id]
   if (!e) return <div className="text-slate-400">ไม่พบพนักงาน</div>
-  if (!visibleEmpIds.has(e.id)) return <Navigate to="/" replace />
+  if (!visibleEmpIds.has(e.id) && !archiveEmpIds.has(e.id)) return <Navigate to="/" replace />
 
   const pos = idx.pos[e.position_id]
   const mgr = idx.emp[e.manager_id]

@@ -28,7 +28,7 @@ export default function Settings() {
               <div className="text-xs text-slate-500">{isDemo ? 'ตั้งค่า VITE_SUPABASE_URL และ VITE_SUPABASE_ANON_KEY ในไฟล์ .env เพื่อใช้งานจริง' : import.meta.env.VITE_SUPABASE_URL}</div></div>
           </div>
           <div className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
-            {[['พนักงาน', data.employees.length], ['หลักสูตร', data.courses.length], ['รุ่นอบรม', data.training_sessions.length], ['การลงทะเบียน', data.enrollments.length], ['ใบประกาศ', data.certificates.length], ['IDP', data.idps.length]].map(([l, n]) => (
+            {[['พนักงาน', data.employees.filter((e) => e.status !== 'resigned').length], ['หลักสูตร', data.courses.length], ['รุ่นอบรม', data.training_sessions.length], ['การลงทะเบียน', data.enrollments.length], ['ใบประกาศ', data.certificates.length], ['IDP', data.idps.length]].map(([l, n]) => (
               <div key={l} className="rounded-lg bg-slate-50 px-3 py-2"><div className="text-xs text-slate-400">{l}</div><b>{n.toLocaleString()}</b></div>
             ))}
           </div>

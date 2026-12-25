@@ -489,6 +489,40 @@
     return emp;
   };
 
+  /* ---------------- ปรับเงินเดือนผ่านทดลองงาน ---------------- */
+  // วันแรกหลังครบทดลองงาน = วันเริ่มงาน + จำนวนวันทดลองงาน (120 วัน: เริ่ม 1 ส.ค. → ครบวันที่ 28 พ.ย. → อัตราใหม่ 29 พ.ย.)
+  Pay.PROBATION_NOTE = 'ผ่านทดลองงาน';
+  Pay.probationFrom = (emp, days) => (emp.start ? U.addDays(emp.start, +days || 120) : '');
+  // ลองคำนวณก่อนบันทึก (ไม่แก้ข้อมูลจริง) → { error } หรือ { old, pk, base, segs, retro… }
+  Pay.probationPlan = (s, emp, salary, from) => {
+    salary = +salary || 0;
+    if (!from) return { error: 'กรุณาระบุวันที่อัตราใหม่มีผล' };
+    if (emp.start && from < emp.start) return { error: 'วันที่มีผลอยู่ก่อนวันเริ่มงาน' };
+    if (emp.end && from > emp.end) return { error: 'วันที่มีผลอยู่หลังวันทำงานวันสุดท้าย' };
+    const later = (emp.rates || []).find((h) => h.from > from);
+    if (later) return { error: `มีอัตรา ${U.num(later.salary)} ที่มีผลหลังจากวันนี้แล้ว (${U.fmtDate(later.from)}) — ถ้าต้องแก้ย้อนหลัง ให้แก้ที่ข้อมูลเงินเดือนของพนักงานคนนี้` };
+    const old = E.rateOn(emp, U.addDays(from, -1));
+    if (!old) return { error: 'พนักงานคนนี้ยังไม่มีเงินเดือนเดิมในระบบ — กรอกเงินเดือนก่อน' };
+    const pk = E.periodOf(s, from), dup = (emp.rates || []).find((h) => h.from === from);
+    const out = { old, pk, dup: dup || null, done: (emp.rates || []).some((h) => h.note === Pay.PROBATION_NOTE) };
+    if (!(salary > 0)) return Object.assign(out, { error: 'กรุณาใส่เงินเดือนใหม่' });
+    if (salary === E.rateOn(emp, from)) return Object.assign(out, { error: 'เงินเดือนใหม่เท่ากับอัตราที่มีอยู่แล้ว' });
+    const next = Pay.setRate(JSON.parse(JSON.stringify(emp)), salary, from, Pay.PROBATION_NOTE);
+    const pb = E.payBase(s, pk, next);
+    out.base = pb.base;
+    // เงินต่อช่วง: ช่วงสุดท้าย = ยอดรวม − ช่วงก่อนหน้า เพื่อให้รวมกันตรงยอดเสมอ
+    const div = pb.prorate && pb.prorate.by === 'DIV' ? pb.prorate.div : E.range(s, pk).days.length;
+    let left = pb.base;
+    out.segs = pb.segs.map((g, i) => {
+      const amount = i === pb.segs.length - 1 ? U.r2(left) : U.r2((g.rate * g.days) / div);
+      left -= amount;
+      return Object.assign({}, g, { amount });
+    });
+    out.closed = Object.entries(s.pay.runs).filter(([k, r]) => k >= pk && r.status === 'APPROVED' && r.rows.some((x) => x.e === emp.id)).map(([k]) => k).sort();
+    out.retro = U.r2(U.sum(out.closed, (k) => E.payBase(s, k, next).base - E.payBase(s, k, emp).base));
+    return out;
+  };
+
   /* ---------------- รันงวดเงินเดือน ---------------- */
   Pay.status = (s, pk) => {
     const P = s.periods[pk];

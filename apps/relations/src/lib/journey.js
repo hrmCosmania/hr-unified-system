@@ -9,6 +9,9 @@ export const STAGES = [
   { key: 'offboard', label: 'Offboard', th: 'อำลา', icon: 'Plane', color: '#8B5CF6', theme: 'violet', card: 'Farewell with Care', desc: 'Exit Interview · Handover · Alumni' }
 ]
 
+// งานของคนลาออก: เหลือเฉพาะช่วง offboard (เช่น Exit interview) งานช่วงอื่นไม่ต้องแสดงแล้ว
+export const taskAlive = (m, emp) => !emp || emp.status !== 'resigned' || m.stage === 'offboard'
+
 export function stageOf(e) {
   if (e.status === 'resigned') return 'offboard'
   if (e.hire_date && new Date(e.hire_date) > new Date()) return 'attract'

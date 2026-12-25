@@ -12,7 +12,7 @@ export default function People() {
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') || '')
   const [dept, setDept] = useState('')
-  const [status, setStatus] = useState('current')
+  const [status, setStatus] = useState(params.get('status') || 'current')
   const [sel, setSel] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -59,8 +59,9 @@ export default function People() {
             {app.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
           <select className="select" style={{ maxWidth: 180 }} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="current">ปัจจุบัน</option><option value="probation">ทดลองงาน</option><option value="resigned">พ้นสภาพ</option><option value="all">ทั้งหมด</option>
+            <option value="current">ปัจจุบัน</option><option value="probation">ทดลองงาน</option><option value="resigned">ลาออกแล้ว (Archive)</option><option value="all">ทั้งหมด รวมลาออก</option>
           </select>
+          <button className="btn btn-ghost btn-sm" onClick={() => setStatus(status === 'resigned' ? 'current' : 'resigned')}>{status === 'resigned' ? '← พนักงานปัจจุบัน' : `📦 พนักงานลาออก (${app.employees.length - active.length})`}</button>
           <span className="small faint" style={{ marginLeft: 'auto' }}>{rows.length} คน</span>
         </div>
         {rows.length === 0 ? <Empty icon="SearchX" text="ไม่พบพนักงานที่ค้นหา" /> : (

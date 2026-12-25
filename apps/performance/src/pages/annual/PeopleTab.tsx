@@ -10,7 +10,7 @@ import RosterCard from "./RosterCard";
 import { FilterRow, Pick, SearchBox, deptsOf, matchText } from "./filters";
 
 const PAGE = 20;
-type Filter = "all" | "todo" | "done" | "unassigned" | "exempt";
+type Filter = "all" | "todo" | "done" | "unassigned" | "exempt" | "resigned";
 
 /** เลือกผู้ประเมินแบบค้นหาได้: พิมพ์ชื่อจริง นามสกุล ชื่อเล่น หรือรหัสพนักงาน */
 export function EvaluatorSelect({ value, onChange, exclude, disabled, label, none, gone }: { value: string | null; onChange: (code: string) => void; exclude?: string | null; disabled: boolean; label: string; none: string; gone?: boolean }) {
@@ -150,11 +150,12 @@ export default function PeopleTab() {
   }, [ov.people, dir]);
   const rows = useMemo(() => {
     return ov.people.filter((p) => {
-      if (isResigned(p)) return false;   // ลาออกแล้ว: ไม่แสดงชื่อในรายการ (ข้อมูลเดิมยังอยู่ในฐานข้อมูล)
+      if (isResigned(p) !== (filter === "resigned")) return false;   // ลาออกแล้ว = Archive: แสดงเฉพาะเมื่อเลือกตัวกรอง "ลาออกแล้ว"
       if (company && p.info.company !== company) return false;
       if (dept && (p.info.dept?.trim() ?? "") !== dept) return false;
       if (evalr && p.evaluator_code !== evalr && p.evaluator2_code !== evalr) return false;
       if (!matchText(p, q)) return false;
+      if (filter === "resigned") return true;
       if (filter === "exempt") return isOut(p);
       if (isOut(p)) return filter === "all";
       if (filter === "unassigned") return !p.evaluator_code;
@@ -179,7 +180,7 @@ export default function PeopleTab() {
         <Pick label="ฝ่าย" value={dept} onChange={(v) => reset(() => setDept(v))} all="ทุกฝ่าย" options={depts.map((d) => ({ value: d, label: d }))} />
         <Pick label="ผู้ประเมิน" value={evalr} onChange={(v) => reset(() => setEvalr(v))} all="ทุกผู้ประเมิน" options={evaluators} />
         <select className={`input w-auto ${filter !== "all" ? "border-brand-500 bg-brand-50" : ""}`} aria-label="สถานะ" value={filter} onChange={(e) => reset(() => setFilter(e.target.value as Filter))}>
-          <option value="all">ทุกสถานะ</option><option value="todo">ยังไม่ส่ง</option><option value="done">ส่งครบ</option><option value="unassigned">ไม่มีผู้ประเมิน</option><option value="exempt">ไม่อยู่ในเกณฑ์ / ลาออก</option>
+          <option value="all">ทุกสถานะ</option><option value="todo">ยังไม่ส่ง</option><option value="done">ส่งครบ</option><option value="unassigned">ไม่มีผู้ประเมิน</option><option value="exempt">ไม่อยู่ในเกณฑ์</option><option value="resigned">📦 ลาออกแล้ว (ดูย้อนหลัง)</option>
         </select>
       </FilterRow>
 

@@ -376,6 +376,17 @@
       return { from: 'table', employees: data || [] };
     },
 
+    // จำนวนวันทดลองงาน + ผลประเมินทดลองงานจากระบบ HR → { รหัสพนักงาน: { days, result, at } } (อ่านอย่างเดียว)
+    async hruProbation() {
+      if (!this.sb || !CFG.hostApp) return {};
+      const r = await this.sb.from('hr_db').select('employees:data->employees,actions:data->probationActions').eq('id', 'main').maybeSingle();
+      if (r.error) throw r.error;
+      const out = {};
+      ((r.data && r.data.employees) || []).forEach((e) => (out[e.empCode] = { days: +e.probationDays || 120, result: '', at: '' }));
+      ((r.data && r.data.actions) || []).forEach((a) => { if (out[a.employeeCode] && a.status === 'completed' && a.result) Object.assign(out[a.employeeCode], { result: a.result, at: String(a.assessedAt || '').slice(0, 10) }); });
+      return out;
+    },
+
     /* ---------- หน้าจอก่อนเข้าระบบ ---------- */
     loading(on, msg) {
       let el = document.getElementById('cloudLoading');

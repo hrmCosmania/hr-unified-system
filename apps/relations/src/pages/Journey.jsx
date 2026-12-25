@@ -4,7 +4,7 @@ import { useLoad } from '../lib/hooks'
 import { list, update } from '../lib/api'
 import { Badge, Cover, Icon, PageHead, Person, Stat, Tabs, thDate, daysUntil, tenureYears, Empty } from '../components/ui'
 import EmployeeDrawer from '../components/EmployeeDrawer'
-import { STAGES, stageOf } from '../lib/journey'
+import { STAGES, stageOf, taskAlive } from '../lib/journey'
 
 const OWNER = { hr: 'HR', manager: 'หัวหน้างาน', employee: 'พนักงาน', buddy: 'Buddy' }
 
@@ -22,15 +22,17 @@ export default function Journey() {
   }, [app.isHR, app.employees, app.me.id])
 
   const emps = app.employees.filter((e) => !scopeIds || scopeIds.has(e.id))
-  const counts = Object.fromEntries(STAGES.map((s) => [s.key, emps.filter((e) => stageOf(e) === s.key).length]))
-  const stageMiles = (miles || []).filter((m) => m.stage === stage && (!scopeIds || scopeIds.has(m.employee_id)))
+  // พ้นวันสุดท้ายแล้ว = Archive (ดูที่หน้าพนักงาน › พนักงานลาออก)
+  const shown = emps.filter((e) => e.status !== 'resigned' || (e.end_date && daysUntil(e.end_date) >= 0))
+  const counts = Object.fromEntries(STAGES.map((s) => [s.key, shown.filter((e) => stageOf(e) === s.key).length]))
+  const stageMiles = (miles || []).filter((m) => m.stage === stage && taskAlive(m, app.empById[m.employee_id]) && (!scopeIds || scopeIds.has(m.employee_id)))
   const todo = stageMiles.filter((m) => m.status === 'pending' || m.status === 'overdue').filter((m) => daysUntil(m.due_date) <= 45).sort((a, b) => (a.due_date > b.due_date ? 1 : -1))
-  const overdue = (miles || []).filter((m) => m.status === 'overdue' && (!scopeIds || scopeIds.has(m.employee_id)))
+  const overdue = (miles || []).filter((m) => m.status === 'overdue' && taskAlive(m, app.empById[m.employee_id]) && (!scopeIds || scopeIds.has(m.employee_id)))
   const inStage = new Set(emps.filter((e) => stageOf(e) === stage).map((e) => e.id))
   const cohortMiles = stageMiles.filter((m) => inStage.has(m.employee_id) && daysUntil(m.due_date) <= 0)
   const doneRate = cohortMiles.length ? Math.round((100 * cohortMiles.filter((m) => m.status === 'done').length) / cohortMiles.length) : 0
   const S = STAGES.find((s) => s.key === stage)
-  const people = emps.filter((e) => stageOf(e) === stage)
+  const people = shown.filter((e) => stageOf(e) === stage)
 
   async function markDone(m) {
     await update('er_journey_milestones', { id: m.id }, { status: 'done', completed_at: new Date().toISOString() })
@@ -106,7 +108,7 @@ export default function Journey() {
               </div>
             )
           ) : (
-            people.length === 0 ? <Empty text="ไม่มีพนักงานในช่วงนี้" /> : (
+            people.length === 0 ? <Empty text={stage === 'offboard' ? 'ไม่มีพนักงานในช่วงนี้ · คนที่พ้นวันสุดท้ายแล้วดูได้ที่หน้า พนักงาน › พนักงานลาออก' : 'ไม่มีพนักงานในช่วงนี้'} /> : (
               <div className="grid g3" style={{ gap: 12 }}>
                 {people.slice(0, 60).map((e) => (
                   <div key={e.id} className="card card-pad clickable" style={{ padding: 14 }} onClick={() => setSel(e)}>
