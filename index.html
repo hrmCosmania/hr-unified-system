@@ -654,7 +654,7 @@ html body #authGate#authGate .auth-gate-box{background:rgba(255,255,255,.94)!imp
 </div>
 </form>
 </section>
-<section class="card subview active" id="employee-sub-search"><input class="hidden" id="empSearch" value=""/><div class="toolbar"><div><h2>ค้นหาพนักงาน</h2><div class="sub">ใช้ตัวกรองร่วมกันเพื่อค้นหารายชื่อได้อย่างแม่นยำ</div></div><div class="toolbar-right small" id="empCount"></div></div><div class="filter-grid"><div class="field"><label>ฝ่าย</label><select id="empDivisionFilter" onchange="renderEmployeesTable()"><option value="">ทุกฝ่าย</option></select></div><div class="field"><label>แผนก</label><select id="empDepartmentFilter" onchange="renderEmployeesTable()"><option value="">ทุกแผนก</option></select></div><div class="field"><label>ตำแหน่ง</label><select id="empPositionFilter" onchange="renderEmployeesTable()"><option value="">ทุกตำแหน่ง</option></select></div><div class="field"><label>สถานะ</label><select id="empStatusFilter" onchange="renderEmployeesTable()"><option value="">ทุกสถานะ</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div><div class="field"><label>ชื่อหรือรหัสพนักงาน</label><input id="empNameFilter" oninput="renderEmployeesTable()" placeholder="ชื่อ รหัส ชื่อเล่น Email"/></div><div class="filter-actions"><button class="btn-ghost" id="empClearFilters" onclick="clearEmployeeFilters()">ล้างตัวกรอง</button></div></div><div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>พนักงาน</th><th>บริษัท</th><th>ตำแหน่ง / แผนก</th><th>Job Code</th><th>หัวหน้างาน</th><th>สถานะ</th><th>Email</th><th>การดำเนินการ</th></tr></thead><tbody id="employeesTbody"></tbody></table></div><div class="empty hidden" id="employeesEmpty">ยังไม่มีข้อมูลพนักงาน</div></section>
+<section class="card subview active" id="employee-sub-search"><input class="hidden" id="empSearch" value=""/><div class="toolbar"><div><h2>ค้นหาพนักงาน</h2><div class="sub">ใช้ตัวกรองร่วมกันเพื่อค้นหารายชื่อได้อย่างแม่นยำ</div></div><div class="toolbar-right small" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="empCount"></span><button class="btn-ghost btn-sm" id="empPayToggle" type="button" onclick="empPayToggle()">👁 แสดงเงินเดือน</button></div></div><div class="filter-grid"><div class="field"><label>ฝ่าย</label><select id="empDivisionFilter" onchange="renderEmployeesTable()"><option value="">ทุกฝ่าย</option></select></div><div class="field"><label>แผนก</label><select id="empDepartmentFilter" onchange="renderEmployeesTable()"><option value="">ทุกแผนก</option></select></div><div class="field"><label>ตำแหน่ง</label><select id="empPositionFilter" onchange="renderEmployeesTable()"><option value="">ทุกตำแหน่ง</option></select></div><div class="field"><label>สถานะ</label><select id="empStatusFilter" onchange="renderEmployeesTable()"><option value="">ทุกสถานะ</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div><div class="field"><label>ชื่อหรือรหัสพนักงาน</label><input id="empNameFilter" oninput="renderEmployeesTable()" placeholder="ชื่อ รหัส ชื่อเล่น Email"/></div><div class="filter-actions"><button class="btn-ghost" id="empClearFilters" onclick="clearEmployeeFilters()">ล้างตัวกรอง</button></div></div><div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>พนักงาน</th><th>บริษัท</th><th>ตำแหน่ง / แผนก</th><th style="text-align:right">เงินเดือน</th><th>Job Code</th><th>หัวหน้างาน</th><th>สถานะ</th><th>Email</th><th>การดำเนินการ</th></tr></thead><tbody id="employeesTbody"></tbody></table></div><div class="empty hidden" id="employeesEmpty">ยังไม่มีข้อมูลพนักงาน</div></section>
 </div>
 <!-- ============ ORG CHART ============ -->
 <div class="view" id="view-orgchart"><section class="card"><div class="module-intro"><div><h2>ผังองค์กร</h2><div class="sub">แสดงโครงสร้างตาม JSON ของแต่ละบริษัท พร้อมค้นหา ย่อ/ขยาย และปรับระดับการมองเห็น</div></div><div class="actions" style="margin-top:0"><select id="orgCompanySelect" onchange="v4OrgCollapsed.clear();renderOrgChartV4()"><option value="CMN">CMN — คอสเมเนีย</option><option value="CIL">CIL — คอสซูติค</option></select><input class="search-input" id="orgSearchV4" oninput="renderOrgChartV4()" placeholder="ค้นหาชื่อ แผนก หรือตำแหน่ง"/></div></div></section><div class="org-shell"><aside class="org-outline-panel"><div class="org-outline-head"><strong>โครงสร้างองค์กร</strong><div class="small" id="orgNodeCount"></div></div><div class="org-outline-body" id="orgTreeOutline"></div></aside><section class="org-canvas-panel"><div class="org-canvas-toolbar"><div class="actions" style="margin:0"><button class="btn-ghost btn-sm" onclick="expandAllOrg()">ขยายทั้งหมด</button><button class="btn-ghost btn-sm" onclick="collapseOrgGroups()">ย่อกลุ่ม</button><button class="btn-ghost btn-sm" onclick="fitOrgChart()">พอดีหน้าจอ</button></div><div class="actions" style="margin:0"><button class="btn-ghost btn-sm" onclick="setOrgZoom(-.1)">−</button><span class="small" id="orgZoomLabel">100%</span><button class="btn-ghost btn-sm" onclick="setOrgZoom(.1)">＋</button><button class="btn-ghost btn-sm" onclick="window.print()">พิมพ์</button><button id="orgFullscreenBtnV47" type="button" class="btn-ghost btn-sm org-fullscreen-button-v47" onclick="toggleOrgFullscreenV47()" title="ขยายผังองค์กรเต็มหน้าจอ" aria-label="ขยายผังองค์กรเต็มหน้าจอ"></button></div></div><div class="org-viewport" id="orgChartViewport"><div class="org-canvas" id="orgChartCanvas"></div></div></section></div></div>
@@ -3915,6 +3915,7 @@ function renderEmployeesTable(){
     return '<tr><td><div class="gs-person" style="cursor:pointer" onclick="openEmployeeProfile(\''+v4EscapeAttr(e.empCode)+'\')" title="คลิกเพื่อดูโปรไฟล์พนักงาน"><div class="gs-avatar" style="background:'+grad+'">'+escapeHtml(initials)+'</div><div class="gs-info"><b>'+escapeHtml(e.fullName)+'</b><span>'+escapeHtml(e.empCode)+(e.nickname?' · '+escapeHtml(e.nickname):'')+'</span></div></div></td>'
     +'<td><span class="gs-co-badge '+escapeHtml(e.company)+'"><span class="dot"></span>'+escapeHtml(e.company)+'</span></td>'
     +'<td><div class="gs-pos">'+escapeHtml(e.position||'-')+'</div><div class="gs-dept">'+escapeHtml(e.department||'-')+(employeeDivision(e)?' · '+escapeHtml(employeeDivision(e)):'')+'</div></td>'
+    +'<td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums">'+(window.empPayCell?window.empPayCell(e.empCode):'-')+'</td>'
     +'<td class="gs-mono">'+escapeHtml(e.jobCode||'-')+'</td>'
     +'<td class="gs-muted">'+escapeHtml(getEmployeeName(e.parentId)||'-')+'</td>'
     +'<td><span class="gs-status-pill '+statusKey+'"><span class="dot"></span>'+statusLabel+'</span></td>'
@@ -11533,6 +11534,38 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
   if(typeof prevTab==='function') window.epTab=function(t){ prevTab(t); var c=cur(); if(t==='pay' && c){ var x=cache[c]; if(!x || (x.state!=='loading' && Date.now()-x.at>=TTL)){ load(c); rerender(); } } };
   var prev=window.hrdEmpExt.cards;
   window.hrdEmpExt.cards=function(e){ return prev(e)+payCards(e); };
+})();
+</script>
+<script id="employee-pay-column-script">
+/* คอลัมน์ "เงินเดือน" ในทะเบียนพนักงาน: อ่านจากระบบเงินเดือน (Payroll Full Loop) ผ่าน RPC plfl_emp_pay_list
+   ซ่อนไว้ก่อนเสมอ โหลดเมื่อกด "แสดงเงินเดือน" เท่านั้น · เก็บในหน่วยความจำ ไม่บันทึกลง DB
+   ปิดเองเมื่อเปลี่ยนบริษัท / ออกจากระบบ */
+(function(){
+  var list=null, forCo='', state='off', seq=0;
+  function btn(){ var b=document.getElementById('empPayToggle'); if(b){ b.textContent=state==='on'?'🙈 ซ่อนเงินเดือน':state==='loading'?'กำลังโหลด…':'👁 แสดงเงินเดือน'; b.disabled=state==='loading'; } }
+  function hide(){ seq++; list=null; state='off'; btn(); }
+  window.empPayCell=function(code){
+    if(state==='on' && forCo!==companyFilter) hide();
+    if(state!=='on') return '<span class="gs-muted" title="กดปุ่ม แสดงเงินเดือน">••••••</span>';
+    var x=list[code];
+    if(!x) return '<span class="gs-muted" title="ไม่มีรหัสนี้ในระบบเงินเดือน">-</span>';
+    if(!(+x.salary>0)) return '<span class="gs-muted">ยังไม่กรอก</span>';
+    return '<b>'+(+x.salary).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+'</b>'+(x.payType==='D'?' <span class="gs-muted">/วัน</span>':'');
+  };
+  window.empPayToggle=function(){
+    if(state==='on'){ hide(); renderEmployeesTable(); return; }
+    if(state==='loading') return;
+    var co=companyFilter, my=++seq;
+    var codes=DB.employees.filter(function(e){ return co==='ALL'||e.company===co; }).map(function(e){ return e.empCode; }).filter(Boolean);
+    state='loading'; btn();
+    Promise.resolve(supabaseClient.rpc('plfl_emp_pay_list',{p_codes:codes})).then(function(r){
+      if(r.error) throw r.error;
+      if(my!==seq) return;
+      if(r.data && r.data.denied){ hide(); alert('บัญชีนี้ไม่มีสิทธิ์ดูเงินเดือน\nเห็นได้เฉพาะบทบาท ผู้ดูแลระบบ / HR / บัญชี ในระบบเงินเดือน'); return; }
+      list=(r.data && r.data.list)||{}; forCo=co; state='on'; btn(); renderEmployeesTable();
+    }).catch(function(e){ if(my!==seq) return; hide(); alert('โหลดเงินเดือนไม่สำเร็จ: '+(e&&e.message||e)); });
+  };
+  try{ supabaseClient.auth.onAuthStateChange(function(ev,s){ if(!s && state!=='off'){ hide(); renderEmployeesTable(); } }); }catch(e){}
 })();
 </script>
 <style id="annual-appraisal-style">
