@@ -12,10 +12,11 @@ import OverviewTab, { EmptyRound } from "./OverviewTab";
 import PeopleTab from "./PeopleTab";
 import AttendanceTab from "./AttendanceTab";
 import ResultsTab from "./ResultsTab";
+import CalibrationTab from "./CalibrationTab";
 import AccountsTab from "./AccountsTab";
 
-type Tab = "overview" | "people" | "attendance" | "results" | "accounts";
-const TABS: Tab[] = ["overview", "people", "attendance", "results", "accounts"];
+type Tab = "overview" | "people" | "attendance" | "results" | "calibration" | "accounts";
+const TABS: Tab[] = ["overview", "people", "attendance", "results", "calibration", "accounts"];
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e));
 
@@ -98,6 +99,7 @@ export default function AnnualHr() {
           { value: "people", label: "ผู้ประเมิน & ความคืบหน้า", count: open.filter((p) => p.forms.length).length },
           { value: "attendance", label: "สถิติ & วินัย" },
           { value: "results", label: "ผลการประเมิน" },
+          { value: "calibration", label: "เทียบเกรด (HR)" },
           { value: "accounts", label: "บัญชีผู้ประเมิน" },
         ]} />
         <div className="mt-5">
@@ -105,6 +107,7 @@ export default function AnnualHr() {
           {tab === "people" && <PeopleTab />}
           {tab === "attendance" && <AttendanceTab />}
           {tab === "results" && <ResultsTab />}
+          {tab === "calibration" && <CalibrationTab />}
           {tab === "accounts" && <AccountsTab />}
         </div>
       </div>
