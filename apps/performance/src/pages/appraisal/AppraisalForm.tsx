@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarCheck, CircleCheck, ClipboardCheck, Clock, Eraser, Info, Lock, Pencil, Plus, Send, TriangleExclamationPoint, X } from "lucide-react";
+import { ArrowLeft, Award, CalendarCheck, CircleCheck, ClipboardCheck, Clock, Eraser, Info, Lock, Pencil, Plus, Send, TriangleExclamationPoint, X } from "lucide-react";
 import { Button, Card, Modal, cx } from "../../components/ui";
 import { normalizeForm, getAnnualApi, groupComps, type AnnualForm, type AnnualItem, type CompRow, type KpiRow, type SaveResult } from "../../lib/annual";
 import { RATING_LABELS, behaviorMax, competencyScore, kpiScore, round } from "../../lib/annualScoring";
+import { PRELIM_NOTE, PRELIM_TITLE, prelimOf } from "../../lib/annualPrelim";
 import { useAppraisal } from "./AppraisalApp";
 
 const COMP_TONE: Record<string, string> = { Core: "bg-brand-500", Functional: "bg-leaf-600", Managerial: "bg-[#4b3bb5]" };
@@ -72,7 +73,7 @@ const Note = ({ icon, tone = "info", children }: { icon: ReactNode; tone?: "info
 );
 
 export interface FormEditorProps {
-  item: Pick<AnnualItem, "plan_id" | "emp_code" | "info" | "form" | "self" | "status" | "submitted_at">;
+  item: Pick<AnnualItem, "plan_id" | "emp_code" | "info" | "form" | "self" | "prelim" | "status" | "submitted_at">;
   locked: boolean;
   lockedNote?: ReactNode;
   /** ข้อความแจ้งเหนือแบบฟอร์ม (เช่น เป็นผู้ประเมินคนที่ 2 / HR กรอกแทน) */
@@ -134,6 +135,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
   const pct = max ? Math.min(100, (raw / max) * 100) : 0, ring = 2 * Math.PI * 54;
   const attPct = att?.score.total != null && att.score.max ? Math.min(100, (att.score.total / att.score.max) * 100) : 0;
   const manual = manualKpi(form);
+  const prelim = item.prelim ? prelimOf({ level, comps: form.comps, kpi: form.kpi, attTotal: att?.score.total, src: item.prelim }) : null;
 
   const setComp = (i: number, patchRow: Partial<CompRow>) => setForm((f) => ({ ...f, comps: f.comps.map((x, n) => (n === i ? { ...x, ...patchRow } : x)) }));
   const setKpi = (i: number, patchRow: Partial<KpiRow>) => setForm((f) => ({ ...f, kpi: f.kpi.map((x, n) => (n === i ? { ...x, ...patchRow } : x)) }));
@@ -290,7 +292,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
           </Section>
         </div>
 
-        <aside className="lg:sticky lg:top-20 min-w-0">
+        <aside className="lg:sticky lg:top-20 min-w-0 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
           <div className="grid gap-3 items-start">
           <Card className="p-5">
             <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-3"><ClipboardCheck size={18} className="text-brand-600" />สรุปคะแนนด้านผลงาน</h3>
@@ -312,6 +314,26 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
             </ul>
             {!asHr && <p className="text-xs text-ink-3 mt-3">{att ? "คะแนนวินัย" : "คะแนนสถิติการมาทำงานและวินัย"} HR เป็นผู้บันทึก · เกรดสุดท้ายประกาศโดย HR</p>}
           </Card>
+          {prelim && (
+            <Card className="p-5">
+              <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2"><Award size={18} className="text-brand-600" />{PRELIM_TITLE}</h3>
+              {prelim.state === "ready" ? (
+                <>
+                  <div className="flex items-center gap-3 my-3">
+                    <span className="min-w-[56px] h-14 px-3 rounded-xl text-white font-display text-[26px] font-semibold flex items-center justify-center" style={{ background: prelim.grade.color }}>{prelim.grade.grade}</span>
+                    <div><b className="block font-display text-[24px] leading-none text-navy-800">{fmtN(prelim.total)}%</b><span className="text-[13px] text-ink-2">{prelim.grade.level}</span></div>
+                  </div>
+                  {([["ผลงาน/พฤติกรรม", prelim.behaviorPct, prelim.weights.behavior], ["สถิติการมาทำงาน", prelim.attendancePct, prelim.weights.attendance], ["ระเบียบวินัย", prelim.regulationPct, prelim.weights.regulation]] as [string, number, number][]).map(([t, v, mx]) => (
+                    <div key={t} className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2">{t}</span><b className="tabular-nums">{fmtN(v)}% / {mx}%</b></div>
+                  ))}
+                  {item.prelim?.two && <p className="text-xs text-ink-3 mt-2">คิดจากคะแนนในแบบประเมินฉบับนี้เท่านั้น ยังไม่รวมผู้ประเมินอีกท่าน</p>}
+                  <div className="mt-3"><Note tone="warn" icon={<TriangleExclamationPoint size={16} />}>{PRELIM_NOTE}</Note></div>
+                </>
+              ) : (
+                <p className="text-[13px] text-ink-3 mt-2">{prelim.state === "waiting" ? "ให้คะแนนครบแล้ว รอ HR บันทึกสถิติการมาทำงานให้ครบ จึงจะแสดง % และเกรด" : "จะแสดง % และเกรดเมื่อให้คะแนนสมรรถนะและ KPI ครบทุกข้อ"}</p>
+              )}
+            </Card>
+          )}
           {!asHr && (
             <Card className="p-4">
               <div className="flex items-baseline justify-between gap-2">
@@ -345,6 +367,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
       <Modal open={confirm === "submit"} onClose={() => setConfirm(null)} title="ยืนยันส่งผลการประเมิน"
         footer={<><Button variant="secondary" onClick={() => setConfirm(null)}>ยกเลิก</Button><Button variant="leaf" disabled={busy} onClick={() => save(true)}><Send size={15} />ยืนยันส่งผล</Button></>}>
         <p className="text-sm text-ink-2">ส่งผลการประเมินของ <b>{fullName}</b>?</p>
+        {prelim?.state === "ready" && <p className="text-sm text-ink-2 mt-2">{PRELIM_TITLE}: <b>{fmtN(prelim.total)}% · เกรด {prelim.grade.grade}</b></p>}
         <p className="text-sm text-ink-3 mt-1">{asHr ? "ส่งแล้วผู้ประเมินจะแก้ไม่ได้ (HR เปิดให้แก้ได้อีกครั้งจากหน้าผู้ประเมิน)" : "ส่งแล้วแก้ไขไม่ได้ ถ้าต้องแก้ให้ติดต่อ HR"}</p>
       </Modal>
       <Modal open={confirm === "clear"} onClose={() => setConfirm(null)} title="ล้างข้อมูลเพื่อประเมินใหม่"

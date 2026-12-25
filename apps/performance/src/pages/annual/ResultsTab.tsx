@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Banknote, Check, Download, Search, X } from "lucide-react";
+import { Banknote, Check, Download, Search, TriangleExclamationPoint, X } from "lucide-react";
 import { Button, Card, Empty, Modal, Stat } from "../../components/ui";
 import { ATTENDANCE_RULES, GRADES, groupOf, type AttKey } from "../../lib/annualScoring";
 import { isLineLead, isResigned, type HrPerson, type PersonResult } from "../../lib/annualHr";
+import { PRELIM_NOTE, PRELIM_TITLE } from "../../lib/annualPrelim";
 import { PersonName, fmtN } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
 import RaiseModal from "./RaiseModal";
@@ -57,13 +58,14 @@ function Detail({ p, r, onClose }: { p: HrPerson; r: PersonResult; onClose: () =
       </div>
       <div className="mt-4 rounded-xl bg-[#f6f9fc] p-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <span>คะแนนรวม <b className="text-lg text-navy-800">{pctText(r.total)}</b></span>
-        <span className="flex items-center gap-2">เกรด <GradeChip r={r} />{r.ready ? <span className="text-ink-2">{r.grade.level}</span> : <span className="text-ink-3">(ยังไม่ครบ ยังไม่ตัดเกรด)</span>}</span>
+        <span className="flex items-center gap-2">{ov.settings.phase === 4 ? "เกรด" : "เกรดเบื้องต้น"} <GradeChip r={r} />{r.ready ? <span className="text-ink-2">{r.grade.level}</span> : <span className="text-ink-3">(ยังไม่ครบ ยังไม่ตัดเกรด)</span>}</span>
         <span>อายุงาน <b>{r.tenure}</b> ปี ({groupOf({ level: p.info.level || "O1", productionLineLead: isLineLead(p) }) === "ops" ? "กลุ่มปฏิบัติการ" : "กลุ่มเจ้าหน้าที่ขึ้นไป"})</span>
       </div>
       <div className="mt-3 grid sm:grid-cols-2 gap-3 text-sm">
         <div><b>โบนัส:</b> {r.bonusEligible ? <span className="text-[#087a08]">ได้รับสิทธิ์</span> : <span className="text-ink-2">ไม่ได้ — {r.bonusReasons.join(" · ")}</span>}</div>
         <div><b>ปรับเงินเดือน:</b> {r.raiseEligible ? <span className="text-[#087a08]">ได้รับสิทธิ์</span> : <span className="text-ink-2">ไม่ได้ — {r.raiseReasons.join(" · ")}</span>}</div>
       </div>
+      {r.ready && ov.settings.phase !== 4 && <p className="mt-3 text-[13px] text-warn">{PRELIM_NOTE}</p>}
       {r.ready && <p className="mt-3 text-[13px] text-ink-3">{r.grade.desc}</p>}
       <p className="mt-2 text-xs text-ink-3">วันสิ้นสุดรอบ {ov.settings.cycle_end} · เกณฑ์โบนัสและปรับเงินเดือนตามประกาศหลักเกณฑ์ประจำปี</p>
     </Modal>
@@ -72,6 +74,7 @@ function Detail({ p, r, onClose }: { p: HrPerson; r: PersonResult; onClose: () =
 
 export default function ResultsTab() {
   const { ov, results, dir } = useHr();
+  const prelim = ov.settings.phase !== 4;   // ขั้นตอน 4 = ประกาศผลแล้ว
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState("");
   const [ready, setReady] = useState<Ready>("all");
@@ -102,7 +105,7 @@ export default function ResultsTab() {
 
   const exportCsv = () => {
     const nm = (c: string | null) => { const d = dir.find((x) => x.code === c); return d ? d.name : c ?? ""; };
-    const head = ["รหัสพนักงาน", "ชื่อ", "ชื่อเล่น", "บริษัท", "ฝ่าย", "ตำแหน่ง", "ระดับ", "ผู้ประเมินหลัก", "ผู้ประเมินคนที่ 2", "น้ำหนักคนที่ 2 (%)", "สถานะการประเมิน", "คะแนนพฤติกรรม", "คะแนนเต็มพฤติกรรม", "%พฤติกรรม", "%สถิติ", "%ระเบียบ", "%รวม", "เกรด", "ระดับผลงาน", "สิทธิ์โบนัส", "เหตุผลไม่ได้โบนัส", "สิทธิ์ปรับเงินเดือน", "เหตุผลไม่ได้ปรับ"];
+    const head = ["รหัสพนักงาน", "ชื่อ", "ชื่อเล่น", "บริษัท", "ฝ่าย", "ตำแหน่ง", "ระดับ", "ผู้ประเมินหลัก", "ผู้ประเมินคนที่ 2", "น้ำหนักคนที่ 2 (%)", "สถานะการประเมิน", "คะแนนพฤติกรรม", "คะแนนเต็มพฤติกรรม", "%พฤติกรรม", "%สถิติ", "%ระเบียบ", "%รวม", prelim ? "เกรดเบื้องต้น (ไม่เป็นทางการ)" : "เกรด", "ระดับผลงาน", "สิทธิ์โบนัส", "เหตุผลไม่ได้โบนัส", "สิทธิ์ปรับเงินเดือน", "เหตุผลไม่ได้ปรับ"];
     const lines = rows.map((p) => {
       const r = results.get(p.plan_id)!;
       return [p.emp_code, p.info.name, p.info.nick, p.info.company, p.info.dept, p.info.position, p.info.level, nm(p.evaluator_code), nm(p.evaluator2_code), p.evaluator2_code ? p.weight2 : "", waitText(p, r),
@@ -118,12 +121,17 @@ export default function ResultsTab() {
   const dp = detail ? people.find((p) => p.plan_id === detail) : null;
   return (
     <div className="space-y-4">
+      {prelim && (
+        <div className="flex gap-2 rounded-xl border border-[#f1d9a0] bg-warn-bg text-warn p-3 text-[13px]">
+          <TriangleExclamationPoint size={16} className="shrink-0 mt-0.5" /><span><b>{PRELIM_TITLE}</b> — {PRELIM_NOTE}</span>
+        </div>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="ประเมินครบ พร้อมตัดเกรด" value={`${readyCount} / ${people.length}`} sub={people.length - readyCount ? `ยังไม่ครบ ${people.length - readyCount} คน` : "ครบทุกคน"} tone={readyCount === people.length && people.length ? "good" : "warn"} />
         <Stat label="ได้รับสิทธิ์โบนัส" value={`${bonus} คน`} sub="เกรด C ขึ้นไป · ประจำ · อายุงาน ≥ 1 ปี" />
         <Stat label="ได้รับสิทธิ์ปรับเงินเดือน" value={`${raise} คน`} sub="เกรด D+ ขึ้นไป · ประจำ · ไม่ได้ปรับพิเศษ" />
         <Card className="p-4">
-          <p className="text-[13px] text-ink-3 mb-2">การกระจายเกรด</p>
+          <p className="text-[13px] text-ink-3 mb-2">การกระจายเกรด{prelim ? "เบื้องต้น" : ""}</p>
           <div className="space-y-1">
             {dist.map(({ g, n }) => (
               <div key={g.grade} className="flex items-center gap-2 text-xs">
@@ -157,7 +165,7 @@ export default function ResultsTab() {
             <tr>
               <th className="text-left px-3 py-2 font-medium">พนักงาน</th><th className="text-left px-3 py-2 font-medium">การประเมิน</th>
               <th className="px-3 py-2 font-medium text-right">พฤติกรรม</th><th className="px-3 py-2 font-medium text-right">สถิติ</th><th className="px-3 py-2 font-medium text-right">ระเบียบ</th>
-              <th className="px-3 py-2 font-medium text-right">รวม</th><th className="px-3 py-2 font-medium text-center">เกรด</th><th className="px-3 py-2 font-medium text-left">โบนัส</th><th className="px-3 py-2 font-medium text-left">ปรับเงินเดือน</th>
+              <th className="px-3 py-2 font-medium text-right">รวม</th><th className="px-3 py-2 font-medium text-center">{prelim ? "เกรดเบื้องต้น" : "เกรด"}</th><th className="px-3 py-2 font-medium text-left">โบนัส</th><th className="px-3 py-2 font-medium text-left">ปรับเงินเดือน</th>
             </tr>
           </thead>
           <tbody>

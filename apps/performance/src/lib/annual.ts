@@ -3,6 +3,7 @@
    ?demo=1 = ตัวอย่างด้วยข้อมูลสมมติ ไม่เชื่อมฐานข้อมูล (ใช้ฝึก/ทดสอบหน้าจอ) */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE } from "./supabase";
+import type { PrelimSource } from "./annualPrelim";
 
 export const EMAIL_DOMAIN = "@appraisal.local";
 export const DEMO = typeof location !== "undefined" && /[?&]demo=1\b/.test(location.search);
@@ -27,6 +28,8 @@ export interface AnnualForm { comps: CompRow[]; kpi: KpiRow[]; strengths: string
 export type FormStatus = "none" | "draft" | "submitted";
 export interface AnnualItem {
   plan_id: string; year: number; emp_code: string; info: AnnualInfo; role: 1 | 2;
+  /** ข้อมูลประกอบเกรดเบื้องต้น (ไม่มี = ฐานข้อมูลรุ่นเก่า ไม่แสดงเกรด) */
+  prelim?: PrelimSource;
   form: AnnualForm; self?: string; status: FormStatus | null; updated_at: string | null; submitted_at: string | null;
 }
 export interface SaveResult { status: FormStatus; updated_at: string; submitted_at: string | null; form: AnnualForm }
@@ -120,6 +123,7 @@ function demoApi(): AnnualApi {
       hireDate: "2021-04-01", jobId: "DEMO0" + n, compMax: level === "M1" ? 22.5 : 15, kpiMax: level === "M1" ? 52.5 : 35, behaviorMax: level === "M1" ? 75 : 50,
       att: { late: n * 2, sick: n, personal: n > 2 ? 3 : 0, absent: n > 3 ? 1 : 0, score: { late: n * 2 <= 3 ? 10 : 7, sick: 10, personal: n > 2 ? 7 : 10, absent: n > 3 ? 10 : 20, total: (n * 2 <= 3 ? 10 : 7) + 10 + (n > 2 ? 7 : 10) + (n > 3 ? 10 : 20), max: 50 },
         from: new Date().getFullYear() + "-01-01", to: new Date().getFullYear() + "-12-31", at: new Date().toISOString() } },
+    prelim: { disc: n === 2 ? 30 : 40, line_lead: false, two: role === 2 },
     form: { comps: demoComps(level === "M1" ? 6 : 5), kpi: manual ? [] : JSON.parse(JSON.stringify(demoKpis)), strengths: "", develop: "", comment: "" },
   });
   let items: AnnualItem[] = [
