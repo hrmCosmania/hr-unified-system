@@ -21,7 +21,7 @@ export default function AppraisalForm() {
   return (
     <FormEditor key={item.plan_id} item={item} locked={locked}
       lockedNote={item.status === "submitted" ? `ส่งผลการประเมินแล้ว${item.submitted_at ? " เมื่อ " + fmtDate(item.submitted_at) : ""} — ถ้าต้องแก้ไขให้ติดต่อ HR` : "รอบการประเมินปิดแล้ว"}
-      banner={item.role === 2 ? <>คุณเป็น <b>ผู้ประเมินคนที่ 2</b> ของพนักงานคนนี้ — ให้คะแนนตามความเห็นของคุณเอง ระบบจะรวมกับคะแนนของผู้ประเมินอีกท่านให้อัตโนมัติ (ผู้ประเมินแต่ละคนไม่เห็นคะแนนของกันและกัน)</> : undefined}
+      banner={item.role === 2 ? <>คุณเป็น <b>ผู้ประเมินคนที่ 2</b> ของพนักงานคนนี้ — ให้คะแนนตามความเห็นของคุณเอง ระบบจะรวมกับคะแนนของผู้ประเมินอีกท่านให้อัตโนมัติ {item.first?.submitted ? "(ดูผลของผู้ประเมินคนที่ 1 ประกอบได้ด้านล่าง ผู้ประเมินคนที่ 1 ไม่เห็นคะแนนของคุณ)" : item.first ? "(ผู้ประเมินคนที่ 1 ยังไม่ส่งผล — เมื่อส่งแล้วจะเห็นคะแนนและความเห็นที่หน้านี้)" : ""}</> : undefined}
       save={(form, submit) => api.save(item.plan_id, form, submit)}
       onSaved={(res) => patch(item.plan_id, { form: normalizeForm(res.form), status: res.status, updated_at: res.updated_at, submitted_at: res.submitted_at })}
       exit={() => navigate("/appraisal")} toast={toast} />
@@ -73,7 +73,7 @@ const Note = ({ icon, tone = "info", children }: { icon: ReactNode; tone?: "info
 );
 
 export interface FormEditorProps {
-  item: Pick<AnnualItem, "plan_id" | "emp_code" | "info" | "form" | "self" | "prelim" | "status" | "submitted_at">;
+  item: Pick<AnnualItem, "plan_id" | "emp_code" | "info" | "form" | "self" | "prelim" | "first" | "status" | "submitted_at">;
   locked: boolean;
   lockedNote?: ReactNode;
   /** ข้อความแจ้งเหนือแบบฟอร์ม (เช่น เป็นผู้ประเมินคนที่ 2 / HR กรอกแทน) */
@@ -135,6 +135,12 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
   const pct = max ? Math.min(100, (raw / max) * 100) : 0, ring = 2 * Math.PI * 54;
   const attPct = att?.score.total != null && att.score.max ? Math.min(100, (att.score.total / att.score.max) * 100) : 0;
   const manual = manualKpi(form);
+  // ผลของผู้ประเมินคนที่ 1 (เห็นเฉพาะผู้ประเมินคนที่ 2 หลังคนที่ 1 ส่งแล้ว)
+  const first = useMemo(() => (item.first?.submitted && item.first.form ? normalizeForm(item.first.form) : null), [item.first]);
+  const fc = first && competencyScore(level, first.comps), fk = first && kpiScore(level, first.kpi);
+  const firstTag = (r: number | string | undefined) => (r ? <Badge>คนที่ 1 ให้ {r}</Badge> : null);
+  const firstComp = (row: CompRow, i: number) => firstTag((row.id ? first?.comps.find((x) => x.id === row.id) : first?.comps[i])?.rating);
+  const firstKpi = (row: KpiRow) => firstTag(row.code ? first?.kpi.find((x) => x.code === row.code)?.rating : undefined);
   const prelim = item.prelim ? prelimOf({ level, comps: form.comps, kpi: form.kpi, attTotal: att?.score.total, src: item.prelim }) : null;
 
   const setComp = (i: number, patchRow: Partial<CompRow>) => setForm((f) => ({ ...f, comps: f.comps.map((x, n) => (n === i ? { ...x, ...patchRow } : x)) }));
@@ -208,6 +214,27 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
               <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink-2">{item.self.split(/(https?:\/\/[^\s]+)/g).map((t, i) => (i % 2 ? <a key={i} href={t} target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">{t}</a> : t))}</p>
             </Card>
           )}
+          {first && fc && fk && (
+            <Card className="p-5">
+              <h3 className="font-display text-[15px] font-semibold text-navy-800">ผลของผู้ประเมินคนที่ 1 <span className="text-xs font-normal text-ink-3">(ใช้ประกอบการพิจารณา{item.first?.at ? ` · ส่งเมื่อ ${fmtDate(item.first.at)}` : ""})</span></h3>
+              <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                {([["สมรรถนะ", fc.score, fc.max], ["KPI", fk.score, fk.max], ["รวมด้านผลงาน", round(fc.score + fk.score), max]] as [string, number, number][]).map(([t, v, mx]) => (
+                  <div key={t} className="rounded-lg bg-[#f6f9fc] px-3 py-2"><p className="text-[11px] text-ink-3">{t}</p><b className="text-ink">{fmtN(v)} / {fmtN(mx)}</b></div>
+                ))}
+              </div>
+              <details className="mt-3 text-[13px] text-ink-2">
+                <summary className="cursor-pointer text-brand-700">ดูคะแนนรายข้อ</summary>
+                {([["สมรรถนะ", first.comps], ["KPI", first.kpi]] as [string, (CompRow | KpiRow)[]][]).map(([t, rows]) => (
+                  <div key={t} className="mt-2"><p className="font-medium text-ink">{t}</p>
+                    {rows.map((r, i) => <div key={i} className="flex justify-between gap-3 border-t border-line py-1"><span>{r.name} <span className="text-ink-3">({fmtN(Number(r.weight))}%)</span></span><b className="whitespace-nowrap">{r.rating || "-"}{RATING_LABELS[Number(r.rating)] ? ` · ${RATING_LABELS[Number(r.rating)]}` : ""}</b></div>)}
+                  </div>
+                ))}
+              </details>
+              {([["จุดเด่น", first.strengths], ["ข้อควรพัฒนา", first.develop], ["ความเห็นเพิ่มเติม", first.comment]] as [string, string][]).filter(([, v]) => v.trim()).map(([t, v]) => (
+                <p key={t} className="mt-2 text-sm text-ink-2 whitespace-pre-wrap break-words"><b>{t}:</b> {v}</p>
+              ))}
+            </Card>
+          )}
           <Section no={1} title="สมรรถนะและพฤติกรรม" sub={`เต็ม ${fmtN(info.compMax)} คะแนน`}>
             <div className="space-y-5">
               {groupComps(form.comps).map((g) => (
@@ -222,7 +249,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
                 <div key={row.id ?? i} className="rounded-xl border border-line p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-ink">{row.name}</span>
-                    <span className="flex gap-1.5"><Badge>น้ำหนัก {fmtN(Number(row.weight))}%</Badge><Badge tone="blue">คาดหวังระดับ {row.expected || "-"}</Badge></span>
+                    <span className="flex gap-1.5"><Badge>น้ำหนัก {fmtN(Number(row.weight))}%</Badge><Badge tone="blue">คาดหวังระดับ {row.expected || "-"}</Badge>{firstComp(row, i)}</span>
                   </div>
                   <p className="text-[13.5px] text-ink-3 mt-1.5 mb-2.5">{row.def}</p>
                   <RatingChoice name={`comp${i}`} label={row.name} value={row.rating} order={[1, 2, 3, 4, 5]} expected={Number(row.expected)} disabled={locked} onChange={(v) => setComp(i, { rating: v })} />
@@ -264,7 +291,7 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
               <div className="space-y-3">
                 {form.kpi.map((row, i) => (
                   <div key={row.code ?? i} className="rounded-xl border border-line p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-ink">{row.name}</span><Badge>น้ำหนัก {fmtN(Number(row.weight))}%</Badge></div>
+                    <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-ink">{row.name}</span><span className="flex gap-1.5"><Badge>น้ำหนัก {fmtN(Number(row.weight))}%</Badge>{firstKpi(row)}</span></div>
                     <p className="text-[13.5px] text-ink-3 mt-1.5 mb-2.5">
                       {row.target ? <><b>เป้าหมาย:</b> {row.target} </> : null}{row.formula ? <>· <b>วิธีวัด:</b> {row.formula}</> : null}
                     </p>
@@ -294,26 +321,6 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
 
         <aside className="lg:sticky lg:top-20 min-w-0 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
           <div className="grid gap-3 items-start">
-          <Card className="p-5">
-            <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-3"><ClipboardCheck size={18} className="text-brand-600" />สรุปคะแนนด้านผลงาน</h3>
-            <div className="flex justify-center my-2">
-              <div className="relative w-[132px] h-[132px]">
-                <svg width="132" height="132" viewBox="0 0 132 132" className="-rotate-90" aria-hidden>
-                  <circle cx="66" cy="66" r="54" fill="none" stroke="#e8eef6" strokeWidth="12" />
-                  <circle cx="66" cy="66" r="54" fill="none" stroke={ready ? "var(--color-leaf-500)" : "var(--color-brand-500)"} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${((ring * pct) / 100).toFixed(1)} ${ring.toFixed(1)}`} />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[26px] text-navy-800 leading-none">{fmtN(raw)}</b><small className="text-xs text-ink-3 mt-1">จาก {fmtN(max)} คะแนน</small></div>
-              </div>
-            </div>
-            <div className="flex justify-between text-sm py-1.5 border-t border-line mt-2"><span className="text-ink-2">สมรรถนะ (Competency)</span><b>{fmtN(c.score)} / {fmtN(c.max)}</b></div>
-            <div className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2">ผลงานตาม KPI</span><b>{fmtN(k.score)} / {fmtN(k.max)}</b></div>
-            <ul className="mt-3 space-y-1.5">
-              {check(c.total > 0 && c.answered === c.total, `สมรรถนะ ${c.answered}/${c.total} ข้อ`)}
-              {check(k.total > 0 && k.answered === k.total, `KPI ${k.answered}/${k.total} ตัว`)}
-              {check(Math.abs(k.weightSum - 100) < 0.001, `น้ำหนัก KPI รวม ${fmtN(k.weightSum)}%`)}
-            </ul>
-            {!asHr && <p className="text-xs text-ink-3 mt-3">{att ? "คะแนนวินัย" : "คะแนนสถิติการมาทำงานและวินัย"} HR เป็นผู้บันทึก · เกรดสุดท้ายประกาศโดย HR</p>}
-          </Card>
           {prelim && (
             <Card className="p-5">
               <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2"><Award size={18} className="text-brand-600" />{PRELIM_TITLE}</h3>
@@ -334,6 +341,26 @@ export function FormEditor({ item, locked, lockedNote, banner, save: saveForm, o
               )}
             </Card>
           )}
+          <Card className="p-5">
+            <h3 className="font-display text-[15px] font-semibold text-ink flex items-center gap-2 mb-3"><ClipboardCheck size={18} className="text-brand-600" />สรุปคะแนนด้านผลงาน</h3>
+            <div className="flex justify-center my-2">
+              <div className="relative w-[132px] h-[132px]">
+                <svg width="132" height="132" viewBox="0 0 132 132" className="-rotate-90" aria-hidden>
+                  <circle cx="66" cy="66" r="54" fill="none" stroke="#e8eef6" strokeWidth="12" />
+                  <circle cx="66" cy="66" r="54" fill="none" stroke={ready ? "var(--color-leaf-500)" : "var(--color-brand-500)"} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${((ring * pct) / 100).toFixed(1)} ${ring.toFixed(1)}`} />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-[26px] text-navy-800 leading-none">{fmtN(raw)}</b><small className="text-xs text-ink-3 mt-1">จาก {fmtN(max)} คะแนน</small></div>
+              </div>
+            </div>
+            <div className="flex justify-between text-sm py-1.5 border-t border-line mt-2"><span className="text-ink-2">สมรรถนะ (Competency)</span><b>{fmtN(c.score)} / {fmtN(c.max)}</b></div>
+            <div className="flex justify-between text-sm py-1.5 border-t border-line"><span className="text-ink-2">ผลงานตาม KPI</span><b>{fmtN(k.score)} / {fmtN(k.max)}</b></div>
+            <ul className="mt-3 space-y-1.5">
+              {check(c.total > 0 && c.answered === c.total, `สมรรถนะ ${c.answered}/${c.total} ข้อ`)}
+              {check(k.total > 0 && k.answered === k.total, `KPI ${k.answered}/${k.total} ตัว`)}
+              {check(Math.abs(k.weightSum - 100) < 0.001, `น้ำหนัก KPI รวม ${fmtN(k.weightSum)}%`)}
+            </ul>
+            {!asHr && <p className="text-xs text-ink-3 mt-3">{att ? "คะแนนวินัย" : "คะแนนสถิติการมาทำงานและวินัย"} HR เป็นผู้บันทึก · เกรดสุดท้ายประกาศโดย HR</p>}
+          </Card>
           {!asHr && (
             <Card className="p-4">
               <div className="flex items-baseline justify-between gap-2">

@@ -30,6 +30,8 @@ export interface AnnualItem {
   plan_id: string; year: number; emp_code: string; info: AnnualInfo; role: 1 | 2;
   /** ข้อมูลประกอบเกรดเบื้องต้น (ไม่มี = ฐานข้อมูลรุ่นเก่า ไม่แสดงเกรด) */
   prelim?: PrelimSource;
+  /** เฉพาะผู้ประเมินคนที่ 2: ผลของผู้ประเมินคนที่ 1 (มี form เมื่อคนที่ 1 ส่งแล้วเท่านั้น) */
+  first?: { submitted: boolean; at?: string | null; form?: AnnualForm } | null;
   form: AnnualForm; self?: string; status: FormStatus | null; updated_at: string | null; submitted_at: string | null;
 }
 export interface SaveResult { status: FormStatus; updated_at: string; submitted_at: string | null; form: AnnualForm }
@@ -132,6 +134,8 @@ function demoApi(): AnnualApi {
     mk(3, 2, "วิชัย สมมติ", "ชัย", "O1", "D003"),
     mk(4, 1, "นภา ใจดี", "นภา", "O1", "D004", true),
   ];
+  const f3 = items[2].form;
+  items[2].first = { submitted: true, at: new Date(Date.now() - 3 * 86400000).toISOString(), form: { ...f3, comps: f3.comps.map((c, i) => ({ ...c, rating: String(3 + (i % 3)) })), kpi: f3.kpi.map((k, i) => ({ ...k, rating: String(4 + (i % 2)) })), strengths: "ตัวอย่าง: ทำงานตรงเวลา", develop: "", comment: "ตัวอย่าง: ควรมอบหมายงานที่ท้าทายขึ้น" } };
   const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
   return {
     async session() { return signedIn; },

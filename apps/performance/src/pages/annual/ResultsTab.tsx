@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Banknote, Check, Download, Search, TriangleExclamationPoint, X } from "lucide-react";
+import { Banknote, Check, Download, FileText, Search, TriangleExclamationPoint, X } from "lucide-react";
 import { Button, Card, Empty, Modal, Stat } from "../../components/ui";
 import { ATTENDANCE_RULES, GRADES, groupOf, type AttKey } from "../../lib/annualScoring";
 import { isLineLead, isResigned, type HrPerson, type PersonResult } from "../../lib/annualHr";
+import { printForms, type PrintPerson } from "../../lib/annualPrint";
 import { PRELIM_NOTE, PRELIM_TITLE } from "../../lib/annualPrelim";
 import { PersonName, fmtN } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
@@ -33,13 +34,27 @@ const csvCell = (v: unknown) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+/** พิมพ์แบบฟอร์มทางการ (บันทึกเป็น PDF) — เฉพาะคนที่ประเมินครบ และโหลดสถิติการมาทำงานได้แล้ว */
+function usePrint() {
+  const { ov, allPeople, dir, attSrc, results, toast } = useHr();
+  const signer = (code: string | null) => ({ name: dir.find((d) => d.code === code)?.name ?? code ?? "", position: allPeople.find((x) => x.emp_code === code)?.info.position });
+  const blocked = !attSrc ? "กำลังโหลดสถิติการมาทำงาน" : attSrc.error ? "โหลดสถิติการมาทำงานไม่สำเร็จ จึงยังพิมพ์ไม่ได้" : "";
+  const print = (list: HrPerson[]) => {
+    const rows: PrintPerson[] = list.filter((p) => results.get(p.plan_id)?.ready).map((p) => ({ p, r: results.get(p.plan_id)!, ev1: signer(p.evaluator_code), ev2: p.evaluator2_code ? signer(p.evaluator2_code) : null }));
+    if (!rows.length) return;
+    if (!printForms(rows, { year: ov.year, start: ov.settings.cycle_start, end: ov.settings.cycle_end, final: ov.settings.phase === 4 })) toast("เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วกดอีกครั้ง", "crit");
+  };
+  return { print, blocked };
+}
+
 function Detail({ p, r, onClose }: { p: HrPerson; r: PersonResult; onClose: () => void }) {
+  const { print, blocked } = usePrint();
   const { dir, ov } = useHr();
   const nm = (code: string | null) => nameLabel(dir.find((d) => d.code === code), code);
   const w = r.weights;
   const row = (t: string, v: React.ReactNode) => <div className="flex justify-between gap-3 py-1.5 border-t border-line first:border-t-0"><span className="text-ink-2">{t}</span><b className="text-right">{v}</b></div>;
   return (
-    <Modal open onClose={onClose} wide title={`ผลการประเมิน — ${p.info.name ?? p.emp_code}`} footer={<Button variant="secondary" onClick={onClose}>ปิด</Button>}>
+    <Modal open onClose={onClose} wide title={`ผลการประเมิน — ${p.info.name ?? p.emp_code}`} footer={<><Button variant="secondary" onClick={onClose}>ปิด</Button><Button onClick={() => print([p])} disabled={!r.ready || !!blocked} title={blocked || (r.ready ? "เลือก \"บันทึกเป็น PDF\" ในหน้าต่างพิมพ์" : "ยังประเมินไม่ครบ")}><FileText size={15} />แบบฟอร์ม PDF</Button></>}>
       <div className="grid sm:grid-cols-2 gap-5 text-sm">
         <div>
           <p className="font-semibold text-ink mb-1">ผลงาน/พฤติกรรม (เต็ม {fmtN(r.behaviorMax)} → {w.behavior}%)</p>
@@ -74,6 +89,7 @@ function Detail({ p, r, onClose }: { p: HrPerson; r: PersonResult; onClose: () =
 
 export default function ResultsTab() {
   const { ov, results, dir } = useHr();
+  const { print, blocked } = usePrint();
   const prelim = ov.settings.phase !== 4;   // ขั้นตอน 4 = ประกาศผลแล้ว
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState("");
@@ -101,6 +117,7 @@ export default function ResultsTab() {
       return true;
     });
   }, [people, results, q, grade, ready]);
+  const printable = rows.filter((p) => results.get(p.plan_id)!.ready);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), cur = Math.min(page, pages - 1);
 
   const exportCsv = () => {
@@ -156,6 +173,7 @@ export default function ResultsTab() {
           <option value="all">ทุกสถานะ</option><option value="ready">ประเมินครบ</option><option value="waiting">ยังไม่ครบ</option>
         </select>
         <Button variant="secondary" className="ml-auto" onClick={exportCsv} disabled={!rows.length}><Download size={15} />ส่งออก CSV ({rows.length})</Button>
+        <Button variant="secondary" onClick={() => print(printable)} disabled={!printable.length || !!blocked} title={blocked || "แบบฟอร์มทางการของทุกคนที่แสดงและประเมินครบ รวมเป็นไฟล์เดียว"}><FileText size={15} />แบบฟอร์ม PDF ({printable.length})</Button>
         <Button onClick={() => setRaising(true)} disabled={!raise}><Banknote size={15} />ปรับเงินเดือน ({raise})</Button>
       </div>
 
