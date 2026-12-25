@@ -28,7 +28,7 @@ export default function AppraisalForm() {
   );
 }
 
-/** ตัวเลือกคะแนน 1-5 (ปุ่มวิทยุ) — เส้นประ = ระดับที่คาดหวังของสมรรถนะนั้น */
+/** ตัวเลือกคะแนน 1-5 (ปุ่มวิทยุ) — เส้นประ = ระดับที่คาดหวังของสมรรถนะนั้น · anchors = เกณฑ์ KPI เรียงจากคะแนน 1 ไป 5 (rating1…rating5 ตามทะเบียน) */
 function RatingChoice({ name, label, value, order, expected, anchors, disabled, onChange }: {
   name: string; label: string; value: number | string; order: number[]; expected?: number; anchors?: string[]; disabled: boolean; onChange: (v: string) => void;
 }) {
@@ -46,7 +46,7 @@ function RatingChoice({ name, label, value, order, expected, anchors, disabled, 
             expected === v ? "border-dashed border-brand-500" : "border-[#d5dfeb]")}>
             <b className="block font-display text-[17px] text-ink">{v}</b>
             {RATING_LABELS[v]}
-            {anchors?.[5 - v] ? <small className="block mt-0.5 text-[11px] opacity-80">{anchors[5 - v]}</small> : null}
+            {anchors?.[v - 1] ? <small className="block mt-0.5 text-[11px] opacity-80">{anchors[v - 1]}</small> : null}
           </span>
         </label>
       ))}

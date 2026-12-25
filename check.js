@@ -245,6 +245,15 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   if (!fails) ok('ตัวนำเข้าทะเบียนพนักงาน + แทนที่ Framework: ผ่านการทดสอบ');
 })();
 
+/* ---------- 3a2) เกณฑ์ KPI ในหน้าผู้ประเมินต้องไม่กลับด้าน: เก็บเรียงคะแนน 1→5 และอ่าน r[คะแนน - 1] ---------- */
+(function kpiAnchorOrder() {
+  const rd = (f) => fs.readFileSync(path.join(__dirname, 'apps/performance/src', f), 'utf8');
+  const stored = /r: d \? \[d\.rating1, d\.rating2, d\.rating3, d\.rating4, d\.rating5\]/.test(rd('lib/annualRoster.ts'));
+  const form = rd('pages/appraisal/AppraisalForm.tsx');
+  if (stored && form.includes('{anchors[v - 1]}') && !form.includes('anchors[5 - v]')) ok('เกณฑ์ KPI ในหน้าผู้ประเมินเรียงตรงกับคะแนน 1→5');
+  else bad('เกณฑ์ KPI ในหน้าผู้ประเมินอาจกลับด้าน (ต้องเก็บ rating1→5 และอ่าน anchors[v - 1])');
+})();
+
 /* ---------- 3b) annual appraisal scoring (same cases as the original appraisal app's tests) ---------- */
 (function appraisalTests() {
   const blk = main.find((s) => s.code.includes('AP_SCORING') && s.code.includes('computeResult'));
