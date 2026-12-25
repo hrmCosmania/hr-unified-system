@@ -44,6 +44,8 @@ test('สมรรถนะ / KPI / ระดับ', () => {
   assert.equal(S.kpiScore('S1', [{ name: 'x', weight: 70, rating: 4 }]).complete, false)
   assert.equal(S.behaviorMax('M1'), 75)
   assert.equal(S.behaviorMax('O3'), 50)
+  assert.equal(S.behaviorMax('S3'), 50)
+  assert.deepEqual([S.groupOf({ level: 'S3' }), S.levelOf('S3').name, S.canEvaluateLevel('S3')], ['ops', 'หัวหน้างานปฏิบัติการ', false])
   assert.deepEqual([S.canEvaluateLevel('M1'), S.canEvaluateLevel('C'), S.canEvaluateLevel('O3')], [true, true, false])
 })
 

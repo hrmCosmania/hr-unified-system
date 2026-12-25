@@ -270,7 +270,7 @@ if (regOk) ok('index.html: บรรทัดตั้งค่า TAB_RENDERERS
   const k = S.kpiScore('S1', kpis);
   eq('KPI ถ่วงน้ำหนัก (S1 เต็ม 35) = 30.1', k.score, 30.1); eq('KPI ครบ', k.complete, true);
   eq('KPI น้ำหนักไม่ครบ 100 = ไม่ครบ', S.kpiScore('S1', [{ name: 'x', weight: 70, rating: 4 }]).complete, false);
-  eq('M1 เต็ม 75', S.behaviorMax('M1'), 75); eq('O3 เต็ม 50', S.behaviorMax('O3'), 50);
+  eq('M1 เต็ม 75', S.behaviorMax('M1'), 75); eq('O3 เต็ม 50', S.behaviorMax('O3'), 50); eq('S3 เต็ม 50 กลุ่ม ops', [S.behaviorMax('S3'), S.groupOf({ level: 'S3' }), S.canEvaluateLevel('S3')], [50, 'ops', false]);
   eq('ผู้ประเมินต้อง M1 ขึ้นไป', [S.canEvaluateLevel('M1'), S.canEvaluateLevel('C'), S.canEvaluateLevel('O3')], [true, true, false]);
   const r = S.computeResult({ emp: { level: 'S1', hireDate: '2020-01-01' }, ev: { comps, kpi: kpis }, att: {}, discCode: 'none', cycleEnd: '2025-12-31' });
   eq('ผลงานดิบรวม 41.5', r.behaviorRaw, 41.5); eq('มีสิทธิ์โบนัสและปรับเงินเดือน', [r.bonusEligible, r.raiseEligible], [true, true]);

@@ -11,6 +11,7 @@ export const LEVELS: Level[] = [
   { code: 'S0', name: 'พนักงานปฏิบัติการ', group: 'ops' },
   { code: 'S1', name: 'พนักงาน', group: 'ops' },
   { code: 'S2', name: 'พนักงานอาวุโส', group: 'ops' },
+  { code: 'S3', name: 'หัวหน้างานปฏิบัติการ', group: 'ops' },
   { code: 'O1', name: 'เจ้าหน้าที่', group: 'office' },
   { code: 'O2', name: 'เจ้าหน้าที่อาวุโส', group: 'office' },
   { code: 'O3', name: 'หัวหน้าแผนก', group: 'office' },
@@ -23,8 +24,8 @@ export const LEVELS: Level[] = [
 export const levelOf = (code: string): Level => LEVELS.find((l) => l.code === code) || LEVELS[1]
 export const isDirectorLevel = (code: string): boolean => code === 'D1' || code === 'D2' || code === 'C'
 
-// ลำดับชั้น ใช้เลือกผู้ประเมิน: ผู้ประเมินต้องเป็นระดับ M1 ขึ้นไป (ข้อ 3.1)
-export const LEVEL_RANK: Record<string, number> = { S0: 0, S1: 1, S2: 2, O1: 3, O2: 4, O3: 5, M1: 6, M2: 7, D1: 8, D2: 9, C: 10 }
+// ลำดับชั้น ใช้เลือกผู้ประเมิน: ผู้ประเมินต้องเป็นระดับ M1 ขึ้นไป (ข้อ 3.1) · S3 = หัวหน้างานปฏิบัติการ (กลุ่ม ops เหมือน S0–S2) จัดอันดับเท่า S2
+export const LEVEL_RANK: Record<string, number> = { S0: 0, S1: 1, S2: 2, S3: 2, O1: 3, O2: 4, O3: 5, M1: 6, M2: 7, D1: 8, D2: 9, C: 10 }
 export const rankOf = (code: string): number => (LEVEL_RANK[code] != null ? LEVEL_RANK[code] : 3)
 export const canEvaluateLevel = (code: string): boolean => rankOf(code) >= LEVEL_RANK.M1
 
