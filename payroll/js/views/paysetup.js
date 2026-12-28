@@ -51,11 +51,11 @@
 
   PL.Views.paysetup = {
     render(el, params) {
+      if (params.tab === 'raise') return PL.App.go('raise'); // ลิงก์เดิม: ย้ายเป็นเมนูของตัวเองแล้ว
       if (params.tab) st.tab = params.tab;
       el.innerHTML = `${UI.stepHeader('paysetup')}
         ${UI.tabs([
           { key: 'emps', label: 'ข้อมูลเงินเดือนพนักงาน', icon: 'users' },
-          { key: 'raise', label: 'ปรับเงินเดือน', icon: 'calendar' },
           { key: 'items', label: 'รายการเงินได้ / เงินหัก', icon: 'list' },
           { key: 'rates', label: 'อัตราภาษีและประกันสังคม', icon: 'calculator' },
         ], st.tab)}<div data-body></div>`;

@@ -1,4 +1,4 @@
-/* เงินเดือน: ตั้งค่า › ปรับเงินเดือน — คีย์หลายคนพร้อมกัน ระบุวันที่มีผล เห็นยอดโปรเรทก่อนบันทึก + ประวัติ */
+/* เงินเดือน: ปรับเงินเดือน (เมนูก่อนคำนวณเงินเดือน) — คีย์หลายคนพร้อมกัน ระบุวันที่มีผล เห็นยอดโปรเรทก่อนบันทึก + ประวัติ */
 (function (g) {
   'use strict';
   const PL = g.PL, U = PL.U, UI = PL.UI, Store = PL.Store, Pay = PL.Payroll, E = PL.Engine;
@@ -33,7 +33,9 @@
     return `${calc}${warn.length ? `<div style="color:var(--warn,#b54708)">${warn.map(esc).join(' · ')}</div>` : ''}`;
   };
 
-  PL.Views.paysetup.raise = function (body) {
+  PL.Views.raise = { render(el) {
+    el.innerHTML = `${UI.stepHeader('raise')}<div data-body></div>`;
+    const body = el.querySelector('[data-body]');
     if (!st.from) st.from = Store.range().start;
     st.rows = st.rows.filter((r) => { const e = empOf(r.e); return e && PL.Co.empOk(e); });
     body.innerHTML = `<div class="card"><div class="card-head"><h3>${UI.icon('calendar', 18)} คีย์ปรับเงินเดือน</h3></div>
@@ -42,7 +44,8 @@
           <label class="field"><span class="lbl">เหตุผล</span><input class="input" data-dnote list="raiseReasons" value="${esc(st.note)}" placeholder="เช่น ปรับประจำปี"><datalist id="raiseReasons">${REASONS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label>
           <label class="field"><span class="lbl">เพิ่มพนักงาน</span><select class="input" data-add></select></label></div>
         <div data-draft style="margin-top:12px"></div></div>
-      <div class="card"><div class="card-head"><h3>${UI.icon('list', 18)} ประวัติการปรับเงินเดือน</h3><span class="spacer"></span><input class="input sm search-in" data-q placeholder="ค้นหาพนักงานหรือเหตุผล" value="${esc(st.q)}"></div><div data-hist></div></div>`;
+      <div class="card"><div class="card-head"><h3>${UI.icon('list', 18)} ประวัติการปรับเงินเดือน</h3><span class="spacer"></span><input class="input sm search-in" data-q placeholder="ค้นหาพนักงานหรือเหตุผล" value="${esc(st.q)}"></div><div data-hist></div></div>
+      <div class="step-nav"><a class="btn ghost" href="#/export">${UI.icon('chevronLeft', 16)} โอนผลบันทึกเวลา</a><a class="btn ghost" href="#/payitems">รายการเงินได้ / เงินหัก ${UI.icon('chevronRight', 16)}</a></div>`;
     const $ = (k) => body.querySelector(k), draft = $('[data-draft]'), add = $('[data-add]');
 
     const drawAdd = () => {
@@ -156,5 +159,5 @@
     $('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), search()), 150));
     search();
     drawRows();
-  };
+  } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -118,13 +118,23 @@
 
   /* ================= คำนวณเงินเดือน ================= */
   const st = { tab: 'register', dept: '', q: '' };
+  /* เมนู "รายการเงินได้ / เงินหัก" ของงวด — ใช้ตาราง ฟอร์ม และการนำเข้าของ PL.Views.payroll */
+  PL.Views.payitems = {
+    render(el) {
+      const s = Store.s, pk = Store.pk, ps = Pay.status(s, pk);
+      el.innerHTML = `${UI.stepHeader('payitems', UI.pill(ps.label, ps.cls))}
+        ${ps.key === 'STALE' ? UI.banner('warn', 'ข้อมูลเปลี่ยนหลังคำนวณเงินเดือนครั้งล่าสุด — คีย์ครบแล้วไปกดคำนวณใหม่ที่ <a href="#/payroll">คำนวณเงินเดือน</a>') : ''}
+        <div data-body></div>
+        <div class="step-nav"><a class="btn ghost" href="#/raise">${UI.icon('chevronLeft', 16)} ปรับเงินเดือน</a><a class="btn ghost" href="#/payroll">คำนวณเงินเดือน ${UI.icon('chevronRight', 16)}</a></div>`;
+      PL.Views.payroll.inputs(el.querySelector('[data-body]'), s.pay.inputs[pk] || [], Pay.itemMap(s), ps);
+    },
+  };
   PL.Views.payroll = {
     render(el, params) {
+      if (params.tab === 'inputs') return PL.App.go('payitems'); // ย้ายเป็นเมนูของตัวเองแล้ว
       if (params.tab) st.tab = params.tab;
       const s = Store.s, pk = Store.pk;
       const c = Pay.checks(s, pk), ps = c.st, run = ps.run;
-      const items = Pay.itemMap(s);
-      const inputs = s.pay.inputs[pk] || [];
       const canRun = ps.timeReady && !ps.approved;
       const T = run && run.totals;
       const mini = (label, val, sub, cls = '') => `<div class="mini ${cls}"><div class="m-label">${label}</div><div class="m-val">${val}</div>${sub ? `<div class="m-sub">${sub}</div>` : ''}</div>`;
@@ -155,17 +165,15 @@
       ${UI.tabs(
         [
           { key: 'register', label: 'ทะเบียนเงินเดือน', icon: 'list' },
-          { key: 'inputs', label: 'รายการได้/หักประจำงวด', icon: 'edit', count: inputs.length || '' },
           { key: 'checks', label: 'ตรวจสอบก่อนปิดงวด', icon: 'checkCircle', count: c.errors + c.warns || '' },
         ],
         st.tab
       )}
       <div data-body></div>
-      <div class="step-nav"><a class="btn ghost" href="#/export">${UI.icon('chevronLeft', 16)} 9. โอนผลบันทึกเวลา</a><a class="btn ghost" href="#/payslip">สลิปเงินเดือน ${UI.icon('chevronRight', 16)}</a></div>`;
+      <div class="step-nav"><a class="btn ghost" href="#/payitems">${UI.icon('chevronLeft', 16)} รายการเงินได้ / เงินหัก</a><a class="btn ghost" href="#/payslip">สลิปเงินเดือน ${UI.icon('chevronRight', 16)}</a></div>`;
 
       const body = el.querySelector('[data-body]');
-      if (st.tab === 'inputs') this.inputs(body, inputs, items, ps);
-      else if (st.tab === 'checks') this.checks(body, c);
+      if (st.tab === 'checks') this.checks(body, c);
       else this.register(body, run);
 
       el.querySelector('.tabs').addEventListener('click', (e) => {
@@ -280,7 +288,7 @@
           <button class="btn" data-exit title="คำนวณค่าชดเชยเลิกจ้าง (ม.118) และค่าพักร้อนคงเหลือของคนที่ออกงาน แล้วเพิ่มเป็นรายการประจำงวด">${UI.icon('calculator', 16)} ค่าชดเชย/พักร้อนเมื่อออก</button>
         </div>`}
         <div data-tbl></div>
-        <p class="muted" style="font-size:12.5px;margin:12px 0 0">รายการประจำงวด เช่น โบนัส ค่าคอมมิชชั่น เงินเบิกล่วงหน้า — เงินได้/เงินหักประจำทุกเดือน (ค่าตำแหน่ง เงินกู้) ตั้งที่ <a href="#/paysetup">ตั้งค่าเงินเดือน</a><br>
+        <p class="muted" style="font-size:12.5px;margin:12px 0 0">รายการประจำงวด เช่น โบนัส ค่าคอมมิชชั่น เงินเบิกล่วงหน้า — เงินได้/เงินหักประจำทุกเดือน (ค่าตำแหน่ง เงินกู้) ตั้งที่ <a href="#/paysetup">ตั้งค่าเงินเดือน</a> · เพิ่มหรือแก้ชื่อรายการที่ <a href="#/paysetup?tab=items">รายการเงินได้ / เงินหัก ในหน้าตั้งค่า</a><br>
           <b>คำนวณภาษี</b> — เงินได้ที่ไม่ติ๊ก ไม่นับเป็นเงินได้พึงประเมินและไม่แสดงใน ภ.ง.ด.1 / 50 ทวิ / ภ.ง.ด.1ก · เงินหักที่ติ๊ก = หักก่อนภาษี (ลดเงินได้ในแบบภาษี) ไม่ติ๊ก = หักจากเงินสุทธิเท่านั้น<br>
           นำเข้าหลายคนพร้อมกันด้วยปุ่ม <b>นำเข้าจาก Excel</b> (ดาวน์โหลดแบบฟอร์มในหน้าต่างนั้น)</p></div>`;
       const t = new UI.DataTable({

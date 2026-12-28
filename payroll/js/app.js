@@ -19,6 +19,8 @@
     { key: 'export', step: 8, th: 'โอนผลบันทึกเวลา', en: 'Export to Payroll', icon: 'exportClock', short: 'โอนผลบันทึกเวลา<br>เพื่อคำนวณเงินเดือน', desc: 'ตรวจความพร้อม แล้วส่งผลบันทึกเวลาไปคำนวณเงินเดือน' },
   ];
   const NAV_PAY = [
+    { key: 'raise', th: 'ปรับเงินเดือน', en: 'Salary Adjustment', icon: 'edit', desc: 'คีย์อัตราใหม่ ระบุวันที่มีผล คิดโปรเรทให้ แล้วจึงคำนวณเงินเดือน' },
+    { key: 'payitems', th: 'รายการเงินได้ / เงินหัก', en: 'Earnings & Deductions', icon: 'list', desc: 'โบนัส ค่าคอมมิชชั่น เบี้ยเลี้ยง เงินหัก ของงวดนี้ — คีย์ทีละคนหรือนำเข้าจาก Excel' },
     { key: 'payroll', th: 'คำนวณเงินเดือน', en: 'Payroll Run', icon: 'banknote', desc: 'คำนวณเงินได้ เงินหัก ภาษี ประกันสังคม แล้วอนุมัติปิดงวด' },
     { key: 'payslip', th: 'สลิปเงินเดือน', en: 'Payslips', icon: 'receipt', desc: 'ดูและพิมพ์สลิปเงินเดือนรายคนหรือทั้งหมด' },
     { key: 'payreports', th: 'รายงานเงินเดือน', en: 'Payroll Reports', icon: 'file', desc: 'ประกันสังคม ภ.ง.ด.1 ไฟล์โอนเงิน สรุปตามแผนก และสรุปรายปี' },
