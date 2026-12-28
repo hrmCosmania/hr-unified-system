@@ -195,6 +195,26 @@ t('OT วันหยุดนอกเวลากะ: ค่าตั้งต
   assert.deepStrictEqual(run({ holidayOtRate: 1, holidayOtFrom: '' }), law);
   assert.deepStrictEqual(run({ holidayOtRate: 1, holidayOtFrom: '2026-10' }, 'D', 400), run({}, 'D', 400));
 });
+t('OT ของคนที่ปรับเงินเดือนกลางงวด: ค่าตั้งต้นใช้อัตราล่าสุด · เลือกอัตราต้นงวดได้แยกบริษัท', () => {
+  const run = (otFirstRateFrom, company = 'CIL', rates) => {
+    const z = Seed.base();
+    z.holidays = [];
+    Object.assign(z.settings, { otFirstRateFrom });
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', company, payType: 'M', salary: 20000, rates: rates || [{ from: '2026-10-08', old: 19000, salary: 20000 }], shift: 'D', pattern: 'SIX', week: Array(7).fill(''), active: true });
+    z.roster['E1|2026-10-13'] = 'D';
+    z.punches.push({ c: 'A1', t: '2026-10-13 08:00' }, { c: 'A1', t: '2026-10-13 19:00' });
+    z.requests.push({ id: 'O', kind: 'OT', e: 'E1', date: '2026-10-13', otStart: '2026-10-13 17:00', otEnd: '2026-10-13 19:00', status: 'APPROVED' });
+    E._cache = {}; E.touch(z, 'punches'); E.calcPeriod(z, '2026-10');
+    const p = E.payroll(z, '2026-10')[0];
+    assert.strictEqual(p.x.ot15, 120);
+    return p.otPay;
+  };
+  assert.strictEqual(run(undefined), 250); // ข้อมูลเดิมที่ยังไม่มีค่านี้
+  assert.strictEqual(run({ CIL: '2026-10' }), 237.5);
+  assert.strictEqual(run({ CIL: '2026-11' }), 250);
+  assert.strictEqual(run({ CIL: '2026-10' }, 'CMN'), 250);
+  assert.strictEqual(run({ CIL: '2026-10' }, 'CIL', []), 250); // ไม่ได้ปรับอัตราในงวด
+});
 t('ก่อนส่ง: คำขอค้างและเวลาไม่ครบ ต้องเคลียร์หรือยืนยันพร้อมเหตุผล', () => {
   const z = Seed.base();
   z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'SIX', active: true });

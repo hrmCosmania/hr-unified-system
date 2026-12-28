@@ -462,7 +462,9 @@
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('users', 18)} ประกันสังคม (มาตรา 33)</h3></div><div class="form-grid">
           ${num('ssoRate', 'อัตราลูกจ้าง (%)')}${num('ssoErRate', 'อัตรานายจ้าง (%)')}
           ${num('ssoMin', 'ฐานค่าจ้างขั้นต่ำ (บาท)')}${num('ssoMax', 'ฐานค่าจ้างสูงสุด (บาท)', 'ปี 2569–2571: 17,500 · 2572–2574: 20,000 · 2575 เป็นต้นไป: 23,000')}
-          ${txt('ssoAccount', 'เลขที่บัญชีนายจ้าง (ประกันสังคม)')}</div></div>
+          ${txt('ssoAccount', 'เลขที่บัญชีนายจ้าง (ประกันสังคม)')}
+          ${['CMN', 'CIL'].map((c) => `<label class="field"><span class="lbl">${c}: ปัดค่าจ้างเป็นบาทเต็มก่อนคิด ตั้งแต่งวด</span><input class="input" type="month" data-ssowhole="${c}" value="${esc((S.ssoWholeFrom || {})[c] || '')}"></label>`).join('')}
+          <span class="hint full">ว่าง = คิดจากค่าจ้างจริง แล้วปัดเงินสมทบ (ค่าตั้งต้น) · เลือกงวด = ปัดค่าจ้างก่อน ตาม HumanSoft (ต่างกันไม่เกิน 1 บาท)</span></div></div>
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('file', 18)} ภาษีเงินได้หัก ณ ที่จ่าย</h3></div><div class="form-grid">
           ${num('expensePct', 'หักค่าใช้จ่าย (%)')}${num('expenseMax', 'ค่าใช้จ่ายสูงสุด (บาท)')}
           ${num('personal', 'ลดหย่อนส่วนตัว')}${num('spouse', 'ลดหย่อนคู่สมรส')}${num('child', 'ลดหย่อนบุตร/คน')}${num('parent', 'ลดหย่อนบิดามารดา/คน')}
@@ -504,6 +506,8 @@
           if (!(k in S)) return;
           S[k] = typeof S[k] === 'number' ? +v || 0 : v;
         });
+        S.ssoWholeFrom = {};
+        body.querySelectorAll('[data-ssowhole]').forEach((i) => i.value && (S.ssoWholeFrom[i.dataset.ssowhole] = i.value));
         S.brackets = S.brackets.map((_, i) => [+body.querySelector(`[data-cap="${i}"]`).value || 0, +body.querySelector(`[data-rate="${i}"]`).value || 0]);
         S.diligAllowLeave = [...body.querySelectorAll('[data-dl]')].filter((c) => c.checked).map((c) => c.dataset.dl);
         // ผังบัญชี: เก็บเฉพาะที่ต่างจากค่าตั้งต้น

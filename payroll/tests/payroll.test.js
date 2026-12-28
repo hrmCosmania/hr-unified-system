@@ -109,6 +109,21 @@ t('back pay (RETRO) counts in SSO base', () => {
   assert.strictEqual(r.ssoBase, 11519);
   assert.strictEqual(r.sso, 576);
 });
+t('SSO: ปัดค่าจ้างเป็นบาทเต็มก่อนคิด เฉพาะบริษัท/งวดที่เปิด (12,009.80 → 600 / 601)', () => {
+  const run = (ssoWholeFrom, company = 'CIL') => {
+    const r = oneEmp(Object.assign(M(16377), { company }), {}, { dUnpaid: 4367.2 }, { ssoWholeFrom });
+    return [r.ssoWage, r.ssoBase, r.sso, r.ssoEr];
+  };
+  assert.deepStrictEqual(run({}), [12009.8, 12009.8, 600, 600]);
+  assert.deepStrictEqual(run({ CIL: '2026-10' }), [12009.8, 12010, 601, 601]);
+  assert.deepStrictEqual(run({ CIL: '2026-11' }), [12009.8, 12009.8, 600, 600]);
+  assert.deepStrictEqual(run({ CIL: '2026-10' }, 'CMN'), [12009.8, 12009.8, 600, 600]);
+});
+t('OT ใช้อัตราต้นงวดเมื่อเอนจินส่ง hourlyOt (CIL134: 1 เท่า 4 ชม. + 1.5 เท่า 5.5 ชม.)', () => {
+  const x = { ot1: 240, ot15: 330, ot: 570 }, h = 20000 / 240;
+  assert.strictEqual(oneEmp(M(20000), x, { hourly: U.r2(h), hourlyRaw: h }).otPay, 1020.83);
+  assert.strictEqual(oneEmp(M(20000), x, { hourly: U.r2(h), hourlyRaw: h, hourlyOt: 19000 / 240, otFirst: true }).otPay, 969.8);
+});
 t('allowances + PVD + net', () => {
   const r = oneEmp(M(20000, { recur: { POS: 3000, TRAVEL: 800, LOAN: 1000 }, pvd: 5 }));
   assert.strictEqual(r.gross, 23800);

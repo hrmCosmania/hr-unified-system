@@ -92,6 +92,11 @@
     const co = S['deduct' + kind + 'Co'];
     return !(co && emp && emp.company && co[emp.company] === false);
   };
+  // ตัวเลือกที่เปิดแยกบริษัทตั้งแต่งวดที่กำหนด: map = { CMN: 'YYYY-MM', CIL: 'YYYY-MM' } (ไม่มี/ว่าง = ปิด)
+  E.onFrom = (map, emp, pk) => {
+    const from = map && emp && map[emp.company];
+    return !!from && pk >= from;
+  };
   E.touch = (s, kind, dates) => {
     const seq = E.bump(s);
     const pks = dates && dates.length ? [...new Set(dates.map((d) => E.periodOf(s, d)))] : [...new Set(Object.keys(s.periods).concat(s.settings.period))];
@@ -952,7 +957,10 @@
         const hourly = perDay / (+S.hoursPerDay || 8);
         const unpaid = unpaidTypes.reduce((t, c) => t + (x.leave[c] || 0), 0);
         const paidLeave = x.leaveDays - unpaid;
-        const otPay = ((x.ot1 * 1 + x.ot15 * 1.5 + x.ot2 * 2 + x.ot3 * 3) / 60) * hourly;
+        // ปรับเงินเดือนกลางงวด (รายเดือน): ปกติ OT ทั้งงวดใช้อัตราล่าสุด · เลือกใช้อัตราต้นงวดตาม HumanSoft ได้
+        const otFirst = !daily && pb.segs.length > 1 && E.onFrom(S.otFirstRateFrom, emp, pk);
+        const hourlyOt = otFirst ? pb.segs[0].rate / (+S.monthDivisor || 30) / (+S.hoursPerDay || 8) : hourly;
+        const otPay = ((x.ot1 * 1 + x.ot15 * 1.5 + x.ot2 * 2 + x.ot3 * 3) / 60) * hourlyOt;
         const dAbsent = daily ? 0 : x.absent * perDay;
         const dUnpaid = daily ? 0 : unpaid * perDay;
         const dLate = E.deductOn(S, emp, 'Late') ? (x.lateMin / 60) * hourly : 0;
@@ -961,7 +969,7 @@
         const base = pb.base;
         const deduct = dAbsent + dUnpaid + dLate + dEarly;
         return {
-          emp, x, perDay: U.r2(perDay), hourly: U.r2(hourly), hourlyRaw: hourly, unpaid, paidLeave, payDays,
+          emp, x, perDay: U.r2(perDay), hourly: U.r2(hourly), hourlyRaw: hourly, hourlyOt, otFirst, unpaid, paidLeave, payDays,
           base: U.r2(base), otPay: U.r2(otPay), dAbsent: U.r2(dAbsent), dUnpaid: U.r2(dUnpaid),
           dLate: U.r2(dLate), dEarly: U.r2(dEarly), deduct: U.r2(deduct), gross: U.r2(base + otPay - deduct),
           shift: ix.shifts[emp.shift], segs: pb.segs, prorate: pb.prorate, rateChanged: pb.rateChanged,

@@ -32,6 +32,7 @@
   // ค่าตั้งต้นปีภาษี 2569 (ประกันสังคม: เพดานค่าจ้าง 17,500 บาท ตั้งแต่ 1 ม.ค. 2569)
   const DEFAULTS = {
     ssoRate: 5, ssoErRate: 5, ssoMin: 1650, ssoMax: 17500,
+    ssoWholeFrom: {}, // { CIL: 'YYYY-MM' } = ปัดค่าจ้างเป็นบาทเต็มก่อนคิดประกันสังคม ตั้งแต่งวดนั้น (ว่าง = คิดจากค่าจ้างจริง)
     expensePct: 50, expenseMax: 100000,
     personal: 60000, spouse: 60000, child: 30000, parent: 30000,
     lifeMax: 100000, healthMax: 25000, pvdMaxPct: 15, pvdMax: 500000,
@@ -275,7 +276,7 @@
     add(earn, 'BASE', tp.base, Pay.baseLabel(emp, tp));
     for (const rt of tp.retro || []) add(earn, 'RETRO', rt.amount, `${rt.amount < 0 ? 'ปรับลดเงินเดือนจ่ายเกิน' : 'เงินเดือนตกเบิก'} งวด ${U.fmtPeriodShort(rt.pk)}`, { retroPk: rt.pk });
     [['ot1', 1], ['ot15', 1.5], ['ot2', 2], ['ot3', 3]].forEach(([k, rate]) => {
-      if (x[k]) add(earn, 'OT', (x[k] / 60) * rate * (tp.hourlyRaw != null ? tp.hourlyRaw : tp.hourly), `ค่าล่วงเวลา ${rate} เท่า (${U.hrs(x[k])} ชม.)`, { hours: x[k] / 60, rate });
+      if (x[k]) add(earn, 'OT', (x[k] / 60) * rate * (tp.hourlyOt != null ? tp.hourlyOt : tp.hourlyRaw != null ? tp.hourlyRaw : tp.hourly), `ค่าล่วงเวลา ${rate} เท่า (${U.hrs(x[k])} ชม.)${tp.otFirst ? ' · อัตราต้นงวด' : ''}`, { hours: x[k] / 60, rate });
     });
     const nights = Pay.nights(s, pk, emp.id, S.nightCodes);
     if (nights && +S.nightRate) add(earn, 'SHIFT', nights * S.nightRate, `ค่ากะดึก ${nights} คืน × ${U.num(S.nightRate)}`);
@@ -324,7 +325,8 @@
     const ssoWage = U.r2(U.sum(earn.filter((e) => e.sso), (e) => e.amount) - ssoTimeDed);
     let ssoBase = 0, sso = 0, ssoEr = 0;
     if (prof.sso !== false && ssoWage > 0) {
-      ssoBase = Math.min(Math.max(ssoWage, S.ssoMin), S.ssoMax);
+      const wage = E.onFrom(S.ssoWholeFrom, emp, pk) ? Math.round(ssoWage) : ssoWage;
+      ssoBase = Math.min(Math.max(wage, S.ssoMin), S.ssoMax);
       sso = Math.round((ssoBase * S.ssoRate) / 100);
       ssoEr = Math.round((ssoBase * S.ssoErRate) / 100);
     }
