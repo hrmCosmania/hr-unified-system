@@ -149,7 +149,7 @@
           S[key] = c.checked;
           if (c.checked) delete S[ck];
         }
-        PL.Pay.touch(s);
+        PL.Payroll.touch(s);
         Store.commit('เปิด/ปิดการหัก' + (k === 'Late' ? 'มาสาย' : 'กลับก่อน'), `${key}=${S[key]}${S[ck] ? ' ' + JSON.stringify(S[ck]) : ''}`);
         UI.toast('บันทึกแล้ว — มีผลเมื่อคำนวณเงินเดือนใหม่', 'ok', 3500);
         PL.App.rerender();
