@@ -368,7 +368,7 @@
     const totalDed = U.r2(timeDed + sso + pvd + tax + other);
     const net = U.r2(gross - totalDed);
     return {
-      e: emp.id, code: emp.code, name: emp.name, dept: emp.dept, position: emp.position || '', payType: emp.payType, salary: +emp.salary,
+      e: emp.id, code: emp.code, name: emp.name, dept: emp.dept, position: emp.position || '', payType: emp.payType, salary: E.rateOn(emp, E.range(s, pk).end), // อัตรา ณ สิ้นงวด (ไม่ใช่อัตราที่คีย์ล่วงหน้า)
       perDay: tp.perDay, hourly: tp.hourly, payDays: tp.payDays, base: U.r2(+tp.base || 0),
       prorate: tp.prorate || null, rateChanged: !!tp.rateChanged, start: emp.start || '', end: emp.end || '',
       retro: (tp.retro || []).map((r) => ({ pk: r.pk, amount: r.amount })),
@@ -493,21 +493,31 @@
   // วันแรกหลังครบทดลองงาน = วันเริ่มงาน + จำนวนวันทดลองงาน (120 วัน: เริ่ม 1 ส.ค. → ครบวันที่ 28 พ.ย. → อัตราใหม่ 29 พ.ย.)
   Pay.PROBATION_NOTE = 'ผ่านทดลองงาน';
   Pay.probationFrom = (emp, days) => (emp.start ? U.addDays(emp.start, +days || 120) : '');
+  Pay.probationPlan = (s, emp, salary, from) => Pay.ratePlan(s, emp, salary, from, { note: Pay.PROBATION_NOTE });
+
+  /* ---------------- คีย์ปรับเงินเดือน (ทุกกรณี) ---------------- */
+  // อัตราใหม่จากวิธีคีย์: SET = ใส่อัตราใหม่ · AMT = เพิ่ม/ลดเป็นบาท · PCT = เพิ่ม/ลดเป็น %
+  Pay.raiseTo = (old, mode, val) => {
+    const v = String(val == null ? '' : val).trim() === '' ? NaN : +val;
+    if (!Number.isFinite(v)) return 0;
+    return U.r2(mode === 'AMT' ? old + v : mode === 'PCT' ? old * (1 + v / 100) : v);
+  };
   // ลองคำนวณก่อนบันทึก (ไม่แก้ข้อมูลจริง) → { error } หรือ { old, pk, base, segs, retro… }
-  Pay.probationPlan = (s, emp, salary, from) => {
+  // allowLater = ให้แทรกก่อนอัตราที่มีผลทีหลังได้ (อัตราทีหลังคงเดิม)
+  Pay.ratePlan = (s, emp, salary, from, { note = '', allowLater = false } = {}) => {
     salary = +salary || 0;
     if (!from) return { error: 'กรุณาระบุวันที่อัตราใหม่มีผล' };
     if (emp.start && from < emp.start) return { error: 'วันที่มีผลอยู่ก่อนวันเริ่มงาน' };
     if (emp.end && from > emp.end) return { error: 'วันที่มีผลอยู่หลังวันทำงานวันสุดท้าย' };
     const later = (emp.rates || []).find((h) => h.from > from);
-    if (later) return { error: `มีอัตรา ${U.num(later.salary)} ที่มีผลหลังจากวันนี้แล้ว (${U.fmtDate(later.from)}) — ถ้าต้องแก้ย้อนหลัง ให้แก้ที่ข้อมูลเงินเดือนของพนักงานคนนี้` };
+    if (later && !allowLater) return { error: `มีอัตรา ${U.num(later.salary)} ที่มีผลหลังจากวันนี้แล้ว (${U.fmtDate(later.from)}) — ถ้าต้องแก้ย้อนหลัง ให้แก้ที่ข้อมูลเงินเดือนของพนักงานคนนี้` };
     const old = E.rateOn(emp, U.addDays(from, -1));
     if (!old) return { error: 'พนักงานคนนี้ยังไม่มีเงินเดือนเดิมในระบบ — กรอกเงินเดือนก่อน' };
     const pk = E.periodOf(s, from), dup = (emp.rates || []).find((h) => h.from === from);
-    const out = { old, pk, dup: dup || null, done: (emp.rates || []).some((h) => h.note === Pay.PROBATION_NOTE) };
+    const out = { old, pk, dup: dup || null, later: later || null, done: (emp.rates || []).some((h) => h.note === Pay.PROBATION_NOTE) };
     if (!(salary > 0)) return Object.assign(out, { error: 'กรุณาใส่เงินเดือนใหม่' });
     if (salary === E.rateOn(emp, from)) return Object.assign(out, { error: 'เงินเดือนใหม่เท่ากับอัตราที่มีอยู่แล้ว' });
-    const next = Pay.setRate(JSON.parse(JSON.stringify(emp)), salary, from, Pay.PROBATION_NOTE);
+    const next = Pay.setRate(JSON.parse(JSON.stringify(emp)), salary, from, note);
     const pb = E.payBase(s, pk, next);
     out.base = pb.base;
     // เงินต่อช่วง: ช่วงสุดท้าย = ยอดรวม − ช่วงก่อนหน้า เพื่อให้รวมกันตรงยอดเสมอ
@@ -521,6 +531,25 @@
     out.closed = Object.entries(s.pay.runs).filter(([k, r]) => k >= pk && r.status === 'APPROVED' && r.rows.some((x) => x.e === emp.id)).map(([k]) => k).sort();
     out.retro = U.r2(U.sum(out.closed, (k) => E.payBase(s, k, next).base - E.payBase(s, k, emp).base));
     return out;
+  };
+
+  // ยกเลิกรายการปรับอัตราได้ไหม: '' = ได้ · ข้อความ = เหตุผลที่ไม่ได้ (จ่ายไปแล้วในงวดที่ปิด / เป็นอัตราตั้งต้น)
+  Pay.rateLock = (s, emp, h) => {
+    const i = (emp.rates || []).indexOf(h);
+    if (i < 0) return 'ไม่พบรายการนี้แล้ว';
+    if (i === 0 && !(+h.old > 0)) return 'เป็นอัตราแรกของพนักงาน ยกเลิกไม่ได้';
+    const pk = E.periodOf(s, h.from);
+    const paid = Object.entries(s.pay.runs).find(([k, r]) => k >= pk && r.status === 'APPROVED' && (!r.approvedAt || !h.at || r.approvedAt >= h.at) && r.rows.some((x) => x.e === emp.id));
+    return paid ? `จ่ายในงวด ${U.fmtPeriodShort(paid[0])} ที่ปิดแล้ว — ถ้าต้องแก้ ให้คีย์ปรับรายการใหม่` : '';
+  };
+  Pay.removeRate = (s, emp, h) => {
+    const why = Pay.rateLock(s, emp, h);
+    if (why) return why;
+    const list = emp.rates, i = list.indexOf(h), first = +list[0].old || 0;
+    list.splice(i, 1);
+    list.forEach((x, k) => (x.old = k ? list[k - 1].salary : first));
+    emp.salary = list.length ? list[list.length - 1].salary : first;
+    return '';
   };
 
   /* ---------------- รันงวดเงินเดือน ---------------- */

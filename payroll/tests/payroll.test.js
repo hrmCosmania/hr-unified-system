@@ -388,6 +388,51 @@ t('ปรับเงินเดือนผ่านโปร: ย้อนไ
   Pay.setRate(e, e.salary + 1000, S9.days[10], Pay.PROBATION_NOTE);
   assert.strictEqual(U.r2(U.sum(Pay.retro(st, '2026-10', e), (x) => x.amount)), p.retro);
 });
+t('คีย์ปรับเงินเดือน: อัตราใหม่ / +บาท / +% และช่องว่างไม่คิดเป็นเงินเดือน 0', () => {
+  assert.strictEqual(Pay.raiseTo(20000, 'SET', '21500'), 21500);
+  assert.strictEqual(Pay.raiseTo(20000, 'AMT', '1500'), 21500);
+  assert.strictEqual(Pay.raiseTo(20000, 'AMT', '-500'), 19500);
+  assert.strictEqual(Pay.raiseTo(20000, 'PCT', '5'), 21000);
+  assert.strictEqual(Pay.raiseTo(17350, 'PCT', '4.5'), 18130.75);
+  ['SET', 'AMT', 'PCT'].forEach((m) => assert.strictEqual(Pay.raiseTo(20000, m, ''), 0));
+});
+t('คีย์ปรับเงินเดือน: แทรกก่อนอัตราที่มีผลทีหลัง → อัตราทีหลังคงเดิม ยอดตรงกับการคำนวณจริง', () => {
+  const st = fresh(), e = monthly(st), R = E.range(st, '2026-10'), old = e.salary;
+  Pay.setRate(e, old + 3000, R.days[20]);
+  assert.ok(Pay.ratePlan(st, e, old + 1000, R.days[10]).error);
+  const p = Pay.ratePlan(st, e, old + 1000, R.days[10], { allowLater: true });
+  assert.deepStrictEqual(p.segs.map((g) => [g.rate, g.days]), [[old, 10], [old + 1000, 10], [old + 3000, R.days.length - 20]]);
+  Pay.setRate(e, old + 1000, R.days[10], 'ปรับประจำปี');
+  assert.strictEqual(E.payBase(st, '2026-10', e).base, p.base);
+  assert.strictEqual(e.salary, old + 3000);
+});
+t('คีย์ล่วงหน้า: งวดก่อนวันมีผลยังใช้อัตราเดิม ทั้งเงินเดือน OT และอัตราบนสลิป', () => {
+  const st = fresh(), e = monthly(st), old = e.salary, P = st.periods['2026-10'];
+  const go = () => { P.transfers.push({ at: U.nowISO(), seq: P.calcSeq, rows: 48 }); P.locked = true; return Pay.run(st, '2026-10').rows.find((x) => x.e === e.id); };
+  const a = go();
+  Pay.setRate(e, old + 5000, U.addDays(E.range(st, '2026-10').end, 1));
+  const b = go();
+  assert.deepStrictEqual([b.salary, b.base, b.otPay, b.timeDed, b.net], [old, a.base, a.otPay, a.timeDed, a.net]);
+});
+t('ยกเลิกรายการปรับเงินเดือน: คืนอัตราเดิม · จ่ายในงวดที่ปิดแล้วยกเลิกไม่ได้', () => {
+  const st = fresh(), e = monthly(st), old = e.salary, R = E.range(st, '2026-10');
+  Pay.setRate(e, old + 1000, R.days[5]);
+  Pay.setRate(e, old + 2000, R.days[15]);
+  assert.strictEqual(Pay.removeRate(st, e, e.rates[0]), '');
+  assert.deepStrictEqual([e.rates.length, e.rates[0].old, e.salary], [1, old, old + 2000]);
+  assert.strictEqual(Pay.removeRate(st, e, e.rates[0]), '');
+  assert.deepStrictEqual([e.rates.length, e.salary], [0, old]);
+  Pay.setRate(e, old + 1000, R.days[5]);
+  const P = st.periods['2026-10'];
+  P.transfers.push({ at: U.nowISO(), seq: P.calcSeq, rows: 48 }); P.locked = true;
+  Object.assign(Pay.run(st, '2026-10'), { status: 'APPROVED', approvedAt: '2099-01-01T00:00:00.000Z' });
+  assert.ok(/ปิดแล้ว/.test(Pay.removeRate(st, e, e.rates[0])));
+  assert.strictEqual(e.salary, old + 1000);
+  const n = { salary: 0, rates: [] };
+  Pay.setRate(n, 15000, R.days[0]);
+  assert.ok(Pay.removeRate(st, n, n.rates[0]));
+  assert.strictEqual(n.salary, 15000);
+});
 t('approval check flags invalid tax ID', () => {
   const st = fresh(), e = monthly(st);
   e.pay.taxId = '1101700203451';

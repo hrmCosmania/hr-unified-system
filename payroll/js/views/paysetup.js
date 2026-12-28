@@ -55,6 +55,7 @@
       el.innerHTML = `${UI.stepHeader('paysetup')}
         ${UI.tabs([
           { key: 'emps', label: 'ข้อมูลเงินเดือนพนักงาน', icon: 'users' },
+          { key: 'raise', label: 'ปรับเงินเดือน', icon: 'calendar' },
           { key: 'items', label: 'รายการเงินได้ / เงินหัก', icon: 'list' },
           { key: 'rates', label: 'อัตราภาษีและประกันสังคม', icon: 'calculator' },
         ], st.tab)}<div data-body></div>`;
@@ -94,7 +95,10 @@
         onRow: (e) => this.empForm(e),
         columns: [
           { key: 'code', label: 'พนักงาน', render: (e) => `<div class="emp-name nowrap">${esc(e.name)}</div><div class="emp-code">${esc(e.code)} · ${esc(e.dept)}</div>` },
-          { key: 'salary', label: 'อัตรา', align: 'r', render: (e) => `${U.num(e.salary)} <small class="muted">${e.payType === 'D' ? '/วัน' : '/เดือน'}</small>` },
+          { key: 'salary', label: 'อัตรา', align: 'r', render: (e) => {
+            const today = U.todayStr(), now = PL.Engine.rateOn(e, today), next = (e.rates || []).find((h) => h.from > today);
+            return `${U.num(now)} <small class="muted">${e.payType === 'D' ? '/วัน' : '/เดือน'}</small>${next ? `<div class="muted" style="font-size:12px">${U.num(next.salary)} เริ่ม ${U.fmtDate(next.from)}</div>` : ''}`;
+          } },
           { key: 'recur', label: 'เงินได้/หักประจำ', sort: false, render: (e) => `<span style="font-size:12.5px">${esc(recurTxt(e)) || '<span class="muted">–</span>'}</span>` },
           { key: 'pvd', label: 'กองทุนฯ', align: 'r', sv: (e) => +e.pay.pvd, render: (e) => (+e.pay.pvd ? `${e.pay.pvd}%` : '<span class="muted">–</span>') },
           { key: 'sso', label: 'ปกส.', sort: false, render: (e) => (e.pay.sso !== false ? UI.icon('check', 15) : '<span class="muted">ไม่หัก</span>') },
