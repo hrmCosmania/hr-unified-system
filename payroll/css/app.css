@@ -700,3 +700,57 @@ body.embedded .sidebar, body.embedded .hamburger { display: none !important; }
 /* แอปย่อยของระบบ HR รวมศูนย์: ปุ่มกลับระบบ HR */
 .back-host { display: flex; align-items: center; gap: 8px; margin: 0 6px 14px; padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); color: #dbe9f5; font-size: 13.5px; font-weight: 500; text-decoration: none; }
 .back-host:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+
+/* ---------- รายงานเสนออนุมัติ (A4) ---------- */
+.memo { position: relative; max-width: 794px; margin: 0 auto; padding: 36px 44px; background: #fff; color: #111; border: 1px solid #d5dbe3; font-size: 12px; line-height: 1.5; overflow: hidden; }
+.memo-head { display: block; height: 72px; object-fit: contain; }
+.memo-co { font-size: 17px; font-weight: 700; }
+.memo-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.memo-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11.5px; }
+.memo-secret { border: 1px solid #b00; color: #b00; padding: 0 12px; font-weight: 700; }
+.memo h1 { margin: 6px 0 0; font-size: 17px; text-align: center; color: #0b2545; }
+.memo-sub { text-align: center; padding-bottom: 8px; border-bottom: 2px solid #0b2545; }
+.memo-to { margin: 10px 0 6px; }
+.memo-body { margin: 0; text-indent: 2.5em; }
+.memo h2 { margin: 12px 0 4px; font-size: 12.5px; color: #0b2545; break-after: avoid; }
+.memo h2 small { font-weight: 400; color: #555; }
+.memo table { width: 100%; border-collapse: collapse; }
+.memo th, .memo td { border: 1px solid #9aa7b8; padding: 2px 7px; text-align: left; vertical-align: top; }
+.memo th { background: #e9eef5; }
+.memo .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.memo tfoot td { font-weight: 700; background: #f4f6f9; }
+.memo .memo-net td { background: #0b2545; color: #fff; }
+.memo-cost { margin-top: 5px; }
+.memo ul { margin: 0; padding-left: 20px; }
+.memo-end { break-inside: avoid; }
+.memo-end p { margin: 12px 0 0; text-indent: 2.5em; }
+.memo-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 8px; text-align: center; font-size: 11.5px; }
+.memo-line { border-bottom: 1px dotted #555; height: 32px; margin-bottom: 3px; }
+.memo-mark { position: absolute; top: 42%; left: 0; right: 0; text-align: center; font-size: 96px; font-weight: 800; color: rgba(190, 30, 30, .09); transform: rotate(-28deg); pointer-events: none; }
+@media print {
+  @page memo { size: A4 portrait; margin: 9mm 12mm; }
+  .memo-print { page: memo; }
+  .memo-print .memo { border: 0; padding: 0; max-width: none; overflow: visible; font-size: 11px; line-height: 1.36; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .memo-print .memo-head { height: 62px; }
+  .memo-print .memo h2 { margin: 8px 0 3px; }
+  .memo-print .memo th, .memo-print .memo td { padding: 1px 7px; }
+  .memo-print .memo-to { margin: 6px 0 4px; }
+  .memo-print .memo-end p { margin-top: 8px; }
+  .memo-print .memo-line { height: 26px; }
+  body.printing-slips > :not(#print-root) { display: none !important; }
+}
+.memo-detail { margin-top: 8px; }
+.memo-detail th { text-align: center !important; vertical-align: middle !important; }
+.memo .memo-name { white-space: nowrap; }
+.memo .b { font-weight: 700; }
+.memo .memo-grp td { background: #dde5f0; font-weight: 700; }
+.memo .memo-subrow td { background: #f4f6f9; font-weight: 700; }
+@media print {
+  @page memowide { size: A4 landscape; margin: 8mm 8mm 11mm; @bottom-right { content: "หน้า " counter(page) "/" counter(pages); font-size: 8pt; color: #555; } }
+  .memo-print:has(.memo-wide) { page: memowide; }
+  .memo-print .memo.memo-wide { font-size: 9px; line-height: 1.3; }
+  .memo-print .memo-wide .memo-head { height: 44px; }
+  .memo-print .memo-wide th, .memo-print .memo-wide td { padding: 1px 4px; }
+  .memo-print .memo-wide tr { break-inside: avoid; }
+  .memo-print .memo-wide .memo-mark { position: fixed; }
+}

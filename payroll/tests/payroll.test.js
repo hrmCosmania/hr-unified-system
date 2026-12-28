@@ -1,7 +1,7 @@
 /* ทดสอบเอนจินเงินเดือน: node tests/payroll.test.js */
 const path = require('path');
 const assert = require('assert');
-['util', 'engine', 'payroll', 'seed'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['util', 'engine', 'payroll', 'memo', 'seed'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const { U, Engine: E, Payroll: Pay, Seed } = globalThis.PL;
 
 let pass = 0;
@@ -847,5 +847,27 @@ t('หน้าข้อมูลเงินเดือน: เห็นคน
   const seen = (end) => { const { st, pk, e } = zeroCase(end, 0); return Pay.setupStaff(st, pk).includes(e); };
   const start = E.range(Seed.build(), '2026-10').start;
   assert.deepStrictEqual([seen('2026-10-05'), seen(start), seen(U.addDays(start, -1)), seen('')], [true, true, false, false]);
+});
+
+console.log('รายงานเสนออนุมัติ');
+t('memo: เงินได้ − รายการหัก = สุทธิ และยอดแผนกรวมตรงยอดรวม', () => {
+  const s = fresh();
+  const run = s.pay.runs['2026-09'];
+  const d = globalThis.PL.Memo.data(s, run, 'CIL');
+  const sum = (a, k) => U.r2(U.sum(a, (x) => x[k]));
+  assert.strictEqual(U.r2(sum(d.earn, 'amount')), d.gross);
+  assert.strictEqual(U.r2(sum(d.ded, 'amount')), d.totalDed);
+  assert.strictEqual(U.r2(d.gross - d.totalDed), d.net);
+  assert.strictEqual(sum(d.depts, 'net'), d.net);
+  assert.ok(globalThis.PL.Memo.html(d).includes(Pay.bahtText(d.net)));
+});
+t('รายละเอียดรายคน: ทุกแถวและยอดรวม เงินได้ − หัก = สุทธิ, ไม่มีคอลัมน์รายการที่ว่างทั้งคอลัมน์', () => {
+  const s = fresh(), run = s.pay.runs['2026-09'];
+  const d = globalThis.PL.Memo.detail(s, run, 'CIL', null, true);
+  const at = (name) => d.cols.findIndex((c) => c.name === name);
+  const all = [...d.groups.flatMap((g) => g.rows.map((r) => r.v)), d.total];
+  all.forEach((v) => assert.strictEqual(U.r2(v[at('รวมเงินได้')] - v[at('รวมรายการหัก')]), v[d.cols.length - 1]));
+  d.cols.forEach((c, i) => c.grp !== 'sum' && c.grp !== 'net' && assert.ok(d.groups.some((g) => g.rows.some((r) => r.v[i])), c.name));
+  assert.strictEqual(d.n, run.rows.length);
 });
 console.log(`\n${pass} passed`);

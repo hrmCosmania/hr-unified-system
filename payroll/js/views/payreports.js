@@ -5,10 +5,28 @@
   PL.Views = PL.Views || {};
   const esc = U.esc;
   const m2 = (n) => U.money(n);
-  const st = { tab: 'detail', taxOnly: false, year: '', q: '', dept: '', group: true };
+  const st = { tab: 'memo', taxOnly: false, year: '', q: '', dept: '', group: true };
   const YEAR_TABS = ['year', 'pnd1k', 'cert'];
   const years = (s) => [...new Set(Object.keys(s.pay.runs).map((k) => k.slice(0, 4)).concat(Store.pk.slice(0, 4)))].sort();
   const yearSelect = (s) => `<select class="input sm no-print" data-year>${years(s).map((y) => `<option value="${y}" ${y === st.year ? 'selected' : ''}>ปีภาษี ${+y + 543}</option>`).join('')}</select>`;
+  // พิมพ์เอกสารทางการ (A4) ผ่าน #print-root — รอโลโก้โหลดก่อน และตั้งชื่อไฟล์ PDF ให้
+  const printDoc = async (html, title) => {
+    let root = document.getElementById('print-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'print-root';
+      document.body.appendChild(root);
+    }
+    root.innerHTML = `<div class="memo-print">${html}</div>`;
+    await Promise.all([...root.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+    document.body.classList.add('printing-slips');
+    const prev = document.title;
+    document.title = title;
+    window.print();
+    document.title = prev;
+    document.body.classList.remove('printing-slips');
+    root.innerHTML = '';
+  };
   const bindYear = (body) =>
     body.querySelector('[data-year]').addEventListener('change', (e) => {
       st.year = e.target.value;
@@ -73,6 +91,7 @@
       const s = Store.s, pk = Store.pk;
       const ps = Pay.status(s, pk), run = ps.run;
       const tabs = [
+        { key: 'memo', label: 'รายงานเสนออนุมัติ', icon: 'file' },
         { key: 'detail', label: 'รายละเอียดเงินเดือน', icon: 'list' },
         { key: 'acct', label: 'สรุปสำหรับฝ่ายบัญชี', icon: 'calculator' },
         { key: 'sso', label: 'ประกันสังคม (สปส.1-10)', icon: 'users' },
@@ -149,6 +168,20 @@
       return `<div class="rep-sign">${['ผู้จัดทำ', 'ผู้ตรวจสอบ', 'ผู้อนุมัติ'].map((x) => `<div><div class="rep-line"></div>${x}<br><span class="muted">วันที่ ......../......../........</span></div>`).join('')}</div>`;
     },
 
+    /* ---------- รายงานเสนออนุมัติ (เอกสารทางการ A4) ---------- */
+    memo(body, run) {
+      const s = Store.s, co = PL.Co ? PL.Co.code() : '', pp = U.periodShift(run.pk, -1);
+      const prev = s.pay.runs[pp] && PL.Co ? PL.Co.run(s.pay.runs[pp], pp) : s.pay.runs[pp];
+      const d = PL.Memo.data(s, run, co, prev);
+      const html = PL.Memo.html(d);
+      body.innerHTML = html;
+      return {
+        file: `payroll-memo_${run.pk}.csv`, rows: d.depts,
+        cols: [{ label: 'แผนก', get: (r) => r.dept }, { label: 'ทะเบียน', get: (r) => r.n }, { label: 'รับเงิน', get: (r) => r.paid }, { label: 'รวมเงินได้', get: (r) => r.gross }, { label: 'รายการหัก', get: (r) => r.ded }, { label: 'สุทธิ', get: (r) => r.net }],
+        print: () => printDoc(html, `รายงานเงินเดือน_${co || 'ALL'}_${run.pk}`),
+      };
+    },
+
     /* ---------- รายละเอียดเงินเดือน (ทุกรายการรายคน แยกแผนก) ---------- */
     detail(body, run) {
       const s = Store.s;
@@ -191,7 +224,7 @@
       body.innerHTML = `<div class="card">
         <div class="toolbar no-print"><select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
           <label class="check"><input type="checkbox" data-group ${st.group ? 'checked' : ''}> แยกตามแผนก พร้อมยอดรวมแผนก</label>
-          <span class="spacer"></span><span class="muted" style="font-size:12.5px">${cols.length} คอลัมน์ · พิมพ์แนวนอน A4 / ส่งออก CSV ด้านบน</span></div>
+          <span class="spacer"></span><span class="muted" style="font-size:12.5px">${cols.length} คอลัมน์ · พิมพ์เป็นเอกสารทางการ A4 แนวนอน (เฉพาะคอลัมน์ที่มียอด)</span></div>
         ${this.runHead(s, run, 'รายงานรายละเอียดเงินเดือน')}
         <div class="tbl-wrap rep-wide"><table class="tbl compact rep-tbl"><thead>
           <tr><th rowspan="2">#</th><th rowspan="2">รหัส</th><th rowspan="2">ชื่อ-สกุล</th>${grpHead('earn', 'เงินได้')}<th rowspan="2" class="r">รวมเงินได้</th>${cols.some((c) => c.grp === 'ded') ? `<th colspan="${cols.filter((c) => c.grp === 'ded').length}" class="c">รายการหัก</th>` : ''}<th rowspan="2" class="r">รวมรายการหัก</th><th rowspan="2" class="r">เงินได้สุทธิ</th>${grpHead('er', 'ส่วนนายจ้าง')}</tr>
@@ -201,6 +234,10 @@
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), PL.App.rerender()));
       body.querySelector('[data-group]').addEventListener('change', (e) => ((st.group = e.target.checked), PL.App.rerender()));
       return {
+        print: () => {
+          const co = PL.Co ? PL.Co.code() : '';
+          return printDoc(PL.Memo.detailHtml(PL.Memo.detail(s, run, co, rows, st.group)), `รายละเอียดเงินเดือน_${co || 'ALL'}_${run.pk}`);
+        },
         rows, file: `payroll-detail_${run.pk}.csv`,
         cols: [
           { label: 'รหัสพนักงาน', get: (r) => r.code }, { label: 'ชื่อ-สกุล', get: (r) => r.name }, { label: 'แผนก', get: (r) => r.dept }, { label: 'ตำแหน่ง', get: (r) => r.position },
