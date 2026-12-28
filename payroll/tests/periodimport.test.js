@@ -133,4 +133,14 @@ t('sheet: title / Salary Type ID / header rows, info columns, income before dedu
   assert.strictEqual(p.cells.length, 1);
   assert.deepStrictEqual(p.ignored, []);
 });
+t('recurring sheet: round trip is unchanged, 0 stops, bad cells reported', () => {
+  const s = state(), it = PI.recurItems(s)[0], emps = s.employees.slice(0, 2);
+  assert.strictEqual(Pay.setRecur(s, s.employees[0], { code: it.code, amount: 500, from: PK, to: '' }), '');
+  const same = PI.recurRows(s, PK, PI.recurSheet(s, PK, emps), emps);
+  assert.deepStrictEqual([same.rows.length, same.unchanged, same.problems.length], [0, 1, 0]);
+  const r = PI.recurRows(s, PK, [['รหัสพนักงาน', 'ชื่อ-สกุล', it.name, 'โบนัส'], ['t001', '', 0, 9], ['T002', '', '1,200', ''], ['T003', '', 5], ['T002', '', 7], ['T001', '', 'x']], emps);
+  assert.deepStrictEqual(r.rows, [{ e: 'E1', code: it.code, amount: 0 }, { e: 'E2', code: it.code, amount: 1200 }]);
+  assert.strictEqual(r.problems.length, 3);
+  assert.deepStrictEqual(r.ignored, ['โบนัส']);
+});
 console.log(`  ${pass} ผ่าน`);

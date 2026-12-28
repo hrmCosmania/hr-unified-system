@@ -138,4 +138,44 @@
     if (n) Pay.touch(s, pk);
     return n;
   };
+
+  /* ---------- เงินได้/เงินหักประจำ (เมนู #/recurring): ไฟล์ → ร่างให้ตรวจ ยังไม่บันทึก ---------- */
+  PI.recurItems = (s) => PI.items(s).filter((x) => x.mode === 'RECUR');
+  const recurSum = (s, emp, code, pk) => U.r2(U.sum(Pay.recurOn(emp.pay, pk).filter((r) => r.code === code), (r) => +r.amount));
+
+  PI.recurSheet = (s, pk, employees) =>
+    [['รหัสพนักงาน', 'ชื่อ-สกุล'].concat(PI.recurItems(s).map((x) => x.name))].concat(
+      employees.map((e) => [e.code, e.name].concat(PI.recurItems(s).map((x) => recurSum(s, e, x.code, pk) || ''))));
+
+  /** ช่องว่าง = ไม่แก้ · 0 = หยุด · เท่ายอดเดิม = ข้าม → { rows: [{ e, code, amount }], problems, ignored, unchanged } */
+  PI.recurRows = (s, pk, rows, employees) => {
+    const items = PI.recurItems(s), names = {}, out = { rows: [], problems: [], ignored: [], unchanged: 0 };
+    items.forEach((x) => (names[squash(x.name)] = names[squash(x.code)] = 'i:' + x.code));
+    CODE_HEAD.forEach((a) => (names[a] = 'code'));
+    const hi = rows.findIndex((r) => r && r.some((c) => names[squash(c)] === 'code'));
+    if (hi < 0) return { ...out, error: 'ไม่พบหัวตาราง "รหัสพนักงาน" ในไฟล์ — ใช้แบบฟอร์มที่ดาวน์โหลดจากปุ่มในหน้านี้' };
+    const cols = rows[hi].map((c) => names[squash(c)] || null), used = cols.filter(Boolean);
+    out.ignored = rows[hi].filter((c, i) => text(c) && !cols[i] && !NAME_HEAD.includes(squash(c)) && !INFO_HEADS.includes(squash(c))).map(text);
+    if (used.some((k, i) => used.indexOf(k) !== i)) return { ...out, error: 'หัวตารางซ้ำกันในไฟล์' };
+    if (!used.some((k) => k !== 'code')) return { ...out, error: 'ไม่พบคอลัมน์รายการประจำที่ระบบรู้จักในไฟล์' };
+    const byCode = new Map(employees.map((e) => [U.normCode(e.code), e])), at = cols.indexOf('code'), seen = new Set();
+    rows.slice(hi + 1).forEach((r, i) => {
+      const line = hi + i + 2, filled = cols.some((k, c) => k && k !== 'code' && text((r || [])[c]) !== '');
+      if (!filled) return;
+      const codeRaw = text(r[at]), code = U.normCode(codeRaw), emp = byCode.get(code);
+      const bad = (msg) => out.problems.push({ line, code: codeRaw, msg });
+      if (!code) return bad('ไม่มีรหัสพนักงาน');
+      if (!emp) return bad('ไม่พบรหัสนี้ในรายชื่อพนักงาน');
+      if (seen.has(code)) return bad('รหัสนี้ซ้ำในไฟล์ ใช้แถวแรก');
+      seen.add(code);
+      cols.forEach((k, c) => {
+        if (!k || k === 'code' || text(r[c]) === '') return;
+        const n = toNumber(r[c]), it = k.slice(2);
+        if (!(n >= 0)) return bad(`${rows[hi][c]}: "${text(r[c])}" ไม่ใช่จำนวนเงิน`);
+        if (U.r2(n) === recurSum(s, emp, it, pk)) return out.unchanged++;
+        out.rows.push({ e: emp.id, code: it, amount: U.r2(n) });
+      });
+    });
+    return out;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

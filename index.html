@@ -11268,12 +11268,17 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
         +(emp.active===false?rr('สถานะในระบบเงินเดือน','<span class="pl-pill warn">ปิดการใช้งาน</span>'):'')
         +'</div></div>');
 
-    var rec=Object.keys(p.recur||{}).filter(function(k){ return +p.recur[k]; }).map(function(k){ var it=items[k]||{}; return {name:it.name||k,ded:it.kind==='DED',amt:+p.recur[k]}; });
-    var recBody = rec.length ? '<div class="pl-wrap"><table class="pl-tbl"><thead><tr><th>รายการ</th><th>ประเภท</th><th class="r">บาท/เดือน</th></tr></thead><tbody>'
-        +rec.map(function(x){ return '<tr><td>'+esc(x.name)+'</td><td>'+(x.ded?'เงินหัก':'เงินได้')+'</td><td class="r">'+money(x.amt)+'</td></tr>'; }).join('')+'</tbody></table></div>'
-        +'<div class="pl-note">รวมเงินได้ประจำ '+money(rec.filter(function(x){return !x.ded;}).reduce(function(s,x){return s+x.amt;},0))+' · รวมเงินหักประจำ '+money(rec.filter(function(x){return x.ded;}).reduce(function(s,x){return s+x.amt;},0))+' บาท/เดือน</div>'
+    // ยอดประจำตั้งที่ระบบเงินเดือน (#/recurring): regs = ตามช่วงงวด · recur = แบบเดิมไม่มีช่วงงวด · แสดงเฉพาะที่ยังไม่สิ้นสุด
+    var nowPk=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'}).slice(0,7);
+    var regs=(p.regs||[]).filter(function(r){ return +r.amount && (!r.to || r.to>=nowPk); })
+      .concat(Object.keys(p.recur||{}).filter(function(k){ return +p.recur[k]; }).map(function(k){ return {code:k,amount:p.recur[k]}; }));
+    var rec=regs.map(function(r){ var it=items[r.code]||{}; return {name:it.name||r.code,ded:it.kind==='DED',amt:+r.amount,on:!r.from||r.from<=nowPk,span:(r.from?pkTh(r.from):'ทุกงวด')+(r.to?' – '+pkTh(r.to):r.from?' เป็นต้นไป':'')}; });
+    var recOn=rec.filter(function(x){ return x.on; });
+    var recBody = rec.length ? '<div class="pl-wrap"><table class="pl-tbl"><thead><tr><th>รายการ</th><th>ประเภท</th><th>ช่วงงวด</th><th class="r">บาท/เดือน</th></tr></thead><tbody>'
+        +rec.map(function(x){ return '<tr><td>'+esc(x.name)+'</td><td>'+(x.ded?'เงินหัก':'เงินได้')+'</td><td>'+esc(x.span)+'</td><td class="r">'+money(x.amt)+'</td></tr>'; }).join('')+'</tbody></table></div>'
+        +'<div class="pl-note">รวมเงินได้ประจำ '+money(recOn.filter(function(x){return !x.ded;}).reduce(function(s,x){return s+x.amt;},0))+' · รวมเงินหักประจำ '+money(recOn.filter(function(x){return x.ded;}).reduce(function(s,x){return s+x.amt;},0))+' บาท/เดือน</div>'
       : '<div class="small">ไม่มีเงินได้/เงินหักประจำ</div>';
-    var recur=card('➕ เงินได้ / เงินหักประจำทุกเดือน','',recBody);
+    var recur=card('➕ เงินได้ / เงินหักประจำทุกเดือน','<a class="btn-ghost btn-sm" href="/payroll/#/recurring">ตั้งยอดที่ระบบเงินเดือน ↗</a>',recBody);
 
     var once='';
     if(c.inp){
@@ -11337,7 +11342,6 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
     NUMS.forEach(function(k){ v[k]=+p[k]||0; });
     BOOLS.forEach(function(k){ v[k]=k==='sso'?p.sso!==false:!!p[k]; });
     TEXTS.forEach(function(k){ v[k]=String(p[k]||''); });
-    (d.items||[]).forEach(function(it){ if(it.mode==='RECUR') v.recur[it.code]=+(p.recur||{})[it.code]||0; });
     return v;
   }
   /* ส่งเฉพาะที่เปลี่ยน */
@@ -11374,7 +11378,6 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
         +fsel('pattern','รูปแบบวันทำงาน',empBase.pattern,Object.keys(PATTERNS).map(function(k){ return [k,PATTERNS[k]]; }))
         +ftxt('card','เลขบัตร / รหัสเครื่องสแกน',empBase.card,'maxlength="40"')
         +fsel('team','ทีม (กะหมุนเวียน)',empBase.team,[['A','A'],['B','B']])+'</div>' : '';
-    var recurHtml=(d.items||[]).filter(function(it){ return it.mode==='RECUR'; }).map(function(it){ return fnum('r_'+it.code, esc(it.name)+(it.kind==='DED'?' <em>(หัก)</em>':''), v.recur[it.code]); }).join('');
     m.innerHTML='<form class="modal pl-modal" novalidate><h3>✏️ ข้อมูลเงินเดือน · '+esc(who.fullName||code)+'</h3>'
       +'<div class="pl-note">'+esc(code)+' · บันทึกลงระบบเงินเดือนโดยตรง</div>'
       +empHtml
@@ -11382,7 +11385,6 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
         +'<label class="pl-f"><span>อัตราใหม่มีผลตั้งแต่</span><input type="date" name="rateFrom"><em>กรอกเมื่อเปลี่ยนอัตรา · ย้อนไปงวดที่ปิดแล้ว = ตกเบิก</em></label>'
         +ftxt('note','หมายเหตุการปรับ','','maxlength="200"')+'</div>'
       +'<div class="pl-grid">'+fnum('pvd','กองทุนสำรองเลี้ยงชีพ (%)',v.pvd)+fchk('sso','หักประกันสังคม',v.sso)+fchk('dilig','มีสิทธิ์เบี้ยขยัน',v.dilig)+'</div>'
-      +(recurHtml?'<h4>เงินได้ / เงินหักประจำทุกเดือน</h4><div class="pl-grid">'+recurHtml+'</div>':'')
       +'<h4>ภาษีและค่าลดหย่อน</h4><div class="pl-grid">'+ftxt('taxId','เลขผู้เสียภาษี (13 หลัก)',v.taxId,'maxlength="17"')+fnum('children','บุตร (คน)',v.children)+fnum('parents','บิดามารดาที่อุปการะ (คน)',v.parents)
         +fnum('life','เบี้ยประกันชีวิต/ปี',v.life)+fnum('health','เบี้ยประกันสุขภาพ/ปี',v.health)+fnum('otherDed','ค่าลดหย่อนอื่น/ปี',v.otherDed)+fchk('spouse','คู่สมรสไม่มีเงินได้',v.spouse)
         +'<label class="pl-f wide"><span>ที่อยู่ (สำหรับ 50 ทวิ)</span><input name="address" value="'+attr(v.address)+'"></label></div>'

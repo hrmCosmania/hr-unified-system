@@ -66,7 +66,8 @@
   /* ---------------- state ---------------- */
   // extra[pk] = คนที่ดึงกลับเข้ารอบจ่าย (ลาออก/ปิดใช้งานก่อนเริ่มงวด แต่ยังมีเงินค้างจ่าย)
   Pay.base = () => ({ settings: JSON.parse(JSON.stringify(DEFAULTS)), items: ITEMS.map((x) => ({ ...x })), runs: {}, inputs: {}, extra: {}, stamps: {}, configSeq: 0 });
-  Pay.profile = () => ({ recur: {}, loans: [], sso: true, pvd: 0, dilig: false, taxId: '', bank: '', acct: '', spouse: false, children: 0, parents: 0, life: 0, health: 0, otherDed: 0,
+  // regs = เงินได้/เงินหักประจำแบบมีช่วงงวด (ดู Pay.setRecur) · recur = แบบเดิม {รหัส: ยอด} ไม่มีช่วงงวด ยังคิดให้ และย้ายเป็น regs เมื่อแก้
+  Pay.profile = () => ({ recur: {}, regs: [], loans: [], sso: true, pvd: 0, dilig: false, taxId: '', bank: '', acct: '', spouse: false, children: 0, parents: 0, life: 0, health: 0, otherDed: 0,
     address: '', // ที่อยู่ผู้ถูกหักภาษี (50 ทวิ / ภ.ง.ด.1ก)
     // เงินได้จากนายจ้างเดิมในปีเดียวกัน (เข้างานระหว่างปี) ใช้กับวิธีสะสมและการปรับปลายปี
     prevYear: '', prevIncome: 0, prevTax: 0, prevSso: 0, prevPvd: 0 });
@@ -286,9 +287,11 @@
       const dl = Pay.diligAmount(s, pk, emp);
       if (dl.amount) add(earn, 'DILIG', dl.amount, dl.streak > 1 || dl.tiered ? `เบี้ยขยัน (ต่อเนื่อง ${dl.streak} เดือน)` : undefined);
     }
-    for (const [code, amt] of Object.entries(off ? {} : prof.recur || {})) {
-      const it = items[code];
-      if (it && !it.sys && +amt) add(it.kind === 'DED' ? ded : earn, code, amt, undefined, { recur: true });
+    // รายการเดียวกันที่คีย์ไว้ในงวดนี้ ใช้แทนยอดประจำ (ไม่จ่าย/หักซ้ำสองครั้ง)
+    const keyed = new Set(inputs.map((i) => i.code));
+    for (const r of off ? [] : Pay.recurOn(prof, pk)) {
+      const it = items[r.code];
+      if (it && !it.sys && !keyed.has(r.code)) add(it.kind === 'DED' ? ded : earn, r.code, r.amount, undefined, { recur: true });
     }
     // รายการประจำงวด: เลือกคิด/ไม่คิดภาษีรายบรรทัดได้ (ไม่ระบุ = ตามค่าของรายการ)
     for (const inp of inputs) {
@@ -549,6 +552,72 @@
     list.splice(i, 1);
     list.forEach((x, k) => (x.old = k ? list[k - 1].salary : first));
     emp.salary = list.length ? list[list.length - 1].salary : first;
+    return '';
+  };
+
+  /* ---------------- เงินได้ / เงินหักประจำ (ยอดตามช่วงงวด) ----------------
+     regs = [{ id, code, amount, from, to, note, at, by }] · from/to เป็นงวด 'YYYY-MM' (ว่าง = ไม่จำกัด)
+     ทุกการแก้ = "ตั้งยอดของช่วงงวด" ด้วย Pay.setRecur: เปลี่ยนยอด หยุด (ยอด 0) งดบางงวด (0 เฉพาะงวดนั้น)
+     ช่วงของรายการเดียวกันจึงไม่ทับกัน และยอดของงวดที่ปิดแล้วไม่ถูกแก้ */
+  Pay.pkAdd = (pk, n) => {
+    const m = +pk.slice(0, 4) * 12 + +pk.slice(5, 7) - 1 + n;
+    return `${Math.floor(m / 12)}-${U.pad((m % 12) + 1)}`;
+  };
+  Pay.recurAll = (prof) =>
+    ((prof && prof.regs) || []).concat(Object.entries((prof && prof.recur) || {}).filter(([, v]) => +v > 0).map(([code, v]) => ({ id: 'old:' + code, code, amount: +v, from: '', to: '', note: '' })));
+  const covers = (r, pk) => (!r.from || r.from <= pk) && (!r.to || r.to >= pk);
+  Pay.recurOn = (prof, pk) => Pay.recurAll(prof).filter((r) => +r.amount > 0 && covers(r, pk));
+  /** ข้อความช่วงงวด */
+  Pay.recurSpan = (r) => (r.from && r.from === r.to ? `เฉพาะ ${U.fmtPeriodShort(r.from)}` : `${r.from ? `ตั้งแต่ ${U.fmtPeriodShort(r.from)}` : 'ทุกงวด'}${r.to ? ` ถึง ${U.fmtPeriodShort(r.to)}` : r.from ? ' ไม่มีกำหนด' : ''}`);
+  /** งวดแรกที่ยังแก้ได้ = งวดถัดจากงวดล่าสุดที่ปิดแล้ว ('' = ยังไม่เคยปิดงวด) */
+  Pay.firstOpen = (s) => {
+    const last = Object.entries(s.pay.runs).filter(([, r]) => r.status === 'APPROVED').map(([k]) => k).sort().pop();
+    return last ? Pay.pkAdd(last, 1) : '';
+  };
+  /** ลองตั้งยอดก่อนบันทึก (ไม่แก้ข้อมูลจริง) → { error } หรือ { old, amount, regs, keyed, loan, rest } */
+  Pay.recurPlan = (s, emp, r) => {
+    const it = Pay.itemMap(s)[r.code], raw = String(r.amount == null ? '' : r.amount).trim();
+    const from = r.from || '', to = r.to || '', PK = /^\d{4}-(0[1-9]|1[0-2])$/;
+    const same = Pay.recurAll(emp.pay).filter((x) => x.code === r.code);
+    if (!it || it.sys || (it.mode !== 'RECUR' && !same.length)) return { error: 'กรุณาเลือกรายการ' };
+    if (!PK.test(from)) return { error: 'กรุณาระบุงวดเริ่ม' };
+    const out = { item: it, old: U.sum(same.filter((x) => covers(x, from)), (x) => +x.amount) };
+    const bad = (error) => Object.assign(out, { error });
+    if (to && !PK.test(to)) return bad('งวดสุดท้ายไม่ถูกต้อง');
+    if (to && to < from) return bad('งวดสุดท้ายอยู่ก่อนงวดเริ่ม');
+    const open = Pay.firstOpen(s);
+    if (open && from < open) return bad(`งวด ${U.fmtPeriodShort(from)} ปิดไปแล้ว เริ่มได้ตั้งแต่งวด ${U.fmtPeriodShort(open)}`);
+    if (emp.end && emp.end < E.range(s, from).start) return bad(`ออกงานแล้ว ${U.fmtDate(emp.end)}`);
+    if (raw === '' || !Number.isFinite(+raw) || +raw < 0) return bad('กรุณาใส่จำนวนเงิน');
+    const amount = (out.amount = U.r2(+raw));
+    // ช่วงเดิมที่ถูกทับ: เหลือส่วนก่อนและส่วนหลังไว้ตามเดิม
+    const hit = same.filter((x) => (!x.to || x.to >= from) && (!to || !x.from || x.from <= to));
+    if (!amount && !hit.length) return bad('ไม่มียอดประจำในช่วงนี้ให้หยุด');
+    if (hit.some((x) => +x.amount === amount && covers(x, from) && (!x.to || (to && x.to >= to)))) return bad('ยอดเท่ากับที่ตั้งไว้แล้ว');
+    const kept = [];
+    same.forEach((x) => {
+      if (!hit.includes(x)) return kept.push(x);
+      if (!x.from || x.from < from) kept.push({ ...x, to: Pay.pkAdd(from, -1) });
+      if (to && (!x.to || x.to > to)) kept.push({ ...x, id: x.id + '+' + to, from: Pay.pkAdd(to, 1) });
+    });
+    if (amount) kept.push({ id: 'new', code: r.code, amount, from, to, note: String(r.note || '').trim() });
+    out.regs = kept.sort((a, b) => a.from.localeCompare(b.from));
+    out.rest = to ? U.sum(out.regs.filter((x) => covers(x, Pay.pkAdd(to, 1))), (x) => +x.amount) : 0; // ยอดหลังจบช่วงนี้
+    out.keyed = Object.keys(s.pay.inputs).filter((k) => k >= from && (!to || k <= to) && s.pay.inputs[k].some((i) => i.e === emp.id && i.code === r.code)).sort();
+    out.loan = !!amount && ((emp.pay || {}).loans || []).some((l) => (l.type === 'STU' ? 'STU' : 'LOAN') === r.code && !l.stopped && Pay.loanState(s, from, emp, l).left > 0);
+    return out;
+  };
+  /** บันทึกตาม recurPlan · คืนข้อความผิดพลาด ('' = สำเร็จ) */
+  Pay.setRecur = (s, emp, r, by) => {
+    const p = Pay.recurPlan(s, emp, r);
+    if (p.error) return p.error;
+    const at = U.nowISO(), pay = (emp.pay = Object.assign(Pay.profile(), emp.pay));
+    const uid = () => 'RG' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const known = new Set((pay.regs || []).map((x) => x.id));
+    pay.regs = (pay.regs || []).filter((x) => x.code !== r.code)
+      .concat(p.regs.map((x) => (known.has(x.id) ? x : { ...x, id: uid(), at, by: by || '' })));
+    pay.recur = Object.assign({}, pay.recur);
+    delete pay.recur[r.code];
     return '';
   };
 

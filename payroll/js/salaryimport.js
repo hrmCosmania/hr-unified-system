@@ -1,5 +1,5 @@
 /* นำเข้าเงินเดือน / บัญชีธนาคารจากไฟล์ Excel หรือ CSV — ส่วนอ่านและตรวจข้อมูล (ไม่มี DOM ทดสอบด้วย Node ได้)
- * กติกา: ช่องว่าง = ไม่แก้ค่าเดิม · รายการประจำใส่ 0 = เอาออก · ช่องที่ผิดจะข้ามเฉพาะช่องนั้น */
+ * กติกา: ช่องว่าง = ไม่แก้ค่าเดิม · เงินได้/เงินหักประจำนำเข้าที่เมนูของตัวเอง (PL.PeriodImport.recurRows) · ช่องที่ผิดจะข้ามเฉพาะช่องนั้น */
 (function (g) {
   'use strict';
   const PL = g.PL, U = PL.U, E = PL.Engine, Pay = PL.Payroll;
@@ -22,25 +22,22 @@
     return /^\d+(\.\d+)?$/.test(s) ? +s : NaN;
   };
   const digits = (v) => text(v).replace(/\D/g, '');
-  const recurItems = (s) => s.pay.items.filter((x) => x.mode === 'RECUR');
 
   const I = (PL.SalaryImport = { FIELDS });
 
-  I.headers = (s) => FIELDS.map((f) => f.label).concat(recurItems(s).map((x) => x.name));
+  I.headers = () => FIELDS.map((f) => f.label);
 
   // แถวของแบบฟอร์ม: เติมค่าที่มีอยู่แล้ว (ค่า 0 / ว่าง = เว้นว่าง)
   I.templateRows = (s, employees) =>
     employees.map((e) => {
       const p = e.pay || {};
-      return [e.code, e.name, e.payType === 'D' ? 'รายวัน' : 'รายเดือน', +e.salary || '', p.bank || '', p.acct || '', p.taxId || '', +p.pvd || '']
-        .concat(recurItems(s).map((x) => +(p.recur || {})[x.code] || ''));
+      return [e.code, e.name, e.payType === 'D' ? 'รายวัน' : 'รายเดือน', +e.salary || '', p.bank || '', p.acct || '', p.taxId || '', +p.pvd || ''];
     });
 
   /** rows = อาร์เรย์ของแถว (แถวแรกๆ ต้องมีหัวตาราง) → แผนการแก้ไข ยังไม่แก้ข้อมูลจริง */
   I.plan = (s, rows) => {
     const names = {};
     FIELDS.forEach((f) => [f.label, ...f.alias].forEach((a) => (names[squash(a)] = f.key)));
-    recurItems(s).forEach((x) => (names[squash(x.name)] = names[squash(x.code)] = 'r:' + x.code));
     const hi = rows.findIndex((r) => r && r.some((c) => names[squash(c)] === 'code'));
     if (hi < 0) return { error: 'ไม่พบหัวตาราง "รหัสพนักงาน" ในไฟล์ — ใช้แบบฟอร์มที่ดาวน์โหลดจากปุ่มในหน้านี้', changes: [], problems: [], ignored: [] };
     const cols = rows[hi].map((c) => names[squash(c)] || null);
@@ -69,7 +66,7 @@
       if (!emp) { bad('ไม่พบรหัสนี้ในระบบเงินเดือน', true); continue; }
       if (count[code] > 1) { bad('รหัสนี้มีมากกว่า 1 แถวในไฟล์', true); continue; }
       const p = Object.assign(Pay.profile(), emp.pay);
-      const set = {}, recur = {}, diff = [];
+      const set = {}, diff = [];
       const add = (label, from, to) => diff.push({ label, from, to });
 
       if (rec.payType != null) {
@@ -105,16 +102,7 @@
         if (!(n >= 0 && n <= 15)) bad('กองทุนสำรองเลี้ยงชีพต้องเป็น 0–15 (%)');
         else if (n !== (+p.pvd || 0)) { set.pvd = n; add('กองทุนสำรองฯ %', +p.pvd || 0, n); }
       }
-      recurItems(s).forEach((it) => {
-        const raw = rec['r:' + it.code];
-        if (raw == null) return;
-        const n = toNumber(raw);
-        if (!(n >= 0)) return bad(`${it.name}: ไม่ใช่ตัวเลขที่ถูกต้อง`);
-        const old = +(p.recur || {})[it.code] || 0, v = U.r2(n);
-        if (v !== old) { recur[it.code] = v; add(it.name, old, v); }
-      });
-
-      if (diff.length) changes.push({ id: emp.id, code: emp.code, name: emp.name, set, recur, diff });
+      if (diff.length) changes.push({ id: emp.id, code: emp.code, name: emp.name, set, diff });
       else unchanged++;
     }
     return { changes, problems, ignored, unchanged, total: data.length };
@@ -127,9 +115,6 @@
       const emp = s.employees.find((e) => e.id === c.id);
       if (!emp) continue;
       const p = Object.assign(Pay.profile(), emp.pay);
-      const recur = Object.assign({}, p.recur);
-      Object.entries(c.recur).forEach(([k, v]) => (v > 0 ? (recur[k] = v) : delete recur[k]));
-      p.recur = recur;
       ['bank', 'acct', 'taxId', 'pvd'].forEach((k) => k in c.set && (p[k] = c.set[k]));
       emp.pay = p;
       if (c.set.payType) emp.payType = c.set.payType;

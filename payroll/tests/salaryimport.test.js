@@ -23,7 +23,6 @@ const state = () => {
   Pay.ensure(s);
   return s;
 };
-const recur = () => state().pay.items.find((x) => x.mode === 'RECUR');
 const H = ['รหัสพนักงาน', 'ชื่อ-สกุล', 'ประเภทการจ้าง', 'เงินเดือน/ค่าแรงต่อวัน', 'ธนาคาร', 'เลขที่บัญชี', 'เลขประจำตัวผู้เสียภาษี'];
 
 console.log('นำเข้าเงินเดือน');
@@ -47,18 +46,14 @@ t('changing an existing salary records rate history', () => {
   assert.strictEqual(E.rateOn(s.employees[1], '2026-11-30'), 20000);
   assert.strictEqual(E.rateOn(s.employees[1], '2026-12-01'), 22000);
 });
-t('blank cells keep old values; recurring 0 removes', () => {
-  const s = state(), it = recur();
-  s.employees[1].pay.recur = { [it.code]: 500 };
+t('blank cells keep old values; recurring items are not imported here', () => {
+  const s = state();
   s.employees[1].pay.bank = 'กรุงเทพ';
-  const same = I.plan(s, [H.concat(it.name), ['T002', '', '', '', '', '', '', '']]);
+  const same = I.plan(s, [H.concat('ค่าตำแหน่ง'), ['T002', '', '', '', '', '', '', 500]]);
   assert.strictEqual(same.changes.length, 0);
   assert.strictEqual(same.unchanged, 1);
-  const p = I.plan(s, [H.concat(it.name), ['T002', '', '', '', '', '', '', 0]]);
-  I.apply(s, p.changes, '2026-12-01');
-  assert.deepStrictEqual(s.employees[1].pay.recur, {});
+  assert.deepStrictEqual(same.ignored, ['ค่าตำแหน่ง']);
   assert.strictEqual(s.employees[1].pay.bank, 'กรุงเทพ');
-  assert.strictEqual(s.employees[1].salary, 20000);
 });
 t('bad values are skipped per field, unknown and duplicate rows are skipped', () => {
   const s = state();

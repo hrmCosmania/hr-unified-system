@@ -715,4 +715,63 @@ t('ค่าชดเชยตามกฎหมาย และพักร้�
   assert.strictEqual(x.sev, 0);
   assert.ok(x.vac.left <= x.vac.quota && x.vacPay === U.r2(x.vac.left * x.perDay));
 });
+
+console.log('เงินได้ / เงินหักประจำ');
+const recurCase = () => {
+  const st = fresh(), e = monthly(st);
+  e.pay = Pay.profile();
+  st.pay.runs = {};
+  st.pay.inputs = {};
+  return { st, e, set: (r) => Pay.setRecur(st, e, { code: 'STU', to: '', note: '', ...r }, 'hr'), on: (pk) => Pay.recurOn(e.pay, pk).map((r) => r.amount) };
+};
+t('มีช่วงงวด: คิดเฉพาะงวดในช่วง', () => {
+  const { set, on } = recurCase();
+  assert.strictEqual(set({ amount: '1020', from: '2026-11', to: '2027-01' }), '');
+  assert.deepStrictEqual(['2026-10', '2026-11', '2027-01', '2027-02'].map((k) => on(k)[0] || 0), [0, 1020, 1020, 0]);
+});
+t('เปลี่ยนยอดเก็บประวัติเดิม · ยอดชั่วคราวจบแล้วกลับเป็นยอดเดิม · หยุด', () => {
+  const { e, set, on } = recurCase();
+  set({ amount: 1000, from: '2026-10' });
+  set({ amount: 1500, from: '2027-01' });
+  assert.deepStrictEqual([on('2026-12'), on('2027-01')], [[1000], [1500]]);
+  set({ amount: 0, from: '2026-11', to: '2026-11' }); // งดงวดเดียว
+  assert.deepStrictEqual([on('2026-10'), on('2026-11'), on('2026-12')], [[1000], [], [1000]]);
+  set({ amount: 0, from: '2027-03' });
+  assert.deepStrictEqual([on('2027-02'), on('2027-03')], [[1500], []]);
+  assert.strictEqual(new Set(e.pay.regs.map((r) => r.id)).size, e.pay.regs.length);
+});
+t('งวดที่ปิดแล้วแก้ไม่ได้ · ยอดเท่าเดิม/ว่าง/ติดลบไม่ให้บันทึก', () => {
+  const { st, e, set } = recurCase();
+  st.pay.runs['2026-12'] = { status: 'APPROVED', rows: [] };
+  assert.match(set({ amount: 500, from: '2026-12' }), /ปิดไปแล้ว.*ม\.ค\. 2570/);
+  assert.strictEqual(set({ amount: 500, from: '2027-01' }), '');
+  ['', -5, 500].forEach((amount) => assert.ok(set({ amount, from: '2027-01' })));
+  assert.ok(set({ code: 'COMM', amount: 5, from: '2027-01' }), 'รายการรายงวดตั้งเป็นประจำไม่ได้');
+  assert.strictEqual(e.pay.regs.length, 1);
+});
+t('ยอดแบบเดิม (ไม่มีช่วงงวด) ยังคิด และย้ายเมื่อแก้โดยไม่หาย', () => {
+  const { e, set, on } = recurCase();
+  e.pay.recur = { STU: 700, POS: 3000 };
+  assert.deepStrictEqual(on('2026-10').sort(), [3000, 700]);
+  set({ amount: 900, from: '2026-12' });
+  assert.deepStrictEqual(e.pay.recur, { POS: 3000 });
+  assert.deepStrictEqual([on('2026-11').sort(), on('2026-12').sort()], [[3000, 700], [3000, 900]]);
+});
+t('คำนวณจริง: เข้างวดเอง และถ้าคีย์รายการเดียวกันในงวดใช้ยอดที่คีย์ ไม่หักซ้ำ', () => {
+  const st = Seed.build(), pk = '2026-10', e = monthly(st);
+  st.pay.runs = {};
+  st.pay.inputs = {};
+  e.pay = Pay.profile();
+  Pay.setRecur(st, e, { code: 'STU', amount: 1020, from: pk, to: '' });
+  E._cache = {};
+  E.touch(st, 'config');
+  E.calcPeriod(st, pk);
+  const P = E.P(st, pk);
+  P.locked = true;
+  P.transfers.push({ seq: P.calcSeq });
+  const stu = () => { Pay.run(st, pk); return st.pay.runs[pk].rows.find((r) => r.e === e.id).deductions.filter((d) => d.code === 'STU').map((d) => d.amount); };
+  assert.deepStrictEqual(stu(), [1020]);
+  st.pay.inputs[pk] = [{ id: 'PI-1', e: e.id, code: 'STU', amount: 800 }];
+  assert.deepStrictEqual(stu(), [800]);
+});
 console.log(`\n${pass} passed`);

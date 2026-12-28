@@ -20,6 +20,7 @@
   ];
   const NAV_PAY = [
     { key: 'raise', th: 'ปรับเงินเดือน', en: 'Salary Adjustment', icon: 'edit', desc: 'คีย์อัตราใหม่ ระบุวันที่มีผล คิดโปรเรทให้ แล้วจึงคำนวณเงินเดือน' },
+    { key: 'recurring', th: 'เงินได้ / เงินหักประจำ', en: 'Recurring Items', icon: 'refresh', desc: 'ตั้งยอดครั้งเดียว ระบบใส่ให้ทุกงวดตามช่วงที่กำหนด เช่น ค่าตำแหน่ง ค่าครองชีพ กยศ.' },
     { key: 'payitems', th: 'รายการเงินได้ / เงินหัก', en: 'Earnings & Deductions', icon: 'list', desc: 'โบนัส ค่าคอมมิชชั่น เบี้ยเลี้ยง เงินหัก ของงวดนี้ — คีย์ทีละคนหรือนำเข้าจาก Excel' },
     { key: 'payroll', th: 'คำนวณเงินเดือน', en: 'Payroll Run', icon: 'banknote', desc: 'คำนวณเงินได้ เงินหัก ภาษี ประกันสังคม แล้วอนุมัติปิดงวด' },
     { key: 'payslip', th: 'สลิปเงินเดือน', en: 'Payslips', icon: 'receipt', desc: 'ดูและพิมพ์สลิปเงินเดือนรายคนหรือทั้งหมด' },

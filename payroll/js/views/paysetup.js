@@ -79,7 +79,7 @@
     emps(body) {
       const s = Store.s, items = Pay.itemMap(s);
       const missing = (e) => !e.pay.acct || !e.pay.taxId || !U.taxIdValid(e.pay.taxId);
-      const recurTxt = (e) => Object.entries(e.pay.recur || {}).filter(([, v]) => +v).map(([k, v]) => `${(items[k] || {}).name || k} ${U.num(v)}`).join(' · ');
+      const recurTxt = (e) => Pay.recurOn(e.pay, Store.pk).map((r) => `${(items[r.code] || {}).name || r.code} ${U.num(r.amount, r.amount % 1 ? 2 : 0)}`).join(' · ');
       const allowTxt = (p) => [p.spouse && 'คู่สมรส', p.children && `บุตร ${p.children}`, p.parents && `บิดามารดา ${p.parents}`, p.life && `ประกันชีวิต ${U.num(p.life)}`, p.health && `ประกันสุขภาพ ${U.num(p.health)}`].filter(Boolean).join(' · ');
       const nMissing = s.employees.filter((e) => e.active !== false && missing(e)).length;
       body.innerHTML = `${nMissing ? UI.banner('warn', `ข้อมูลไม่ครบ ${nMissing} คน (ไม่มีเลขบัญชี หรือเลขผู้เสียภาษีไม่มี/ไม่ถูกต้อง)`) : ''}
@@ -281,7 +281,7 @@
         <button type="button" class="btn sm" data-delloan="${i}">${UI.icon('trash', 15)} ลบ</button>
         <span class="hint">${l.id ? `หักแล้ว ${U.num(PL.Payroll.loanState(Store.s, Store.pk, emp, l).paid, 2)} · คงเหลือ ${U.num(PL.Payroll.loanState(Store.s, Store.pk, emp, l).left, 2)}` : 'รายการใหม่'}</span></div>`;
       const s = Store.s, p = Object.assign(Pay.profile(), emp.pay);
-      const recurItems = s.pay.items.filter((x) => x.mode === 'RECUR');
+      const itemBy = Pay.itemMap(s), regs = Pay.recurAll(p).filter((r) => !r.to || r.to >= Store.pk);
       const num = (name, label, val, hint = '') => `<label class="field"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="any" name="${name}" value="${esc(val || 0)}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
       const m = UI.modal({
         title: `ข้อมูลเงินเดือน · ${esc(emp.name)}`,
@@ -296,8 +296,8 @@
             <label class="check"><input type="checkbox" name="dilig" ${p.dilig ? 'checked' : ''}> มีสิทธิ์เบี้ยขยัน</label></div>
           ${(emp.rates || []).length ? `<div class="hint" style="margin:-4px 0 8px">ประวัติอัตรา: ${emp.rates.map((h) => `${U.fmtDate(h.from)} ${U.num(h.old)} → <b>${U.num(h.salary)}</b>`).join(' · ')}</div>` : ''}
           ${emp.start || emp.end ? `<div class="hint" style="margin:-4px 0 8px">${emp.start ? `เริ่มงาน ${U.fmtDate(emp.start)}` : ''}${emp.end ? ` · ทำงานวันสุดท้าย ${U.fmtDate(emp.end)}` : ''} (แก้ที่ ตั้งค่า > พนักงาน)</div>` : ''}
-          <div class="form-sec">เงินได้ / เงินหักประจำทุกเดือน</div><div class="form-grid g3">
-            ${recurItems.map((it) => num('r_' + it.code, `${esc(it.name)} ${it.kind === 'DED' ? '<span class="muted">(หัก)</span>' : ''}`, (p.recur || {})[it.code])).join('')}</div>
+          <div class="form-sec">เงินได้ / เงินหักประจำ</div>
+          <p style="margin:0 0 10px;font-size:13px">${regs.length ? regs.map((r) => `${esc((itemBy[r.code] || {}).name || r.code)} <b>${U.num(r.amount, r.amount % 1 ? 2 : 0)}</b> <span class="muted">(${esc(Pay.recurSpan(r))})</span>`).join(' · ') : '<span class="muted">ไม่มีรายการประจำ</span>'} — <a href="#/recurring" data-close>แก้ที่เมนู เงินได้ / เงินหักประจำ</a></p>
           <div class="form-sec">เงินกู้ / กยศ. (หักงวดละเท่ากันจนครบ แล้วหยุดเอง)</div>
           <div data-loans>${(p.loans || []).map((l, i) => loanRow(l, i)).join('')}</div>
           <div class="row" style="margin:-2px 0 10px"><button type="button" class="btn sm" data-addloan>${UI.icon('plus', 15)} เพิ่มเงินกู้ / กยศ.</button><span class="hint">คงเหลือคำนวณจากยอดที่หักในงวดที่ปิดแล้ว · ถ้าผ่อนมาก่อนใช้ระบบ ใส่ "หักไปแล้ว"</span></div>
@@ -347,11 +347,9 @@
         const tErr = U.taxIdError(taxId);
         if (tErr) return UI.toast('เลขประจำตัวผู้เสียภาษี: ' + tErr, 'warn');
         if (+emp.salary !== +f.salary && !f.rateFrom) return UI.toast('กรุณาระบุวันที่อัตราใหม่มีผล', 'warn');
-        const recur = {};
-        recurItems.forEach((it) => +f['r_' + it.code] > 0 && (recur[it.code] = U.r2(+f['r_' + it.code])));
         const loans = readLoans().filter((l) => l.principal > 0 && l.perPeriod > 0).map((l) => Object.assign(l, { id: l.id || 'LN' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }));
         emp.pay = Object.assign(p, {
-          loans, recur, sso: f.sso, dilig: f.dilig, pvd: Math.min(15, +f.pvd || 0), taxId, spouse: f.spouse,
+          loans, sso: f.sso, dilig: f.dilig, pvd: Math.min(15, +f.pvd || 0), taxId, spouse: f.spouse,
           children: +f.children || 0, parents: Math.min(4, +f.parents || 0), life: +f.life || 0, health: +f.health || 0, otherDed: +f.otherDed || 0,
           bank: f.bank, acct: f.acct, address: (f.address || '').trim(),
           prevYear: +f.prevYear ? String(+f.prevYear) : '', prevIncome: +f.prevIncome || 0, prevTax: +f.prevTax || 0, prevSso: +f.prevSso || 0, prevPvd: +f.prevPvd || 0,
@@ -371,7 +369,7 @@
     /* ---------- รายการเงินได้ / เงินหัก ---------- */
     items(body) {
       const s = Store.s;
-      const used = (code) => s.employees.some((e) => e.pay && e.pay.recur && +e.pay.recur[code]) || Object.values(s.pay.inputs).some((l) => l.some((i) => i.code === code));
+      const used = (code) => s.employees.some((e) => e.pay && Pay.recurAll(e.pay).some((r) => r.code === code)) || Object.values(s.pay.inputs).some((l) => l.some((i) => i.code === code));
       const yes = (v) => (v ? UI.icon('check', 15) : '<span class="muted">–</span>');
       body.innerHTML = `<div class="card"><div class="card-head"><h3>${UI.icon('list', 18)} รายการเงินได้และเงินหัก</h3><span class="spacer"></span><button class="btn primary sm" data-add>${UI.icon('plus', 15)} เพิ่มรายการ</button></div>
         <div data-tbl></div>

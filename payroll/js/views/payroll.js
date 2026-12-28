@@ -125,7 +125,7 @@
       el.innerHTML = `${UI.stepHeader('payitems', UI.pill(ps.label, ps.cls))}
         ${ps.key === 'STALE' ? UI.banner('warn', 'ข้อมูลเปลี่ยนหลังคำนวณเงินเดือนครั้งล่าสุด — คีย์ครบแล้วไปกดคำนวณใหม่ที่ <a href="#/payroll">คำนวณเงินเดือน</a>') : ''}
         <div data-body></div>
-        <div class="step-nav"><a class="btn ghost" href="#/raise">${UI.icon('chevronLeft', 16)} ปรับเงินเดือน</a><a class="btn ghost" href="#/payroll">คำนวณเงินเดือน ${UI.icon('chevronRight', 16)}</a></div>`;
+        <div class="step-nav"><a class="btn ghost" href="#/recurring">${UI.icon('chevronLeft', 16)} เงินได้ / เงินหักประจำ</a><a class="btn ghost" href="#/payroll">คำนวณเงินเดือน ${UI.icon('chevronRight', 16)}</a></div>`;
       PL.Views.payroll.inputs(el.querySelector('[data-body]'), s.pay.inputs[pk] || [], Pay.itemMap(s), ps);
     },
   };
@@ -288,7 +288,7 @@
           <button class="btn" data-exit title="คำนวณค่าชดเชยเลิกจ้าง (ม.118) และค่าพักร้อนคงเหลือของคนที่ออกงาน แล้วเพิ่มเป็นรายการประจำงวด">${UI.icon('calculator', 16)} ค่าชดเชย/พักร้อนเมื่อออก</button>
         </div>`}
         <div data-tbl></div>
-        <p class="muted" style="font-size:12.5px;margin:12px 0 0">รายการประจำงวด เช่น โบนัส ค่าคอมมิชชั่น เงินเบิกล่วงหน้า — เงินได้/เงินหักประจำทุกเดือน (ค่าตำแหน่ง เงินกู้) ตั้งที่ <a href="#/paysetup">ตั้งค่าเงินเดือน</a> · เพิ่มหรือแก้ชื่อรายการที่ <a href="#/paysetup?tab=items">รายการเงินได้ / เงินหัก ในหน้าตั้งค่า</a><br>
+        <p class="muted" style="font-size:12.5px;margin:12px 0 0">รายการประจำงวด เช่น โบนัส ค่าคอมมิชชั่น เงินเบิกล่วงหน้า — ยอดที่เท่ากันทุกเดือน (ค่าตำแหน่ง กยศ.) ตั้งครั้งเดียวที่ <a href="#/recurring">เงินได้ / เงินหักประจำ</a> ถ้าคีย์รายการเดียวกันที่นี่ งวดนี้จะใช้ยอดที่นี่แทนยอดประจำ · เพิ่มหรือแก้ชื่อรายการที่ <a href="#/paysetup?tab=items">รายการเงินได้ / เงินหัก ในหน้าตั้งค่า</a><br>
           <b>คำนวณภาษี</b> — เงินได้ที่ไม่ติ๊ก ไม่นับเป็นเงินได้พึงประเมินและไม่แสดงใน ภ.ง.ด.1 / 50 ทวิ / ภ.ง.ด.1ก · เงินหักที่ติ๊ก = หักก่อนภาษี (ลดเงินได้ในแบบภาษี) ไม่ติ๊ก = หักจากเงินสุทธิเท่านั้น<br>
           นำเข้าหลายคนพร้อมกันด้วยปุ่ม <b>นำเข้าจาก Excel</b> (ดาวน์โหลดแบบฟอร์มในหน้าต่างนั้น)</p></div>`;
       const t = new UI.DataTable({

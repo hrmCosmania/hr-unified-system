@@ -45,7 +45,7 @@
           <label class="field"><span class="lbl">เพิ่มพนักงาน</span><select class="input" data-add></select></label></div>
         <div data-draft style="margin-top:12px"></div></div>
       <div class="card"><div class="card-head"><h3>${UI.icon('list', 18)} ประวัติการปรับเงินเดือน</h3><span class="spacer"></span><input class="input sm search-in" data-q placeholder="ค้นหาพนักงานหรือเหตุผล" value="${esc(st.q)}"></div><div data-hist></div></div>
-      <div class="step-nav"><a class="btn ghost" href="#/export">${UI.icon('chevronLeft', 16)} โอนผลบันทึกเวลา</a><a class="btn ghost" href="#/payitems">รายการเงินได้ / เงินหัก ${UI.icon('chevronRight', 16)}</a></div>`;
+      <div class="step-nav"><a class="btn ghost" href="#/export">${UI.icon('chevronLeft', 16)} โอนผลบันทึกเวลา</a><a class="btn ghost" href="#/recurring">เงินได้ / เงินหักประจำ ${UI.icon('chevronRight', 16)}</a></div>`;
     const $ = (k) => body.querySelector(k), draft = $('[data-draft]'), add = $('[data-add]');
 
     const drawAdd = () => {
