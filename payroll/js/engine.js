@@ -97,6 +97,8 @@
     const from = map && emp && map[emp.company];
     return !!from && pk >= from;
   };
+  // ปัดยอดเงินของแต่ละรายการ: ปกติทศนิยม 2 ตำแหน่ง · เปิด wholeBahtFrom = บาทเต็ม (50 สตางค์ขึ้นไปปัดขึ้น) ตาม HumanSoft
+  E.moneyFn = (S, emp, pk) => (E.onFrom(S.wholeBahtFrom, emp, pk) ? (n) => Math.sign(n) * Math.round(Math.abs(U.r2(n))) || 0 : U.r2);
   E.touch = (s, kind, dates) => {
     const seq = E.bump(s);
     const pks = dates && dates.length ? [...new Set(dates.map((d) => E.periodOf(s, d)))] : [...new Set(Object.keys(s.periods).concat(s.settings.period))];
@@ -939,7 +941,7 @@
       const d = prorate.by === 'DIV' ? div : R.days.length;
       base = Math.min(U.sum(segs, (g) => (g.rate * g.days) / d), Math.max(0, ...segs.map((g) => g.rate)));
     }
-    return { base: U.r2(base), payDays, perDay, segs, prorate, rateChanged: segs.length > 1 };
+    return { base: E.moneyFn(S, emp, pk)(base), payDays, perDay, segs, prorate, rateChanged: segs.length > 1 };
   };
 
   E.payroll = (s, pk) => {
@@ -960,11 +962,15 @@
         // ปรับเงินเดือนกลางงวด (รายเดือน): ปกติ OT ทั้งงวดใช้อัตราล่าสุด · เลือกใช้อัตราต้นงวดตาม HumanSoft ได้
         const otFirst = !daily && pb.segs.length > 1 && E.onFrom(S.otFirstRateFrom, emp, pk);
         const hourlyOt = otFirst ? pb.segs[0].rate / (+S.monthDivisor || 30) / (+S.hoursPerDay || 8) : hourly;
-        const otPay = ((x.ot1 * 1 + x.ot15 * 1.5 + x.ot2 * 2 + x.ot3 * 3) / 60) * hourlyOt;
-        const dAbsent = daily ? 0 : x.absent * perDay;
-        const dUnpaid = daily ? 0 : unpaid * perDay;
-        const dLate = E.deductOn(S, emp, 'Late') ? (x.lateMin / 60) * hourly : 0;
-        const dEarly = E.deductOn(S, emp, 'Early') ? (x.earlyMin / 60) * hourly : 0;
+        const mny = E.moneyFn(S, emp, pk), whole = mny !== U.r2;
+        // บาทเต็ม: ปัดทีละอัตราแล้วค่อยรวม (เหมือนบรรทัดในสลิป)
+        const otPay = whole
+          ? [[x.ot1, 1], [x.ot15, 1.5], [x.ot2, 2], [x.ot3, 3]].reduce((t, [m, k]) => t + mny(((m || 0) / 60) * k * hourlyOt), 0)
+          : ((x.ot1 * 1 + x.ot15 * 1.5 + x.ot2 * 2 + x.ot3 * 3) / 60) * hourlyOt;
+        const dAbsent = daily ? 0 : mny(x.absent * perDay);
+        const dUnpaid = daily ? 0 : mny(unpaid * perDay);
+        const dLate = E.deductOn(S, emp, 'Late') ? mny((x.lateMin / 60) * hourly) : 0;
+        const dEarly = E.deductOn(S, emp, 'Early') ? mny((x.earlyMin / 60) * hourly) : 0;
         const payDays = pb.payDays;
         const base = pb.base;
         const deduct = dAbsent + dUnpaid + dLate + dEarly;

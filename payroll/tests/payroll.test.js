@@ -124,6 +124,27 @@ t('OT ใช้อัตราต้นงวดเมื่อเอนจิ�
   assert.strictEqual(oneEmp(M(20000), x, { hourly: U.r2(h), hourlyRaw: h }).otPay, 1020.83);
   assert.strictEqual(oneEmp(M(20000), x, { hourly: U.r2(h), hourlyRaw: h, hourlyOt: 19000 / 240, otFirst: true }).otPay, 969.8);
 });
+t('ปัดบาทเต็มทีละรายการตาม HumanSoft (ตัวเลขจริงจาก Excel งวด 2026-12)', () => {
+  const run = (salary, x, tp, inputs = [], from = { CIL: '2026-10' }) => {
+    const s = Seed.base();
+    Pay.ensure(s);
+    s.settings.wholeBahtFrom = from;
+    const emp = Object.assign(M(salary), { company: 'CIL' });
+    s.employees.push(emp);
+    const h = (tp && tp.h) || salary / 240;
+    const t0 = Object.assign({ emp, x: Object.assign({ absent: 0, lateCnt: 0, lateMin: 0, earlyCnt: 0, earlyMin: 0, inc: 0, leave: {}, leaveDays: 0, ot1: 0, ot15: 0, ot2: 0, ot3: 0, ot: 0 }, x), base: salary, hourly: U.r2(h), hourlyRaw: h, perDay: salary / 30, unpaid: 0, dAbsent: 0, dUnpaid: 0, dLate: 0, dEarly: 0 }, tp);
+    const r = Pay.calcEmployee(s, '2026-10', t0, inputs, Pay.itemMap(s));
+    return [r.otPay, r.timeDed, r.sso, r.net];
+  };
+  const inp = (code, amount) => ({ id: 'P' + code, e: 'E1', code, amount });
+  assert.deepStrictEqual(run(20000, { ot1: 240, ot15: 330 }, { base: 19600, h: 19000 / 240 }, [inp('INC', 600)]), [970, 0, 875, 20295]); // CIL134: 317 + 653
+  assert.deepStrictEqual(run(20000, { ot1: 240, ot15: 330 }, {}, [inp('INC', 300)]), [1021, 0, 875, 20446]); // CIL087: 333 + 688
+  assert.deepStrictEqual(run(16377, { ot15: 360 }, { dUnpaid: 4367.2 }, [inp('STU', 1020)]), [614, 4367, 601, 11003]); // CIL015: ประกันสังคม 601 เอง
+  assert.deepStrictEqual(run(15000, { ot15: 390 }, { dUnpaid: 62.5 }), [609, 63, 747, 14799]); // CIL060
+  assert.deepStrictEqual(run(14000, { ot15: 660 }, { base: 1866.67 }, [inp('INC', 142)]), [963, 0, 93, 2879]); // CIL143
+  assert.deepStrictEqual(run(14000, { ot15: 1620 }, {}, [inp('INC', 3546.4)]), [2363, 0, 700, 19209]); // CIL101
+  assert.deepStrictEqual(run(14000, { ot15: 1620 }, {}, [inp('INC', 3546.4)], { CIL: '2026-11' }), [2362.5, 0, 700, 19208.9]); // งวดก่อนเริ่มใช้
+});
 t('allowances + PVD + net', () => {
   const r = oneEmp(M(20000, { recur: { POS: 3000, TRAVEL: 800, LOAN: 1000 }, pvd: 5 }));
   assert.strictEqual(r.gross, 23800);

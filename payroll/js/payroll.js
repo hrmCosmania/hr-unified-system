@@ -267,8 +267,9 @@
     const S = s.pay.settings, emp = tp.emp, x = tp.x;
     const prof = Object.assign(Pay.profile(), emp.pay);
     const earn = [], ded = [];
+    const mny = E.moneyFn(s.settings, emp, pk); // ปัดบาทเต็มทีละรายการเมื่อเปิดใช้ (ยกเว้นเงินกู้ที่มียอดคงเหลือ)
     const add = (arr, code, amount, name, extra) => {
-      amount = U.r2(+amount || 0);
+      amount = (extra && extra.loanId ? U.r2 : mny)(+amount || 0);
       if (!amount) return;
       const it = items[code] || {};
       arr.push(Object.assign({ code, name: name || it.name || code, amount, taxable: Pay.itemTaxable(it), sso: !!it.sso || code === 'RETRO', regular: !!it.regular }, extra));
@@ -311,7 +312,7 @@
     }
     // หักตามเวลา (ลดฐานเงินได้ ประกันสังคม และภาษี)
     const time = [];
-    const addT = (code, amount, name) => (amount = U.r2(amount)) && time.push({ code, name, amount, time: true });
+    const addT = (code, amount, name) => (amount = mny(amount)) && time.push({ code, name, amount, time: true });
     addT('ABS', tp.dAbsent, `หักขาดงาน ${U.num(x.absent, x.absent % 1 ? 1 : 0)} วัน`);
     addT('UNP', tp.dUnpaid, `หักลาไม่รับค่าจ้าง ${U.num(tp.unpaid, tp.unpaid % 1 ? 1 : 0)} วัน`);
     addT('LATE', tp.dLate, `หักมาสาย ${x.lateMin} นาที`);

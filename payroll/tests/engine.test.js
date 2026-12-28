@@ -215,6 +215,25 @@ t('OT ของคนที่ปรับเงินเดือนกลา�
   assert.strictEqual(run({ CIL: '2026-10' }, 'CMN'), 250);
   assert.strictEqual(run({ CIL: '2026-10' }, 'CIL', []), 250); // ไม่ได้ปรับอัตราในงวด
 });
+t('ปัดบาทเต็ม: ฐานเงินเดือน/OT ในเอนจินปัดทีละรายการ เฉพาะบริษัทและงวดที่เปิด', () => {
+  const run = (wholeBahtFrom, company = 'CIL') => {
+    const z = Seed.base();
+    z.holidays = [];
+    Object.assign(z.settings, { wholeBahtFrom });
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', company, payType: 'M', salary: 20000, rates: [{ from: '2026-10-08', old: 19000, salary: 20000 }], shift: 'D', pattern: 'SIX', week: Array(7).fill(''), active: true });
+    z.roster['E1|2026-10-13'] = 'D';
+    z.punches.push({ c: 'A1', t: '2026-10-13 08:00' }, { c: 'A1', t: '2026-10-13 18:30' });
+    z.requests.push({ id: 'O', kind: 'OT', e: 'E1', date: '2026-10-13', otStart: '2026-10-13 17:00', otEnd: '2026-10-13 18:30', status: 'APPROVED' });
+    E._cache = {}; E.touch(z, 'punches'); E.calcPeriod(z, '2026-10');
+    const p = E.payroll(z, '2026-10')[0];
+    return [p.base, p.otPay, Number.isInteger(p.dAbsent)];
+  };
+  const [base, ot] = run(undefined);
+  assert.strictEqual(ot, 187.5);
+  assert.deepStrictEqual(run({ CIL: '2026-10' }), [Math.round(base), 188, true]);
+  assert.deepStrictEqual(run({ CIL: '2026-11' }).slice(0, 2), [base, ot]);
+  assert.deepStrictEqual(run({ CIL: '2026-10' }, 'CMN').slice(0, 2), [base, ot]);
+});
 t('ก่อนส่ง: คำขอค้างและเวลาไม่ครบ ต้องเคลียร์หรือยืนยันพร้อมเหตุผล', () => {
   const z = Seed.base();
   z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'SIX', active: true });
