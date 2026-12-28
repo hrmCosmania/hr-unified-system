@@ -793,6 +793,21 @@
     };
   };
 
+  // คนที่แสดงในหน้าข้อมูลเงินเดือน: พนักงานปัจจุบัน + คนลาออกที่ยังมีวันทำงานในงวดที่เลือก (ต้องจ่ายงวดสุดท้าย)
+  Pay.setupStaff = (s, pk) => {
+    const R = E.range(s, pk);
+    return s.employees.filter((e) => e.active !== false || E.activeIn(e, R));
+  };
+  // แถวที่ไม่มีอัตราค่าจ้าง → ค่าแรง OT และเงินหักเป็น 0 ทั้งหมด (ไม่รวมคนที่ดึงกลับมาจ่ายเฉพาะเงินค้าง) · คนลาออกในงวดขึ้นก่อน
+  Pay.noRate = (s, pk, rows) => {
+    const R = E.range(s, pk), emp = (r) => s.employees.find((e) => e.id === r.e) || {};
+    const leaver = (r) => !!emp(r).end && emp(r).end <= R.end;
+    return rows
+      .filter((r) => !r.offCycle && !(+r.base > 0) && !(E.rateOn(emp(r), leaver(r) ? emp(r).end : R.end) > 0))
+      .map((r) => ({ e: r.e, code: r.code, leaver: leaver(r) }))
+      .sort((a, b) => b.leaver - a.leaver || String(a.code).localeCompare(String(b.code)));
+  };
+
   // ตรวจความพร้อมก่อนอนุมัติ
   Pay.checks = (s, pk) => {
     const st = Pay.status(s, pk), run = st.run;
@@ -814,6 +829,9 @@
       if (noTime.length) add(false, 'warn', 'พนักงานในงวดแต่ไม่มีผลเวลา จึงไม่อยู่ในทะเบียน', `${noTime.length} คน: ${some(noTime)}`, 'roster');
       const noYtd = whole.rows.filter((r) => r.offCycle && !r.priorMonths && (s.employees.find((e) => e.id === r.e) || {}).end >= `${pk.slice(0, 4)}-01-01`);
       if (noYtd.length) add(false, 'warn', 'คนที่ดึงกลับไม่มียอดสะสมของปีนี้ในระบบ', `ภาษีคิดจากเงินก้อนนี้อย่างเดียว ควรตรวจก่อนจ่าย: ${some(noYtd.map((r) => r.e))}`, 'payroll');
+      // เตือนอย่างเดียว ไม่ห้ามปิดงวด: บางคนตั้งใจไม่จ่ายผ่านระบบ (เช่น ผู้บริหาร พาร์ตไทม์)
+      const noRate = Pay.noRate(s, pk, run.rows);
+      add(!noRate.length, 'warn', 'มีอัตราเงินเดือนครบทุกคน', noRate.length ? `เงินเดือนเป็น 0 จำนวน ${noRate.length} คน จะไม่ได้ค่าจ้างงวดนี้: ${noRate.map((x) => x.code + (x.leaver ? ' (ลาออก)' : '')).join(', ')} — ถ้าต้องจ่าย ให้ใส่เงินเดือนแล้วคำนวณใหม่` : 'ครบทุกคน', 'paysetup');
       const noBank = run.rows.filter((r) => r.net > 0 && (!r.bank || !r.acct));
       add(!noBank.length, 'warn', 'มีบัญชีธนาคารครบ', noBank.length ? `ไม่มีบัญชี ${noBank.length} คน` : 'ครบทุกคน', 'paysetup');
       const noTax = run.rows.filter((r) => (r.tax > 0 || r.sso > 0) && !r.taxId);

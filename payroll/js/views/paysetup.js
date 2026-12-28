@@ -81,7 +81,9 @@
       const missing = (e) => !e.pay.acct || !e.pay.taxId || !U.taxIdValid(e.pay.taxId);
       const recurTxt = (e) => Pay.recurOn(e.pay, Store.pk).map((r) => `${(items[r.code] || {}).name || r.code} ${U.num(r.amount, r.amount % 1 ? 2 : 0)}`).join(' · ');
       const allowTxt = (p) => [p.spouse && 'คู่สมรส', p.children && `บุตร ${p.children}`, p.parents && `บิดามารดา ${p.parents}`, p.life && `ประกันชีวิต ${U.num(p.life)}`, p.health && `ประกันสุขภาพ ${U.num(p.health)}`].filter(Boolean).join(' · ');
-      const nMissing = s.employees.filter((e) => e.active !== false && missing(e)).length;
+      // รวมคนที่ลาออกระหว่างงวดที่เลือก (ยังต้องจ่ายงวดสุดท้าย) · คนที่ลาออกก่อนงวดยังซ่อนตามเดิม
+      const staff = Pay.setupStaff(s, Store.pk);
+      const nMissing = staff.filter(missing).length;
       body.innerHTML = `${nMissing ? UI.banner('warn', `ข้อมูลไม่ครบ ${nMissing} คน (ไม่มีเลขบัญชี หรือเลขผู้เสียภาษีไม่มี/ไม่ถูกต้อง)`) : ''}
         <div class="card"><div class="toolbar">
           <select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
@@ -94,9 +96,10 @@
         sortKey: 'code',
         onRow: (e) => this.empForm(e),
         columns: [
-          { key: 'code', label: 'พนักงาน', render: (e) => `<div class="emp-name nowrap">${esc(e.name)}</div><div class="emp-code">${esc(e.code)} · ${esc(e.dept)}</div>` },
+          { key: 'code', label: 'พนักงาน', render: (e) => `<div class="emp-name nowrap">${esc(e.name)}${e.end ? ' ' + UI.pill(`ทำงานวันสุดท้าย ${U.fmtDate(e.end)}`, 'orange') : ''}</div><div class="emp-code">${esc(e.code)} · ${esc(e.dept)}</div>` },
           { key: 'salary', label: 'อัตรา', align: 'r', render: (e) => {
             const today = U.todayStr(), now = PL.Engine.rateOn(e, today), next = (e.rates || []).find((h) => h.from > today);
+            if (!now && !next) return UI.pill('ยังไม่มีเงินเดือน', 'bad');
             return `${U.num(now)} <small class="muted">${e.payType === 'D' ? '/วัน' : '/เดือน'}</small>${next ? `<div class="muted" style="font-size:12px">${U.num(next.salary)} เริ่ม ${U.fmtDate(next.from)}</div>` : ''}`;
           } },
           { key: 'recur', label: 'เงินได้/หักประจำ', sort: false, render: (e) => `<span style="font-size:12.5px">${esc(recurTxt(e)) || '<span class="muted">–</span>'}</span>` },
@@ -111,7 +114,7 @@
       body.querySelector('[data-tbl]').appendChild(t.el);
       const apply = () => {
         const q = st.q.toLowerCase();
-        t.setRows(s.employees.filter((e) => e.active !== false && (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q)) && (!st.missing || missing(e))));
+        t.setRows(staff.filter((e) => (!st.dept || e.dept === st.dept) && (!q || `${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(q)) && (!st.missing || missing(e))));
       };
       apply();
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));

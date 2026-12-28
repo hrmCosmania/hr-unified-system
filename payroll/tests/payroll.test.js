@@ -774,4 +774,42 @@ t('คำนวณจริง: เข้างวดเอง และถ้�
   st.pay.inputs[pk] = [{ id: 'PI-1', e: e.id, code: 'STU', amount: 800 }];
   assert.deepStrictEqual(stu(), [800]);
 });
+
+console.log('เงินเดือนเป็น 0 / คนลาออกระหว่างงวด');
+const zeroCase = (end, salary) => {
+  const st = Seed.build(), pk = '2026-10';
+  const e = st.employees.find((x) => x.payType === 'M' && x.active !== false);
+  Object.assign(e, { end, active: false, salary, rates: [] });
+  const P = E.P(st, pk);
+  E._cache = {};
+  E.touch(st, 'config');
+  E.calcPeriod(st, pk);
+  P.locked = true;
+  P.transfers.push({ seq: P.calcSeq });
+  Pay.run(st, pk);
+  const check = () => Pay.checks(st, pk).checks.find((c) => c.label === 'มีอัตราเงินเดือนครบทุกคน');
+  return { st, pk, e, check };
+};
+t('ลาออกระหว่างงวด เงินเดือน 0 → ได้ 0 บาทและมีคำเตือนพร้อมรหัส (ไม่ห้ามปิดงวด)', () => {
+  const { st, pk, e, check } = zeroCase('2026-10-05', 0);
+  assert.strictEqual(st.pay.runs[pk].rows.find((r) => r.e === e.id).base, 0);
+  const c = check();
+  assert.deepStrictEqual([c.ok, c.level, c.link], [false, 'warn', 'paysetup']);
+  assert.ok(c.detail.includes(`${e.code} (ลาออก)`), c.detail);
+  assert.strictEqual(Pay.checks(st, pk).errors, 0);
+});
+t('ใส่เงินเดือนตั้งแต่ต้นงวดแล้วคำนวณใหม่ → ได้เงินตามสัดส่วน คำเตือนหาย', () => {
+  const { st, pk, e, check } = zeroCase('2026-10-05', 0);
+  Pay.setRate(e, 15000, E.range(st, pk).start);
+  E.touch(st, 'config');
+  E.calcPeriod(st, pk);
+  Pay.run(st, pk);
+  assert.ok(st.pay.runs[pk].rows.find((r) => r.e === e.id).base > 0);
+  assert.strictEqual(check().ok, true);
+});
+t('หน้าข้อมูลเงินเดือน: เห็นคนลาออกในงวด ไม่เห็นคนลาออกก่อนงวดหรือปิดใช้งานโดยไม่มีวันลาออก', () => {
+  const seen = (end) => { const { st, pk, e } = zeroCase(end, 0); return Pay.setupStaff(st, pk).includes(e); };
+  const start = E.range(Seed.build(), '2026-10').start;
+  assert.deepStrictEqual([seen('2026-10-05'), seen(start), seen(U.addDays(start, -1)), seen('')], [true, true, false, false]);
+});
 console.log(`\n${pass} passed`);
