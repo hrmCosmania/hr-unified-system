@@ -173,6 +173,28 @@ t('รายวันทำงานวันนักขัตฤกษ์: เ
   assert.deepStrictEqual(run(1, 'HOL'), [400, 400]);
   assert.deepStrictEqual(run(1, 'OFF'), [0, 800]);
 });
+t('OT วันหยุดนอกเวลากะ: ค่าตั้งต้น 3 เท่า · เลือก 1 เท่าได้ตั้งแต่งวดที่กำหนด เฉพาะรายเดือน', () => {
+  const run = (set, payType = 'M', salary = 20000) => {
+    const z = Seed.base();
+    z.holidays = [];
+    Object.assign(z.settings, set);
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType, salary, shift: 'D', pattern: 'SIX', week: Array(7).fill(''), active: true });
+    z.roster['E1|2026-10-10'] = 'OFF';
+    z.punches.push({ c: 'A1', t: '2026-10-10 16:00' }, { c: 'A1', t: '2026-10-10 20:00' });
+    z.requests.push({ id: 'O', kind: 'OT', e: 'E1', date: '2026-10-10', otStart: '2026-10-10 16:00', otEnd: '2026-10-10 20:00', status: 'APPROVED' });
+    E._cache = {}; E.touch(z, 'punches'); E.calcPeriod(z, '2026-10');
+    const p = E.payroll(z, '2026-10')[0];
+    return [p.x.ot1, p.x.ot2, p.x.ot3, p.otPay];
+  };
+  assert.strictEqual(Seed.base().settings.holidayOtRate, 3);
+  const law = [60, 0, 180, 833.33];
+  assert.deepStrictEqual(run({}), law);
+  assert.deepStrictEqual(run({ holidayOtRate: undefined, holidayOtFrom: undefined }), law); // ข้อมูลเดิมที่ยังไม่มีค่านี้
+  assert.deepStrictEqual(run({ holidayOtRate: 1, holidayOtFrom: '2026-10' }), [240, 0, 0, 333.33]);
+  assert.deepStrictEqual(run({ holidayOtRate: 1, holidayOtFrom: '2026-11' }), law); // งวดก่อนวันเริ่มใช้
+  assert.deepStrictEqual(run({ holidayOtRate: 1, holidayOtFrom: '' }), law);
+  assert.deepStrictEqual(run({ holidayOtRate: 1, holidayOtFrom: '2026-10' }, 'D', 400), run({}, 'D', 400));
+});
 t('ก่อนส่ง: คำขอค้างและเวลาไม่ครบ ต้องเคลียร์หรือยืนยันพร้อมเหตุผล', () => {
   const z = Seed.base();
   z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', payType: 'M', salary: 30000, shift: 'D', pattern: 'SIX', active: true });

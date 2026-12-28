@@ -53,6 +53,8 @@
     otRoundBlock: 15,
     holidayRegularCap: 480,
     flexOffPerWeek: 1, // วันหยุดต่อสัปดาห์ของพนักงาน PC (ใช้เตือน)
+    holidayOtRate: 3, // OT วันหยุดนอกเวลากะ ของรายเดือน: 3 เท่า (ตามกฎหมาย) หรือ 1 เท่า
+    holidayOtFrom: '', // ใช้ 1 เท่าตั้งแต่งวดนี้ (YYYY-MM) · งวดก่อนหน้ายังเป็น 3 เท่า
     holidayDailyRate: 2, // รายวันทำงานวันนักขัตฤกษ์ ได้เพิ่มจากค่าจ้างวันหยุดอีกกี่เท่า (1 หรือ 2)
     monthDivisor: 30,
     prorateBy: 'CAL', // เข้า/ออกระหว่างงวด: CAL = ÷ วันปฏิทินของงวด, DIV = ÷ monthDivisor

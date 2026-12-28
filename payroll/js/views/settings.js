@@ -291,6 +291,8 @@
     rules(body) {
       const S = Store.s.settings;
       const num = (name, label, hint, unit = 'นาที') => `<label class="field"><span class="lbl">${label}</span><div class="row" style="flex-wrap:nowrap"><input class="input" type="number" min="0" name="${name}" value="${esc(S[name])}" style="flex:1"><span class="muted">${unit}</span></div>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
+      const hotFrom = S.holidayOtFrom || Store.pk;
+      const hotPeriods = [...new Set([hotFrom, ...Array.from({ length: 13 }, (_, i) => U.periodShift(Store.pk, i - 6))])].sort();
       body.innerHTML = `<div class="grid">
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('refresh', 18)} การโอนบันทึกเวลาเทียบกะ (ขั้นตอนที่ 3)</h3></div><div class="form-grid">
           ${num('mapBefore', 'รับเวลาก่อนเข้ากะได้', 'สแกนก่อนเวลาเข้ากะไม่เกินนี้ นับเป็นของวันนั้น')}
@@ -302,7 +304,12 @@
           <label class="check full"><input type="checkbox" name="otRequireApproval" ${S.otRequireApproval ? 'checked' : ''}> นับ OT เฉพาะที่มีคำขอ OT อนุมัติแล้ว (แนะนำ)</label>
           ${num('otMinMinutes', 'OT ขั้นต่ำ', 'น้อยกว่านี้ไม่นับ')}
           ${num('otRoundBlock', 'ปัดเศษ OT ลงทุก', 'เช่น 15 = ปัดลงทุก 15 นาที')}
-          ${num('holidayRegularCap', 'ชั่วโมงปกติในวันหยุดสูงสุด', 'เกินนี้นับเป็น OT วันหยุด 3 เท่า')}</div></div>
+          ${num('holidayRegularCap', 'ชั่วโมงปกติในวันหยุดสูงสุด', 'เกินนี้นับเป็น OT วันหยุด')}
+          <label class="field"><span class="lbl">OT วันหยุดนอกเวลากะ (รายเดือน)</span><select class="input" name="holidayOtRate">
+            <option value="3" ${+S.holidayOtRate !== 1 ? 'selected' : ''}>3 เท่า (ตามกฎหมาย)</option>
+            <option value="1" ${+S.holidayOtRate === 1 ? 'selected' : ''}>1 เท่า</option></select><span class="hint">ใช้กับทุกบริษัท · รายวันคง 3 เท่า</span></label>
+          <label class="field" data-hot><span class="lbl">ใช้ 1 เท่าตั้งแต่งวด</span><select class="input" name="holidayOtFrom">${hotPeriods.map((k) => `<option value="${k}" ${k === hotFrom ? 'selected' : ''}>${esc(U.fmtPeriodShort(k))}</option>`).join('')}</select><span class="hint">งวดก่อนหน้านี้ยังคิด 3 เท่า</span></label>
+          <div class="full" data-hot>${UI.banner('warn', '1 เท่าต่ำกว่าค่าล่วงเวลาในวันหยุดตาม พ.ร.บ.คุ้มครองแรงงาน มาตรา 63 (3 เท่า) — ใช้เมื่อยืนยันแล้วว่างานนั้นเข้าข้อยกเว้นของกฎหมาย')}</div></div></div>
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('calculator', 18)} อัตราค่าจ้าง (สำหรับประมาณการ)</h3></div><div class="form-grid">
           ${num('monthDivisor', 'หารเงินเดือนเป็นรายวันด้วย', 'ตามกฎหมายแรงงานใช้ 30', 'วัน')}
           ${num('hoursPerDay', 'ชั่วโมงทำงานต่อวัน', '', 'ชม.')}
@@ -317,12 +324,17 @@
           <label class="check full"><input type="checkbox" name="deductEarly" ${S.deductEarly ? 'checked' : ''}> หักค่าจ้างตามเวลาที่กลับก่อน</label></div></div>
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('info', 18)} อัตรา OT ตามกฎหมายแรงงาน</h3></div>
           <div class="kv"><span>ทำงานเกินเวลาในวันทำงาน</span><span>1.5 เท่า</span><span>ทำงานในวันหยุด (ลูกจ้างรายเดือน)</span><span>1 เท่า (เพิ่มจากเงินเดือน)</span>
-          <span>ทำงานในวันหยุดประจำสัปดาห์ (ลูกจ้างรายวัน)</span><span>2 เท่า</span><span>ทำงานในวันนักขัตฤกษ์ (ลูกจ้างรายวัน)</span><span>${+S.holidayDailyRate === 1 ? '1 เท่า' : '2 เท่า'} (เพิ่มจากค่าจ้างวันหยุด)</span><span>ทำงานเกินเวลาในวันหยุด</span><span>3 เท่า</span></div>
+          <span>ทำงานในวันหยุดประจำสัปดาห์ (ลูกจ้างรายวัน)</span><span>2 เท่า</span><span>ทำงานในวันนักขัตฤกษ์ (ลูกจ้างรายวัน)</span><span>${+S.holidayDailyRate === 1 ? '1 เท่า' : '2 เท่า'} (เพิ่มจากค่าจ้างวันหยุด)</span><span>ทำงานเกินเวลาในวันหยุด</span><span>3 เท่า${+S.holidayOtRate === 1 && S.holidayOtFrom ? ` <b style="color:var(--warn)">(ตั้งไว้ 1 เท่า รายเดือน ตั้งแต่ ${esc(U.fmtPeriodShort(S.holidayOtFrom))})</b>` : ''}</span></div>
           <p class="muted" style="font-size:12.5px">การมาสาย: ถ้าสายไม่เกินเวลาผ่อนผันของกะ ไม่นับสาย ถ้าเกินนับเต็มจำนวนนาที — ตั้งเวลาผ่อนผันได้ที่ "ประกาศกะ > ข้อมูลกะ"</p></div>
       </div><div class="row" style="justify-content:flex-end"><button class="btn primary" data-save>${UI.icon('check', 16)} บันทึกกฎการคำนวณ</button></div>`;
+      const hot = body.querySelector('[name="holidayOtRate"]');
+      const showHot = () => body.querySelectorAll('[data-hot]').forEach((x) => (x.style.display = +hot.value === 1 ? '' : 'none'));
+      hot.addEventListener('change', showHot);
+      showHot();
       body.querySelector('[data-save]').addEventListener('click', () => {
         const f = UI.formData(body);
-        Object.keys(f).forEach((k) => (S[k] = typeof f[k] === 'boolean' || k === 'prorateBy' ? f[k] : +f[k] || 0));
+        if (+f.holidayOtRate !== 1) f.holidayOtFrom = '';
+        Object.keys(f).forEach((k) => (S[k] = typeof f[k] === 'boolean' || k === 'prorateBy' || k === 'holidayOtFrom' ? f[k] : +f[k] || 0));
         if (!S.monthDivisor) S.monthDivisor = 30;
         if (!S.hoursPerDay) S.hoursPerDay = 8;
         Store.touch('config');

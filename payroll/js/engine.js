@@ -599,6 +599,9 @@
     return Math.max(0, b - a - (plan ? U.overlap(a, b, plan.ps, plan.pe) : 0));
   };
 
+  // อัตรา OT วันหยุดนอกเวลากะ: 3 เท่าเสมอ ยกเว้นรายเดือนที่ HR เลือก 1 เท่า ตั้งแต่งวดที่กำหนด (ไม่ระบุงวด = ยังเป็น 3 เท่า)
+  E.holidayOtRate = (S, emp, pk) => (+S.holidayOtRate === 1 && emp.payType !== 'D' && !!S.holidayOtFrom && pk >= S.holidayOtFrom ? 1 : 3);
+
   /* ---------------- ขั้นตอนที่ 5: คำนวณบันทึกเวลา ---------------- */
   E.runCalc = (s, pk, only) => {
     const S = s.settings, ix = E.idx(s), P = E.P(s, pk);
@@ -734,6 +737,10 @@
           if (reg > cap) {
             ext += reg - cap;
             reg = cap;
+          }
+          if (E.holidayOtRate(S, emp, pk) === 1) { // ทั้งช่วงอัตราเดียวกัน → รวมก่อนปัดเศษ
+            reg += ext;
+            ext = 0;
           }
           reg = roundOT(reg);
           // รายวัน: วันหยุดประจำสัปดาห์ไม่มีค่าจ้าง = 2 เท่า · นักขัตฤกษ์ได้ค่าจ้างวันหยุดอยู่แล้ว = เพิ่มอีก holidayDailyRate เท่า (1 หรือ 2)
