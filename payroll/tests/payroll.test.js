@@ -243,6 +243,16 @@ const leaverCase = () => {
   const lostCheck = () => Pay.checks(st, pk).checks.find((c) => c.label === 'รายการประจำงวดถูกจ่ายครบทุกคน');
   return { st, pk, e, comm, lostCheck };
 };
+t('หมายเหตุของรายการไม่ต่อท้ายชื่อบนสลิป แต่ยังเก็บไว้ในบรรทัด', () => {
+  const { st, pk } = leaverCase();
+  Pay.run(st, pk);
+  const id = st.pay.runs[pk].rows[0].e;
+  st.pay.inputs[pk] = [{ id: 'PI-N', e: id, code: 'COMM', amount: 100, note: 'ที่มา: ทะเบียนเดิม' }];
+  Pay.run(st, pk);
+  const line = st.pay.runs[pk].rows.find((r) => r.e === id).earn.find((x) => x.code === 'COMM');
+  assert.ok(!line.name.includes('ที่มา'));
+  assert.strictEqual(line.note, 'ที่มา: ทะเบียนเดิม');
+});
 t('คนลาออกก่อนงวดไม่อยู่ในรายชื่อ · มีค่าคอมค้างแล้วยังไม่ดึงกลับ → ปิดงวดไม่ได้', () => {
   const { st, pk, e, comm, lostCheck } = leaverCase();
   assert.ok(!Pay.members(st, pk).some((m) => m.emp.id === e.id));

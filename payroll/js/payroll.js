@@ -296,12 +296,13 @@
       if (it && !it.sys && !keyed.has(r.code)) add(it.kind === 'DED' ? ded : earn, r.code, r.amount, undefined, { recur: true });
     }
     // รายการประจำงวด: เลือกคิด/ไม่คิดภาษีรายบรรทัดได้ (ไม่ระบุ = ตามค่าของรายการ)
+    // หมายเหตุของรายการ (ที่มา/เหตุผลที่ HR จด) เก็บแยกใน note — ไม่ต่อท้ายชื่อ จึงไม่ขึ้นบนสลิป
     for (const inp of inputs) {
       const it = items[inp.code];
       if (!it || it.sys) continue;
       const tx = Pay.inputTaxable(inp, it);
       const flag = tx === Pay.itemTaxable(it) ? '' : it.kind === 'DED' ? (tx ? ' · หักก่อนภาษี' : ' · หักหลังภาษี') : tx ? ' · คิดภาษี' : ' · ไม่คิดภาษี';
-      add(it.kind === 'DED' ? ded : earn, inp.code, inp.amount, it.name + (inp.note ? ` (${inp.note})` : '') + flag, { input: inp.id, taxable: tx });
+      add(it.kind === 'DED' ? ded : earn, inp.code, inp.amount, it.name + flag, { input: inp.id, taxable: tx, note: inp.note || undefined });
     }
     // เงินกู้/กยศ. แบบมีตารางผ่อน: หักงวดละ perPeriod จนยอดคงเหลือหมด แล้วหยุดเอง
     if (!off) {
