@@ -86,7 +86,7 @@ p { margin: 0; }
 .icon-btn:hover { color: var(--primary); }
 .dot { position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
 .menu-btn { display: none; }
-.content { padding: 8px 28px 40px; max-width: 1440px; width: 100%; }
+.content { padding: 8px 28px 40px; max-width: 1520px; width: 100%; margin: 0 auto; }
 
 /* ---------- Page header ---------- */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 10px 0 20px; flex-wrap: wrap; }

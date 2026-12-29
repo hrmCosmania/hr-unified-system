@@ -205,7 +205,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main key={loc.pathname} className="flex-1 px-4 lg:px-7 py-5 lg:py-7 pb-24 lg:pb-10 fade-up max-w-[1400px] w-full mx-auto">
+        <main key={loc.pathname} className="flex-1 px-4 lg:px-7 py-5 lg:py-7 pb-24 lg:pb-10 fade-up max-w-[1520px] w-full mx-auto">
           {liveStatus === "ready" && PER_PERSON.includes(loc.pathname) && subject && (
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-brand-100 bg-brand-50 px-4 py-2.5 text-[13px] text-ink-2">
               <Database size={16} className="text-brand-600 shrink-0" />

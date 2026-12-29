@@ -134,7 +134,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bell-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 380px; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 8px; z-index: 50; }
 .bell-wrap { position: relative; }
 
-.view { padding: 24px 28px 40px; max-width: 1640px; width: 100%; }
+.view { padding: 24px 28px 40px; max-width: 1520px; width: 100%; margin: 0 auto; }
 .page { animation: fadein 0.2s ease; }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 

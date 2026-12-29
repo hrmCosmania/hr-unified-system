@@ -133,7 +133,7 @@ export default function Layout() {
             )}
           </div>
         </header>
-        <main className="flex-1 px-4 py-6 lg:px-8"><Outlet /></main>
+        <main className="mx-auto w-full max-w-[1520px] flex-1 px-4 py-6 lg:px-8"><Outlet /></main>
         <footer className="flex flex-wrap justify-between gap-2 border-t border-slate-200/70 px-8 py-3 text-xs text-slate-400">
           <span>ลงทุนในการพัฒนาคน คือการลงทุนที่คุ้มค่าที่สุด</span>
           <span>Better People · Better Skills · A Stronger Tomorrow</span>

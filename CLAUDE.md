@@ -13,6 +13,10 @@ Live site: https://hr-unified-system.vercel.app (`/probation` for the probation 
 - The owner works in HR and is not a developer. Explain things in Thai, step by step, in plain words. Spell out any terminal command they must run themselves.
 - They switched from a Windows PC to this Mac on 2026-11-18. Excel source files (employee lists, JD workbook) stayed on the Windows Desktop and are not in this repo.
 
+## Layout width
+
+Desktop page content in every app is one centred column, `max-width: 1520px` (owner's choice, 2026-12-29: full-screen width looked stretched). Keep new pages inside it. `/me/`, the evaluator portal, dialogs, login cards and printed documents keep their own widths.
+
 ## Files
 
 | Path | What it is |

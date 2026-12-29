@@ -222,16 +222,17 @@ export default function PeopleTab() {
                           </div>
                         ) : <span className="text-ink-3 text-xs">เลือกผู้ประเมินหลักก่อน</span>}
                       </td>
-                      <td className="px-3 py-2.5 space-y-1">
-                        {inRound(p) ? p.forms.map((f) => (
-                          <div key={f.slot} className="flex items-center gap-1.5">
-                            {p.evaluator2_code && <span className="text-xs text-ink-3 w-8 shrink-0">คน {f.slot}</span>}
+                      <td className="px-3 py-2.5">
+                        {/* คนที่ 1 และ 2 เรียงแนวนอน (จอแคบจึงตัดขึ้นบรรทัดใหม่) */}
+                        {inRound(p) ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-h-9 min-[1800px]:flex-nowrap">{p.forms.map((f) => (
+                          <div key={f.slot} className="flex items-center gap-1.5 whitespace-nowrap [&+&]:border-l [&+&]:border-line [&+&]:pl-4">
+                            {p.evaluator2_code && <span className="text-xs text-ink-3">คน {f.slot}</span>}
                             <StatusBadge status={f.status} />
                             <Link to={`/annual/form/${p.plan_id}/${f.slot}`} className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[12.5px] text-brand-700 hover:bg-brand-50 whitespace-nowrap" title={`ดู/กรอกแบบประเมินของผู้ประเมินคนที่ ${f.slot} แทน`}>
                               <Pencil size={12} />กรอกแทน
                             </Link>
                           </div>
-                        )) : <span className="text-xs text-ink-3">—</span>}
+                        ))}</div> : <span className="text-xs text-ink-3">—</span>}
                       </td>
                     </>
                   )}
