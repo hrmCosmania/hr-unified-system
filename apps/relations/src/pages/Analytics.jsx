@@ -59,11 +59,23 @@ export default function Analytics() {
     return { dep, n: emps.length, fav, recPer: (recN / Math.max(1, emps.length)).toFixed(2), part: Math.round((100 * partN) / Math.max(1, emps.length)), left, caseN, risk }
   })
 
+  // ส่งออก พิมพ์ · PDF · Excel · CSV (A4) จาก /shared/report-export.js
+  const cells = (heads) => heads.map((label, i) => ({ label, get: (r) => r[i] }))
+  const report = () => ({
+    title: 'Employee Engagement Analytics', sub: `ปี ${period}`, file: `engagement-analytics-${period}`,
+    kv: [['Engagement Score', `${eng ?? '-'}%`], ['Participation Rate', `${rate ?? '-'}%`], ['eNPS', `${enps ?? '-'}`], ['Recognition', `${d.recs.length}`], ['ลาออก 12 เดือน', `${turnover}% (${leavers.length} คน)`], ['ลาออกที่น่าเสียดาย', `${regret} คน`], ['ลาออกภายใน 1 ปีแรก', `${earlyLeavers} คน`]],
+    sections: [
+      { title: 'Engagement และ Retention Risk รายหน่วยงาน', sheet: 'รายหน่วยงาน', cols: cells(['หน่วยงาน', 'พนักงาน', 'Engagement (%)', 'Recognition/คน', 'ร่วมกิจกรรม (%)', 'ลาออก 12 ด.', 'เคสเปิดอยู่', 'ความเสี่ยง']), rows: deptRows.map((r) => [r.dep.name, r.n, r.fav, +r.recPer, r.part, r.left, r.caseN, r.risk >= 3 ? 'สูง' : r.risk >= 2 ? 'ปานกลาง' : 'ต่ำ']) },
+      { title: 'Top Engagement Drivers', sheet: 'Drivers', cols: cells(['ปัจจัย', 'ตอบเชิงบวก (%)']), rows: drivers.map((q) => [q.dimension, q.favorable]) },
+      { title: 'สาเหตุการลาออก (Exit Interview)', sheet: 'สาเหตุการลาออก', cols: cells(['สาเหตุ', 'จำนวน']), rows: reasons.map((x) => [x.name, x.value]) },
+    ]
+  })
+
   return (
     <div>
       <PageHead eyebrow="รายงานและ Dashboard" title="Employee Engagement Analytics" sub="ข้อมูลเชิงลึกเพื่อการตัดสินใจ — รวมข้อมูลจาก ER, HR Core, L&D และ Performance">
         <Badge tone="blue" icon="Calendar">ปี {period}</Badge>
-        <button className="btn btn-ghost btn-sm" onClick={() => window.print()}><Icon name="Printer" size={14} /> พิมพ์ / PDF</button>
+        {(window.HRReport?.KINDS || []).map(([k, label]) => <button key={k} className="btn btn-ghost btn-sm" onClick={() => window.HRReport.run(k, report())}><Icon name={k === 'print' ? 'Printer' : k === 'pdf' ? 'FileText' : 'Download'} size={14} /> {label}</button>)}
       </PageHead>
 
       <div className="grid g4">

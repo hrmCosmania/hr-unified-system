@@ -37,6 +37,14 @@
     { label: 'รวมก่อนหักภาษี/ประกันสังคม(ประมาณการ)', get: (r) => r.gross },
   ];
 
+  // บนกระดาษ A4 ใช้คอลัมน์เท่าที่เห็นบนจอ (Excel/CSV ได้ครบทุกคอลัมน์)
+  const PAPER = [
+    ['รหัส', (r) => r.emp.code], ['ชื่อ-สกุล', (r) => r.emp.name], ['แผนก', (r) => r.emp.dept], ['จ้าง', (r) => (r.emp.payType === 'D' ? 'รายวัน' : 'รายเดือน')],
+    ['มาทำงาน (วัน)', (r) => r.x.present], ['ขาด (วัน)', (r) => r.x.absent], ['สาย (นาที)', (r) => r.x.lateMin], ['ลา (วัน)', (r) => r.x.leaveDays],
+    ['OT 1× (ชม.)', (r) => U.r2(r.x.ot1 / 60)], ['OT 1.5× (ชม.)', (r) => U.r2(r.x.ot15 / 60)], ['OT 2× (ชม.)', (r) => U.r2(r.x.ot2 / 60)], ['OT 3× (ชม.)', (r) => U.r2(r.x.ot3 / 60)],
+    ['ค่า OT*', (r) => r.otPay], ['รายการหัก*', (r) => r.deduct], ['รวมก่อนภาษี*', (r) => r.gross],
+  ].map(([label, get]) => ({ label, get }));
+
   PL.Views.export = {
     render(el) {
       const s = Store.s, pk = Store.pk;
@@ -94,7 +102,7 @@
       </div>
       <div class="card"><div class="card-head"><h3>${UI.icon('list', 18)} ข้อมูลส่งเงินเดือนรายพนักงาน</h3><span class="spacer"></span>
         <select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
-        <label class="check"><input type="checkbox" data-money ${st.money ? 'checked' : ''}> แสดงยอดเงินประมาณการ</label></div>
+        <label class="check"><input type="checkbox" data-money ${st.money ? 'checked' : ''}> แสดงยอดเงินประมาณการ</label>${rows.length ? UI.reportBtns('btn sm') : ''}</div>
         ${rows.length ? '<div data-tbl></div>' : UI.empty('ยังไม่มีผลคำนวณ', '<a class="btn primary" href="#/calc">ไปคำนวณบันทึกเวลา</a>')}
       </div>
       ${UI.stepNav('export')}`;
@@ -130,6 +138,7 @@
             ${st.money ? `<td class="r">${U.money(U.sum(rs, (r) => r.otPay))}</td><td class="r">-${U.money(U.sum(rs, (r) => r.deduct))}</td><td class="r">${U.money(U.sum(rs, (r) => r.gross))}</td>` : ''}</tr>`,
         });
         t.setRows(rows.filter((r) => !st.dept || r.emp.dept === st.dept));
+        UI.bindReport(el, () => ({ title: 'ข้อมูลส่งเงินเดือนรายพนักงาน', file: this.fileName(pk), cols: payrollCols(s), paperCols: st.money ? PAPER : PAPER.slice(0, -3), rows: t._rows, note: '* ยอดเงินเป็นประมาณการก่อนคำนวณเงินเดือน' }));
         el.querySelector('[data-tbl]').appendChild(t.el);
       }
       el.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), PL.App.rerender()));

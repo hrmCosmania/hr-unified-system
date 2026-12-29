@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Banknote, Check, Download, FileText, Search, TriangleExclamationPoint, X } from "lucide-react";
+import { Banknote, Check, FileText, Search, TriangleExclamationPoint, X } from "lucide-react";
 import { Button, Card, Empty, Modal, Stat } from "../../components/ui";
 import { ATTENDANCE_RULES, GRADES, groupOf, type AttKey } from "../../lib/annualScoring";
 import { isLineLead, isResigned, type HrPerson, type PersonResult } from "../../lib/annualHr";
@@ -7,6 +7,7 @@ import { printForms, type PrintPerson } from "../../lib/annualPrint";
 import { PRELIM_NOTE, PRELIM_TITLE } from "../../lib/annualPrelim";
 import { PersonName, fmtN } from "../appraisal/helpers";
 import { nameLabel, useHr } from "./ctx";
+import { ReportButtons } from "../../components/ReportButtons";
 import RaiseModal from "./RaiseModal";
 
 const PAGE = 25;
@@ -28,11 +29,6 @@ function waitText(p: HrPerson, r: PersonResult) {
   return "รอผู้ประเมินคนที่ 2";
 }
 
-const csvCell = (v: unknown) => {
-  let s = v == null ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;      // กัน CSV injection เมื่อเปิดใน Excel
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 /** พิมพ์แบบฟอร์มทางการ (บันทึกเป็น PDF) — เฉพาะคนที่ประเมินครบ และโหลดสถิติการมาทำงานได้แล้ว */
 function usePrint() {
@@ -120,19 +116,19 @@ export default function ResultsTab() {
   const printable = rows.filter((p) => results.get(p.plan_id)!.ready);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), cur = Math.min(page, pages - 1);
 
-  const exportCsv = () => {
+  const reportSpec = (kind: HRReportKind): HRReportSpec => {
     const nm = (c: string | null) => { const d = dir.find((x) => x.code === c); return d ? d.name : c ?? ""; };
     const head = ["รหัสพนักงาน", "ชื่อ", "ชื่อเล่น", "บริษัท", "ฝ่าย", "ตำแหน่ง", "ระดับ", "ผู้ประเมินหลัก", "ผู้ประเมินคนที่ 2", "น้ำหนักคนที่ 2 (%)", "สถานะการประเมิน", "คะแนนพฤติกรรม", "คะแนนเต็มพฤติกรรม", "%พฤติกรรม", "%สถิติ", "%ระเบียบ", "%รวม", prelim ? "เกรดเบื้องต้น (ไม่เป็นทางการ)" : "เกรด", "ระดับผลงาน", "สิทธิ์โบนัส", "เหตุผลไม่ได้โบนัส", "สิทธิ์ปรับเงินเดือน", "เหตุผลไม่ได้ปรับ"];
-    const lines = rows.map((p) => {
+    const table = rows.map((p) => {
       const r = results.get(p.plan_id)!;
       return [p.emp_code, p.info.name, p.info.nick, p.info.company, p.info.dept, p.info.position, p.info.level, nm(p.evaluator_code), nm(p.evaluator2_code), p.evaluator2_code ? p.weight2 : "", waitText(p, r),
         r.behaviorRaw, r.behaviorMax, r.behaviorPct, r.attendancePct, r.regulationPct, r.total, r.ready ? r.grade.grade : "", r.ready ? r.grade.level : "",
-        r.ready ? (r.bonusEligible ? "ได้" : "ไม่ได้") : "", r.ready && !r.bonusEligible ? r.bonusReasons.join(" / ") : "", r.ready ? (r.raiseEligible ? "ได้" : "ไม่ได้") : "", r.ready && !r.raiseEligible ? r.raiseReasons.join(" / ") : ""].map(csvCell).join(",");
+        r.ready ? (r.bonusEligible ? "ได้" : "ไม่ได้") : "", r.ready && !r.bonusEligible ? r.bonusReasons.join(" / ") : "", r.ready ? (r.raiseEligible ? "ได้" : "ไม่ได้") : "", r.ready && !r.raiseEligible ? r.raiseReasons.join(" / ") : ""];
     });
-    const blob = new Blob(["﻿" + [head.map(csvCell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = `annual-appraisal-${ov.year}.csv`; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    // กระดาษ A4: ตัดคอลัมน์ข้อมูลประกอบออก · Excel/CSV ได้ครบทุกคอลัมน์
+    const paper = ["รหัสพนักงาน", "ชื่อ", "ฝ่าย", "ตำแหน่ง", "ระดับ", "ผู้ประเมินหลัก", "ผู้ประเมินคนที่ 2", "สถานะการประเมิน", "%พฤติกรรม", "%สถิติ", "%ระเบียบ", "%รวม", head[17], "สิทธิ์โบนัส", "สิทธิ์ปรับเงินเดือน"];
+    const cols = head.map((label, i) => ({ label, get: (r: (string | number | null | undefined)[]) => r[i] })).filter((c) => kind === "xlsx" || kind === "csv" || paper.includes(c.label));
+    return { title: `ผลการประเมินประจำปี ${ov.year}`, sub: `${rows.length} คน · ประเมินครบ ${printable.length} คน`, note: prelim ? PRELIM_NOTE : undefined, file: `annual-appraisal-${ov.year}`, cols, rows: table };
   };
 
   const dp = detail ? people.find((p) => p.plan_id === detail) : null;
@@ -172,7 +168,7 @@ export default function ResultsTab() {
         <select className="input w-auto" aria-label="สถานะ" value={ready} onChange={(e) => { setReady(e.target.value as Ready); setPage(0); }}>
           <option value="all">ทุกสถานะ</option><option value="ready">ประเมินครบ</option><option value="waiting">ยังไม่ครบ</option>
         </select>
-        <Button variant="secondary" className="ml-auto" onClick={exportCsv} disabled={!rows.length}><Download size={15} />ส่งออก CSV ({rows.length})</Button>
+        <ReportButtons className="ml-auto" spec={reportSpec} disabled={!rows.length} />
         <Button variant="secondary" onClick={() => print(printable)} disabled={!printable.length || !!blocked} title={blocked || "แบบฟอร์มทางการของทุกคนที่แสดงและประเมินครบ รวมเป็นไฟล์เดียว"}><FileText size={15} />แบบฟอร์ม PDF ({printable.length})</Button>
         <Button onClick={() => setRaising(true)} disabled={!raise}><Banknote size={15} />ปรับเงินเดือน ({raise})</Button>
       </div>

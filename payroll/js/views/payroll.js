@@ -217,7 +217,7 @@
           <select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
           <input class="input sm search-in" data-q placeholder="ค้นหาพนักงาน" value="${esc(st.q)}">
           <span class="spacer"></span><span class="muted" style="font-size:12.5px">คลิกแถวเพื่อดูสลิป</span>
-          <button class="btn sm" data-csv>${UI.icon('download', 15)} ส่งออก CSV</button></div><div data-tbl></div></div>`;
+          ${UI.reportBtns('btn sm')}</div><div data-tbl></div></div>`;
       const base = (r) => U.sum(r.earn.filter((x) => x.code === 'BASE'), (x) => x.amount);
       const t = new UI.DataTable({
         pageSize: 50,
@@ -253,16 +253,16 @@
       apply();
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), apply()));
       body.querySelector('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), apply()), 150));
-      body.querySelector('[data-csv]').addEventListener('click', () =>
-        UI.exportCSV(`payroll-register_${run.pk}.csv`, [
+      UI.bindReport(body, () => ({
+        title: 'ทะเบียนเงินเดือน', file: `payroll-register_${run.pk}.csv`, rows: t._rows, cols: [
           { label: 'รหัสพนักงาน', get: (r) => r.code }, { label: 'ชื่อ-สกุล', get: (r) => r.name }, { label: 'แผนก', get: (r) => r.dept },
           { label: 'ประเภทการจ้าง', get: (r) => (r.payType === 'D' ? 'รายวัน' : 'รายเดือน') }, { label: 'เงินเดือน/ค่าแรง', get: base },
           { label: 'ค่าล่วงเวลา', get: (r) => r.otPay }, { label: 'เงินได้อื่น', get: (r) => U.r2(r.gross - base(r) - r.otPay) }, { label: 'รวมเงินได้', get: (r) => r.gross },
           { label: 'หักขาด/ลา/สาย', get: (r) => r.timeDed }, { label: 'ประกันสังคม', get: (r) => r.sso }, { label: 'ภาษีหัก ณ ที่จ่าย', get: (r) => r.tax },
           { label: 'กองทุนสำรองเลี้ยงชีพ', get: (r) => r.pvd }, { label: 'หักอื่น', get: (r) => r.other }, { label: 'รวมรายการหัก', get: (r) => r.totalDed },
           { label: 'เงินได้สุทธิ', get: (r) => r.net }, { label: 'ประกันสังคมนายจ้าง', get: (r) => r.ssoEr }, { label: 'กองทุนฯ นายจ้าง', get: (r) => r.pvdEr },
-        ], t._rows)
-      );
+        ],
+      }));
     },
 
     inputs(body, inputs, items, ps) {

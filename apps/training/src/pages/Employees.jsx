@@ -1,9 +1,9 @@
-import { Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, Input, PageHeader, Select, Table } from '../components/ui'
 import { employeeHours, idpProgress } from '../lib/analytics'
-import { downloadCSV, fmtDate, fullName } from '../lib/format'
+import ReportButtons, { table } from '../components/ReportButtons'
+import { fmtDate, fullName } from '../lib/format'
 import { useStore } from '../lib/store'
 
 export default function Employees() {
@@ -20,17 +20,18 @@ export default function Employees() {
   const list = rows.filter((e) => (!q || `${fullName(e)} ${e.employee_code} ${e.nickname || ''}`.includes(q)) && (!bu || e.business_unit_id === bu) && (!dept || e.department_id === dept)
     && (!flag || (flag === 'talent' && e.talent) || (flag === 'noidp' && !e.idp) || (flag === 'notrain' && !e.hours) || (flag === 'probation' && e.status === 'probation')))
 
-  const exportCsv = () => downloadCSV('employees_hrd.csv', list.map((e) => ({
+  const COLS = ['รหัส', 'ชื่อ', 'สายธุรกิจ', 'หน่วยงาน', 'ตำแหน่ง', 'วันเริ่มงาน', 'ชั่วโมงอบรมปีนี้', 'IDP', 'Talent']
+  const spec = () => ({ title: gone ? 'รายชื่อพนักงานลาออก' : 'รายชื่อพนักงานและชั่วโมงอบรม', sub: `${list.length.toLocaleString()} คน`, file: 'employees_hrd', ...table(COLS, list.map((e) => ({
     รหัส: e.employee_code, ชื่อ: fullName(e), สายธุรกิจ: idx.bu[e.business_unit_id]?.name, หน่วยงาน: idx.dept[e.department_id]?.name, ตำแหน่ง: idx.pos[e.position_id]?.name,
     วันเริ่มงาน: e.hire_date, ชั่วโมงอบรมปีนี้: e.hours, IDP: e.idp ? `${idpProgress(idx, e.idp.id)}%` : '-', Talent: e.talent ? 'Y' : '',
-  })))
+  }))) })
 
   return (
     <div>
       <PageHeader title={gone ? 'พนักงานลาออก (Archive)' : 'พนักงาน'} subtitle={`ข้อมูลจาก HR Core (sync อัตโนมัติ) · ${list.length.toLocaleString()} คน`} crumbs={[{ label: 'HRD', to: '/' }, { label: 'พนักงาน' }]}
         actions={<>
           <Button variant="secondary" onClick={() => setGone(!gone)}>{gone ? '← พนักงานปัจจุบัน' : `📦 พนักงานลาออก (${archiveEmpIds.size})`}</Button>
-          <Button variant="secondary" onClick={exportCsv}><Download size={16} />Export CSV</Button></>} />
+          <ReportButtons spec={spec} /></>} />
       <Card>
         <div className="mb-3 grid gap-3 md:grid-cols-4">
           <Input placeholder="ค้นหาชื่อ / รหัส / ชื่อเล่น" value={q} onChange={(e) => setQ(e.target.value)} />

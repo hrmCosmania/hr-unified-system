@@ -105,7 +105,7 @@
         { key: 'cert', label: '50 ทวิ', icon: 'printer' },
       ];
       const yearly = YEAR_TABS.includes(st.tab);
-      el.innerHTML = `${UI.stepHeader('payreports', `<button class="btn" data-act="csv">${UI.icon('download', 16)} ส่งออก CSV</button><button class="btn" data-act="print">${UI.icon('printer', 16)} พิมพ์</button>`)}
+      el.innerHTML = `${UI.stepHeader('payreports', UI.reportBtns())}
         ${yearly ? '' : PL.payBanner(s, pk, ps)}
         ${UI.tabs(tabs, st.tab)}<div data-body></div>`;
       el.querySelector('.tabs').addEventListener('click', (e) => {
@@ -117,28 +117,15 @@
       });
       const body = el.querySelector('[data-body]');
       let out = null;
+      this._head = null;
       if (yearly) out = this[st.tab](body);
       else if (!run) body.innerHTML = `<div class="card">${UI.empty('ยังไม่มีเงินเดือนงวดนี้', '<a class="btn primary" href="#/payroll">ไปคำนวณเงินเดือน</a>')}</div>`;
       else out = this[st.tab](body, run);
-      el.querySelector('[data-act="csv"]').addEventListener('click', () => {
-        if (!out) return UI.toast('ไม่มีข้อมูลให้ส่งออก', 'info');
-        UI.exportCSV(out.file, out.cols, out.rows);
-      });
-      el.querySelector('[data-act="print"]').addEventListener('click', () => {
-        if (out && out.print) return out.print();
-        if (out && out.table) {
-          out.table.o.pageSize = 100000;
-          out.table.render();
-        }
-        window.print();
-        if (out && out.table) {
-          out.table.o.pageSize = 50;
-          out.table.render();
-        }
-      });
+      UI.bindReport(el, () => out && Object.assign({ title: tabs.find((x) => x.key === st.tab).label }, this._head, yearly ? { sub: `ปีภาษี ${+st.year + 543}` } : {}, out, out.table ? { rows: out.table._rows } : {}));
     },
     head(title, kv, note) {
       const s = Store.s;
+      this._head = { title, kv, note: String(note || '').replace(/<label[\s\S]*?<\/label>( · )?|— <a[\s\S]*?<\/a>/g, '') }; // ใช้เป็นหัวรายงานตอนพิมพ์/ส่งออก
       return `<div class="card-head"><h3>${title}</h3></div>
         <div class="print-only" style="margin-bottom:6px"><b>${esc(s.company.name)}</b> · ${title}</div>
         <div class="kv kv-wide">${kv.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>
@@ -309,11 +296,31 @@
           { g: 'ส่วนนายจ้าง', name: 'กองทุนสำรองฯ (นายจ้าง)', amount: T.pvdEr }, { g: 'ต้นทุน', name: 'ต้นทุนเงินเดือนรวม', amount: T.cost },
         ])
       );
-      return {
-        rows: A.lines, file: `payroll-journal_${run.pk}.csv`,
-        cols: [
+      const jCols = [
           { label: 'วันที่', get: () => run.payDate }, { label: 'รหัสบัญชี', get: (l) => l.code }, { label: 'ชื่อบัญชี', get: (l) => l.name },
           { label: 'คำอธิบาย', get: (l) => `เงินเดือนงวด ${U.fmtPeriodShort(run.pk)}${l.memo.length ? ' - ' + l.memo.join(', ') : ''}` }, { label: 'เดบิต', get: (l) => l.dr || '' }, { label: 'เครดิต', get: (l) => l.cr || '' },
+      ];
+      const two = [{ label: 'รายการ', get: (x) => x[0] }, { label: 'คน', get: (x) => x[1] }, { label: 'จำนวนเงิน', get: (x) => x[2] }].map((c) => ({ ...c, noSum: true }));
+      return {
+        rows: A.lines, cols: jCols, file: `payroll-journal_${run.pk}.csv`, sign: true,
+        title: 'สรุปเงินเดือนสำหรับฝ่ายบัญชี',
+        sub: `งวด ${U.fmtPeriod(run.pk)} · วันที่จ่าย ${U.fmtDate(run.payDate)} · ${run.status === 'APPROVED' ? 'ปิดงวดแล้ว' : 'ฉบับร่าง — ยังไม่ปิดงวด'}`,
+        kv: [['พนักงาน', `${T.n} คน`], ['รวมเงินได้', m2(T.gross)], ['รวมรายการหัก', m2(T.totalDed)], ['จ่ายสุทธิ', m2(T.net)], ['ต้นทุนนายจ้าง', m2(T.cost)]],
+        sections: [
+          { title: '1. เงินได้และรายการหักตามประเภท', sheet: 'เงินได้-รายการหัก', cols: two, rows: [
+            ...A.earn.map((e) => [e.name, e.n, e.amount]), ['รวมเงินได้', '', U.r2(earnTotal)], ...A.time.map((e) => [`หัก ${e.name.replace(/^หัก/, '')}`, '', -e.amount]),
+            ...stat.map(([n, v]) => [n, '', -v]), ...A.ded.map((d) => [d.name, d.n, -d.amount]), ['จ่ายสุทธิให้พนักงาน', T.n, T.net],
+            ['เงินสมทบประกันสังคม (นายจ้าง)', '', T.ssoEr], ...(T.pvdEr ? [['เงินสมทบกองทุนสำรองฯ (นายจ้าง)', '', T.pvdEr]] : []), ['ต้นทุนเงินเดือนรวมของนายจ้าง', '', T.cost],
+          ] },
+          { title: '2. รายการบันทึกบัญชี (สมุดรายวันทั่วไป)', sheet: 'สมุดรายวัน', cols: jCols, rows: A.lines },
+          { title: '3. การจ่ายเงินและการนำส่ง', sheet: 'การจ่าย-นำส่ง', cols: [{ label: 'รายการ', get: (x) => x[0] }, { label: 'กำหนด', get: (x) => x[1] }, { label: 'จำนวนเงิน', get: (x) => x[2] }], rows: [
+            ...Object.entries(A.banks).map(([b, x]) => [`โอนเงินเดือน ธ.${b} (${x.n} คน)`, run.payDate, x.amount]), ...(A.cash.n ? [[`จ่ายเงินสด/เช็ค (${A.cash.n} คน)`, run.payDate, A.cash.amount]] : []),
+            ...A.remit.map((x) => [`นำส่ง${x.what}`, x.due || x.note || '', x.amount]),
+          ] },
+          { title: '4. ต้นทุนตามแผนก', sheet: 'ต้นทุนตามแผนก', cols: [
+            { label: 'แผนก', get: (d) => d.dept }, { label: 'คน', get: (d) => d.n }, { label: 'เงินได้หลังหักขาด/สาย', get: (d) => U.r2(d.gross - d.timeDed) },
+            { label: 'สมทบนายจ้าง', get: (d) => U.r2(d.ssoEr + d.pvdEr) }, { label: 'ต้นทุนรวม', get: (d) => d.cost },
+          ], rows: A.depts },
         ],
       };
     },
@@ -461,7 +468,7 @@
         table, rows, file: `bank-transfer_${run.pk}.csv`,
         cols: [
           { label: 'ลำดับ', get: (r) => r.no }, { label: 'ธนาคาร', get: (r) => r.bank }, { label: 'เลขที่บัญชี', get: (r) => String(r.acct).replace(/\D/g, '') },
-          { label: 'ชื่อบัญชี', get: (r) => r.name }, { label: 'จำนวนเงิน', get: (r) => r.net.toFixed(2) }, { label: 'รหัสพนักงาน', get: (r) => r.code },
+          { label: 'ชื่อบัญชี', get: (r) => r.name }, { label: 'จำนวนเงิน', get: (r) => r.net.toFixed(2), num: (r) => r.net }, { label: 'รหัสพนักงาน', get: (r) => r.code },
         ],
       };
     },

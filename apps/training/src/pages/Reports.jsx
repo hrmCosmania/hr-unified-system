@@ -1,9 +1,10 @@
-import { Banknote, Clock, Download, GraduationCap, ShieldCheck, Star, TrendingUp } from 'lucide-react'
+import { Banknote, Clock, GraduationCap, ShieldCheck, Star, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button, Card, PageHeader, Progress, Select, Stat, Table } from '../components/ui'
+import ReportButtons, { table } from '../components/ReportButtons'
 import { completedCourseIds } from '../lib/analytics'
-import { CATEGORY_COLORS, CURRENT_YEAR, downloadCSV, fmtBaht, fmtNum, fullName, pct, TODAY, yearsBetween } from '../lib/format'
+import { CATEGORY_COLORS, CURRENT_YEAR, fmtBaht, fmtNum, fullName, pct, TODAY, yearsBetween } from '../lib/format'
 import { useStore } from '../lib/store'
 
 export default function Reports() {
@@ -70,15 +71,28 @@ export default function Reports() {
     return { sessions, ens, done, active, trained, hours, spent, budget, sat, scored, beh, byBU, catData, courseRows, compliance, avg }
   }, [data, idx, year])
 
-  const exportHistory = () => downloadCSV(`training_history_${year}.csv`, r.done.map((e) => {
+  const HIST = ['รหัสพนักงาน', 'ชื่อ', 'หน่วยงาน', 'หลักสูตร', 'วันที่', 'ชั่วโมง', 'pre', 'post', 'ผล', 'พึงพอใจ']
+  const historySpec = () => ({ title: 'รายงานประวัติการอบรม', sub: `ปี ${year + 543}`, file: `training_history_${year}`, ...table(HIST, r.done.map((e) => {
     const s = idx.session[e.session_id]; const emp = idx.emp[e.employee_id]
     return { รหัสพนักงาน: emp.employee_code, ชื่อ: fullName(emp), หน่วยงาน: idx.dept[emp.department_id]?.name, หลักสูตร: idx.course[s.course_id].title, วันที่: s.start_date, ชั่วโมง: e.attended_hours, pre: e.pre_score, post: e.post_score, ผล: e.status, พึงพอใจ: e.satisfaction }
-  }))
+  }), ['ชั่วโมง']) })
+  const COURSE = ['หลักสูตร', 'หมวด', 'รุ่น', 'ผู้เรียน', 'ผ่าน (%)', 'L1 พึงพอใจ', 'L2 คะแนนเพิ่ม', 'L3 พฤติกรรม', 'ค่าใช้จ่าย', 'ต้นทุน/คน']
+  const courseTable = () => table(COURSE, r.courseRows, ['รุ่น', 'ผู้เรียน', 'ค่าใช้จ่าย'])
+  const summarySpec = () => ({
+    title: 'รายงานและวิเคราะห์ข้อมูลการอบรม', sub: `ปี ${year + 543}`, file: `training_report_${year}`,
+    kv: [['อัตราการอบรม', `${pct(r.trained.size, r.active.length)}% (${fmtNum(r.trained.size)} / ${fmtNum(r.active.length)} คน)`], ['ชั่วโมงเฉลี่ย/คน', fmtNum(r.hours / Math.max(1, r.active.length), 1)], ['ใช้งบประมาณ', `${fmtBaht(r.spent)} / ${fmtBaht(r.budget)}`]],
+    sections: [
+      { title: 'การพัฒนาและงบประมาณแยกตามสายธุรกิจ', sheet: 'สายธุรกิจ', ...table(['name', 'อบรมแล้ว (%)', 'ชม./คน', 'งบประมาณ', 'ใช้จริง'], r.byBU, ['งบประมาณ', 'ใช้จริง']) },
+      { title: 'สัดส่วนการอบรมตามหมวดหมู่', sheet: 'หมวดหมู่', ...table(['name', 'value'], r.catData, ['value']) },
+      { title: 'Compliance หลักสูตรภาคบังคับ', sheet: 'Compliance', ...table(['หลักสูตร', 'เป้าหมาย', 'ผ่าน', '%'], r.compliance.map(({ c, target, passed }) => ({ หลักสูตร: c.title, เป้าหมาย: target, ผ่าน: passed, '%': pct(passed, target) }))) },
+      { title: 'ประสิทธิผลรายหลักสูตร (Kirkpatrick & ROI)', sheet: 'รายหลักสูตร', ...courseTable() },
+    ].map((x) => ({ ...x, cols: x.cols.map((c) => ({ ...c, label: { name: x.sheet, value: 'จำนวน' }[c.label] || c.label })) })),
+  })
 
   return (
     <div>
       <PageHeader title="รายงานและวิเคราะห์ข้อมูล" subtitle="Training Effectiveness (Kirkpatrick 4 Levels), งบประมาณ, Compliance และ ROI การพัฒนา" crumbs={[{ label: 'HRD', to: '/' }, { label: 'รายงาน' }]}
-        actions={<><div className="w-32"><Select value={year} onChange={(e) => setYear(Number(e.target.value))} options={[2026, 2027].map((y) => ({ value: y, label: `ปี ${y + 543}` }))} /></div><Button variant="secondary" onClick={exportHistory}><Download size={16} />Export ประวัติอบรม</Button></>} />
+        actions={<><div className="w-32"><Select value={year} onChange={(e) => setYear(Number(e.target.value))} options={[2026, 2027].map((y) => ({ value: y, label: `ปี ${y + 543}` }))} /></div><ReportButtons spec={summarySpec} /></>} />
 
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <Stat icon={GraduationCap} label="อัตราการอบรม" value={`${pct(r.trained.size, r.active.length)}%`} sub={`${fmtNum(r.trained.size)} / ${fmtNum(r.active.length)} คน`} tone="blue" />
@@ -122,7 +136,9 @@ export default function Reports() {
         </Card>
       </div>
 
-      <Card className="mt-5" title="ประสิทธิผลรายหลักสูตร (Kirkpatrick & ROI)" action={<Button size="sm" variant="secondary" onClick={() => downloadCSV(`course_effectiveness_${year}.csv`, r.courseRows.map(({ id, ...x }) => x))}><Download size={14} />Export</Button>}>
+      <Card className="mt-5" title={`ประวัติการอบรมรายบุคคล (${fmtNum(r.done.length)} รายการ)`} action={<ReportButtons size="sm" spec={historySpec} />} />
+
+      <Card className="mt-5" title="ประสิทธิผลรายหลักสูตร (Kirkpatrick & ROI)" action={<ReportButtons size="sm" spec={() => ({ title: 'ประสิทธิผลรายหลักสูตร', sub: `ปี ${year + 543}`, file: `course_effectiveness_${year}`, ...courseTable() })} />}>
         <Table rows={r.courseRows} columns={['หลักสูตร', 'หมวด', 'รุ่น', 'ผู้เรียน', 'ผ่าน (%)', 'L1 พึงพอใจ', 'L2 คะแนนเพิ่ม', 'L3 พฤติกรรม', 'ค่าใช้จ่าย', 'ต้นทุน/คน'].map((k) => ({
           key: k, label: k, className: k === 'หลักสูตร' ? 'min-w-56' : 'whitespace-nowrap', render: (x) => (['ค่าใช้จ่าย', 'ต้นทุน/คน'].includes(k) && typeof x[k] === 'number' ? fmtBaht(x[k]) : x[k]),
         }))} />

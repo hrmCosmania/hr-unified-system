@@ -29,7 +29,7 @@
       if (s6.pk !== pk) Object.assign(s6, { from: R.start, to: R.end, pk });
       if (params.view) s6.view = params.view;
       if (params.dept != null) s6.dept = params.dept;
-      const g0 = calcGate(el, 'report', `<button class="btn" data-act="csv">${UI.icon('download', 16)} ส่งออก CSV</button><button class="btn" data-act="print">${UI.icon('printer', 16)} พิมพ์</button>`);
+      const g0 = calcGate(el, 'report', UI.reportBtns());
       if (!g0) return;
       const P = Store.P(), sm = E.summary(s, pk);
       const lt = ix.leaveTypes;
@@ -153,15 +153,7 @@
           }
         }, inp.dataset.k === 'q' ? 350 : 0))
       );
-      el.querySelector('[data-act="csv"]').addEventListener('click', () => UI.exportCSV(`time-report-${s6.view}_${pk}.csv`, csvCols, t._rows));
-      el.querySelector('[data-act="print"]').addEventListener('click', () => {
-        if (window.HRPdf) window.HRPdf.next(window.HRPdf.name('รายงานเวลาทำงาน', pk));
-        t.o.pageSize = 100000;
-        t.render();
-        window.print();
-        t.o.pageSize = 50;
-        t.render();
-      });
+      UI.bindReport(el, () => ({ title, file: `time-report-${s6.view}_${pk}.csv`, cols: csvCols, rows: t._rows, sub: s6.view === 'summary' ? '' : `${U.fmtDate(s6.from)} – ${U.fmtDate(s6.to)}` }));
     },
   };
 
@@ -183,7 +175,7 @@
   PL.Views.incomplete = {
     render(el) {
       const s = Store.s, pk = Store.pk, ix = Store.ix();
-      const g0 = calcGate(el, 'incomplete', `<button class="btn" data-act="csv">${UI.icon('download', 16)} ส่งออก CSV</button><button class="btn" data-act="print">${UI.icon('printer', 16)} พิมพ์</button>`);
+      const g0 = calcGate(el, 'incomplete', UI.reportBtns());
       if (!g0) return;
       const P = Store.P(), locked = Store.isLocked();
       // คำขอแก้ไขเวลาที่รออนุมัติ หรืออนุมัติแล้วแต่ยังไม่ได้คำนวณใหม่
@@ -301,15 +293,7 @@
         { label: 'เวลาออก', get: (r) => (r.out != null ? U.tstr(r.out) : '') }, { label: 'ขาดส่วน', get: (r) => (r.inc ? (r.inc === 'IN' ? 'ไม่มีขาเข้า' : 'ไม่มีขาออก') : 'ขาดงาน (ไม่มีบันทึก)') },
         { label: 'คำขอแก้ไขที่รออนุมัติ', get: (r) => (pendAdj[r.e + '|' + r.d] || {}).id || '' },
       ];
-      el.querySelector('[data-act="csv"]').addEventListener('click', () => UI.exportCSV(`incomplete-time_${pk}.csv`, csv, t._rows));
-      el.querySelector('[data-act="print"]').addEventListener('click', () => {
-        if (window.HRPdf) window.HRPdf.next(window.HRPdf.name('เวลาทำงานไม่ครบ', pk));
-        t.o.pageSize = 100000;
-        t.render();
-        window.print();
-        t.o.pageSize = 50;
-        t.render();
-      });
+      UI.bindReport(el, () => ({ title: 'รายงานบันทึกเวลาไม่สมบูรณ์', file: `incomplete-time_${pk}.csv`, cols: csv, rows: t._rows }));
       const bulk = el.querySelector('[data-act="bulk"]');
       if (bulk) bulk.addEventListener('click', () => this.bulk(t.selected()));
     },
@@ -427,7 +411,7 @@
   const statsReport = {
     render(el) {
       const s = Store.s, pk = Store.pk, ix = Store.ix();
-      const g0 = calcGate(el, 'report', `<button class="btn" data-act="csv">${UI.icon('download', 16)} ส่งออก CSV</button><button class="btn" data-act="print">${UI.icon('printer', 16)} พิมพ์</button>`);
+      const g0 = calcGate(el, 'report', UI.reportBtns());
       if (!g0) return;
       const P = Store.P(), sm = E.summary(s, pk), T = sm.T;
       const LT = s.leaveTypes;
@@ -455,6 +439,12 @@
         <div data-body></div>${UI.stepNav('report')}`;
       const body = el.querySelector('[data-body]');
       let table, csvCols;
+      // แท็บวิเคราะห์: ส่งออกตารางสรุปตามแผนก
+      const deptRows = Object.entries(depts).sort((a, b) => b[1].late / b[1].n - a[1].late / a[1].n).map(([d, x]) => ({ d, ...x }));
+      const deptCols = [
+        { label: 'แผนก', get: (r) => r.d }, { label: 'คน', get: (r) => r.n }, { label: 'สาย (ครั้ง)', get: (r) => r.late }, { label: 'ขาด (วัน)', get: (r) => r.absent },
+        { label: 'ลา (วัน)', get: (r) => r.leave }, { label: 'อัตราสายต่อคน', get: (r) => Math.round((r.late / r.n) * 10) / 10 },
+      ];
 
       if (s8.tab === 'chart') {
         body.innerHTML = `<div class="grid"><div class="card span-6"><div class="card-head"><h3>${UI.icon('clock', 18)} มาสายมากที่สุด 10 อันดับ (นาที)</h3></div>
@@ -611,21 +601,10 @@
           PL.App.rerender();
         }
       });
-      el.querySelector('[data-act="csv"]').addEventListener('click', () => {
-        if (!table) return UI.toast('แท็บ "วิเคราะห์" ไม่มีตารางให้ส่งออก — เลือกแท็บรายงานอื่น', 'info');
-        UI.exportCSV(`stats-${s8.tab}_${pk}.csv`, csvCols, table._rows);
-      });
-      el.querySelector('[data-act="print"]').addEventListener('click', () => {
-        if (table) {
-          table.o.pageSize = 100000;
-          table.render();
-        }
-        window.print();
-        if (table) {
-          table.o.pageSize = 50;
-          table.render();
-        }
-      });
+      UI.bindReport(el, () => ({
+        title: { attdetail: 'รายงานรายละเอียดการมาปฏิบัติงาน', attsummary: 'รายงานสรุปการมาปฏิบัติงาน', detail: 'รายงานรายละเอียดรายวัน' }[s8.tab] || 'สรุปสถิติตามแผนก',
+        file: `stats-${s8.tab}_${pk}.csv`, cols: csvCols || deptCols, rows: table ? table._rows : deptRows,
+      }));
     },
   };
   // ลิงก์เดิม #/absence

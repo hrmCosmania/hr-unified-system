@@ -563,6 +563,34 @@
   UI.DataTable = DataTable;
 
   // ส่งออก CSV จากคอลัมน์ที่กำหนด
+  /* ปุ่มส่งออกรายงาน 4 แบบ (พิมพ์ · PDF · Excel · CSV) — กระดาษ A4 ขอบแคบจาก /shared/report-export.js
+   * out = { title, file, cols, rows, sections?, paperCols? (คอลัมน์เฉพาะตอนพิมพ์), kv?, note?, sign?, print? }  print = เอกสารทางการที่มีหน้าพิมพ์ของตัวเอง */
+  const X_ICON = { print: 'printer', pdf: 'file', xlsx: 'download', csv: 'download' };
+  UI.reportBtns = (cls = 'btn') => g.HRReport.KINDS.map(([k, label]) => `<button type="button" class="${cls}" data-hrx="${k}">${UI.icon(X_ICON[k], 16)} ${label}</button>`).join('');
+  const plain = (h) => {
+    const d = new DOMParser().parseFromString(String(h == null ? '' : h).replace(/<br>/g, ' · '), 'text/html');
+    return d.body.textContent.replace(/\s+/g, ' ').trim();
+  };
+  // คอลัมน์ตัวเลขที่ห้ามรวมยอด
+  const NO_SUM = /ลำดับ|อัตรา|%|เลขที่|เงื่อนไข|คงเหลือ|รหัส/;
+  const xCols = (cols) => cols.map((c) => ({ label: c.label, get: c.num || c.get, sum: !c.noSum && !NO_SUM.test(c.label) }));
+  UI.report = (kind, out) => {
+    if (!out) return UI.toast('ไม่มีข้อมูลให้ส่งออก', 'info');
+    if (kind === 'csv') return UI.exportCSV(out.file, out.cols, out.rows);
+    if (out.print && kind !== 'xlsx') {
+      if (kind === 'pdf') g.HRReport.tipPdf();
+      return out.print();
+    }
+    const s = PL.Store.s, title = plain(out.title);
+    return g.HRReport.run(kind, {
+      org: s.company.name, title, sub: out.sub || `งวด ${U.fmtPeriod(PL.Store.pk)}`, note: plain(out.note), sign: out.sign,
+      kv: (out.kv || []).map(([k, v]) => [plain(k), plain(v)]),
+      file: kind === 'xlsx' ? out.file.replace(/\.csv$/, '') : `${title}_${PL.Store.pk}`,
+      sections: (out.sections || [{ cols: (kind !== 'xlsx' && out.paperCols) || out.cols, rows: out.rows }]).map((x) => ({ ...x, cols: xCols(x.cols) })),
+    });
+  };
+  UI.bindReport = (el, getOut) => el.querySelectorAll('[data-hrx]').forEach((b) => b.addEventListener('click', () => UI.report(b.dataset.hrx, getOut())));
+
   UI.exportCSV = (name, cols, rows) => {
     U.download(name, U.csv(cols.map((c) => c.label), rows.map((r) => cols.map((c) => c.get(r)))));
     UI.toast(`ดาวน์โหลด ${name} แล้ว (${U.num(rows.length)} แถว)`);

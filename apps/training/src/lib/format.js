@@ -43,14 +43,3 @@ export const CATEGORY_COLORS = {
   Leadership: '#2f6fe4', Functional: '#14b8a6', 'Soft Skill': '#a855f7', Safety: '#f59e0b', Compliance: '#ef4444', Digital: '#0ea5e9',
 }
 
-export function downloadCSV(filename, rows) {
-  if (!rows.length) return
-  const cols = Object.keys(rows[0])
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = '﻿' + [cols.map(esc).join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(a.href)
-}

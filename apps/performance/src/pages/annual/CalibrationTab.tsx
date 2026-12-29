@@ -8,6 +8,7 @@ import { BIAS_LABEL, RULES, evaluatorStats, summarize, zScore, type EvaluatorSta
 import { behaviorMax, competencyScore, kpiScore } from "../../lib/annualScoring";
 import { formOf, inRound, overallStatus, resultOf } from "../../lib/annualHr";
 import { PersonName, fmtN } from "../appraisal/helpers";
+import { ReportButtons } from "../../components/ReportButtons";
 import { nameLabel, useHr, useWorkingCompany } from "./ctx";
 import { FilterRow, Pick, SearchBox, deptsOf, matchText } from "./filters";
 
@@ -66,12 +67,29 @@ export default function CalibrationTab() {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), cur = Math.min(page, pages - 1);
   const reset = (fn: () => void) => { fn(); setPage(0); };
 
+  const n1 = (n: number | null) => (n == null ? "" : Math.round(n * 100) / 100);
+  const reportSpec = (): HRReportSpec => ({
+    title: `เทียบเกรด ประเมินประจำปี ${ov.year} (เฉพาะ HR)`, sub: scope === "both" ? "CMN + CIL" : company || "", file: `annual-calibration-${ov.year}`,
+    kv: [["Mean", `${d1(total.mean)}%`], ["SD", d1(total.sd)], ["ใช้คำนวณ", `${total.n} / ${round.length} คน`]],
+    sections: [
+      { title: "ผู้ประเมินแต่ละคน (Bias Detection)", sheet: "ผู้ประเมิน", rows: ev.list, cols: [
+        { label: "ผู้ประเมิน", get: (e: EvaluatorStat) => nm(e.code) }, { label: "ผลตรวจ", get: (e: EvaluatorStat) => e.flags.map((x) => BIAS_LABEL[x]).join(" / ") || (e.enough ? "ไม่พบความผิดปกติ" : "ข้อมูลน้อย") },
+        { label: "ส่งแล้ว", get: (e: EvaluatorStat) => e.n }, { label: "Mean", get: (e: EvaluatorStat) => n1(e.mean) }, { label: "SD", get: (e: EvaluatorStat) => n1(e.sd) }, { label: "ต่างจากกลุ่ม", get: (e: EvaluatorStat) => n1(e.diff) }] },
+      { title: "Z-Score รายพนักงาน", sheet: "Z-Score", rows, cols: [
+        { label: "รหัส", get: (x: (typeof rows)[number]) => x.p.emp_code }, { label: "ชื่อ", get: (x: (typeof rows)[number]) => x.p.info.name }, { label: "ฝ่าย", get: (x: (typeof rows)[number]) => x.p.info.dept },
+        { label: "ผู้ประเมิน", get: (x: (typeof rows)[number]) => [x.p.evaluator_code, x.p.evaluator2_code].filter(Boolean).map((c) => nm(c ?? null)).join(" + ") },
+        { label: "% รวม", get: (x: (typeof rows)[number]) => n1(x.r.total) }, { label: "เกรดเบื้องต้น", get: (x: (typeof rows)[number]) => x.r.grade.grade }, { label: "Z-Score", get: (x: (typeof rows)[number]) => n1(x.z) },
+        { label: "หมายเหตุ", get: (x: (typeof rows)[number]) => (isOutlier(x.z) ? (x.z! > 0 ? "สูงกว่ากลุ่มมาก" : "ต่ำกว่ากลุ่มมาก") : "") }] },
+    ],
+  });
+
   if (!attSrc) return <p className="text-sm text-ink-3">กำลังโหลดสถิติการมาทำงาน…</p>;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[13px] text-brand-700"><Lock size={14} />เห็นเฉพาะ HR · ใช้ช่วยตรวจ ไม่เปลี่ยนคะแนนหรือเกรด</span>
         {company && <Segmented value={scope} onChange={(v) => { setScope(v); setPage(0); setDept(""); setEvalr(""); }} items={[{ value: "one", label: `เฉพาะ ${company}` }, { value: "both", label: "รวม CMN + CIL" }]} />}
+        <ReportButtons className="ml-auto" spec={reportSpec} disabled={!ev.list.length} />
       </div>
       {attSrc.error && <p className="rounded-lg border border-red-200 bg-crit-bg px-3 py-2 text-sm text-crit" role="alert">โหลดสถิติการมาทำงานไม่สำเร็จ ({attSrc.error}) — % รวมและ Z-Score อาจไม่ถูกต้อง</p>}
 

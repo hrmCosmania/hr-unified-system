@@ -5,6 +5,7 @@ import type { OrgStats } from "../data/live";
 import { ChartColumn, Download, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { analytics, ratingGuideline } from "../data/mock";
 import { Button, Card, CardTitle, PageHeader, cx, fmt } from "../components/ui";
+import { ReportButtons } from "../components/ReportButtons";
 import { Donut, GroupedBars, Legend, LineChart } from "../components/charts";
 
 export default function Analytics() {
@@ -144,11 +145,22 @@ function LiveAnalytics() {
   const nb = [0, 1, 2].map((i) => plans.filter((p) => box(p) === i).length);
   const nbTotal = nb.reduce((a, b) => a + b, 0);
 
+  const heads = ["หน่วยงาน", "คน", "ตั้งเป้าหมาย (%)", "Check-in (%)", "ประเมินตนเอง (%)", "IDP (%)"];
+  const cells = (h: string[]) => h.map((label, i) => ({ label, get: (r: (string | number)[]) => r[i] }));
+  const reportSpec = (): HRReportSpec => ({
+    title: `ภาพรวมการประเมินผล ${cycle?.name ?? ""}`, sub: `${unit === "all" ? "ทุกหน่วยงาน" : unit} · พนักงาน ${fmt(people.length)} คน`, file: "performance-overview", kv: kpis.map((k) => [k.label, `${k.v}%`]),
+    sections: [
+      { title: "ความคืบหน้ารายหน่วยงาน", cols: cells(heads), rows: byUnit.map((b) => [b.u, b.n, ...b.v]) },
+      { title: "การกระจายผลประเมิน", cols: cells(["ระดับ", "คน", "ผลจริง (%)", "Guideline (%)"]), rows: [5, 4, 3, 2, 1].map((r) => [`ระดับ ${r}`, dist[r], pct(dist[r], rated.length), ratingGuideline[r]]) },
+      { title: "Talent Matrix (9-Box)", cols: cells(["กลุ่ม", "คน"]), rows: ["Top Talent", "Core / ตามคาด", "ต้องพัฒนา"].map((l, i) => [l, nb[i]]) },
+    ],
+  });
+
   return (
     <div>
       <PageHeader icon={<ChartColumn size={22} />} title={`ภาพรวมการประเมินผล · ${cycle?.name ?? ""}`} subtitle={`พนักงาน ${fmt(people.length)} คน · ข้อมูลจริงจากฐานข้อมูลกลาง (พนักงานจากระบบ HR หลัก)`}
-        actions={<select className="input h-10 py-1 w-auto" value={unit} onChange={(e) => setUnit(e.target.value)}>
-          <option value="all">ทุกหน่วยงาน</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</select>} />
+        actions={<><ReportButtons spec={reportSpec} disabled={!st} /><select className="input h-10 py-1 w-auto" value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <option value="all">ทุกหน่วยงาน</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</select></>} />
       {!st && <p className="text-sm text-ink-3 mb-3">กำลังโหลด…</p>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         {kpis.map((k) => <Card key={k.label} className="p-4"><p className="text-[13px] text-ink-3">{k.label}</p><p className="font-display text-[28px] font-semibold text-navy-800 leading-tight mt-1">{k.v}%</p></Card>)}
