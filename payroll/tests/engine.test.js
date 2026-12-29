@@ -215,6 +215,29 @@ t('OT ของคนที่ปรับเงินเดือนกลา�
   assert.strictEqual(run({ CIL: '2026-10' }, 'CMN'), 250);
   assert.strictEqual(run({ CIL: '2026-10' }, 'CIL', []), 250); // ไม่ได้ปรับอัตราในงวด
 });
+t('ปัด OT ทีละวัน: ปัดแต่ละวันก่อนรวม เฉพาะบริษัทและงวดที่เปิด · บาทเต็มมีผลเหนือกว่า', () => {
+  const run = (set, company = 'CMN') => {
+    const z = Seed.base();
+    z.holidays = [];
+    Object.assign(z.settings, set);
+    z.employees.push({ id: 'E1', code: 'A1', card: '', name: 'ก', dept: 'X', company, payType: 'M', salary: 11439, shift: 'D', pattern: 'SIX', week: Array(7).fill(''), active: true });
+    for (const d of ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15']) {
+      const end = d === '2026-10-15' ? '20:00' : '21:00'; // 4 + 4 + 4 + 3 ชม. = 15 ชม.
+      z.roster['E1|' + d] = 'D';
+      z.punches.push({ c: 'A1', t: d + ' 08:00' }, { c: 'A1', t: d + ' ' + end });
+      z.requests.push({ id: 'O' + d, kind: 'OT', e: 'E1', date: d, otStart: d + ' 17:00', otEnd: d + ' ' + end, status: 'APPROVED' });
+    }
+    E._cache = {}; E.touch(z, 'punches'); E.calcPeriod(z, '2026-10');
+    const p = E.payroll(z, '2026-10')[0];
+    assert.strictEqual(p.x.ot15, 900);
+    return p.otPay;
+  };
+  assert.strictEqual(run({}), 1072.41); // รวมก่อนปัด (ค่าตั้งต้น)
+  assert.strictEqual(run({ otDayRoundFrom: { CMN: '2026-10' } }), 1072.42); // 285.98 × 3 + 214.48
+  assert.strictEqual(run({ otDayRoundFrom: { CMN: '2026-11' } }), 1072.41);
+  assert.strictEqual(run({ otDayRoundFrom: { CMN: '2026-10' } }, 'CIL'), 1072.41);
+  assert.strictEqual(run({ otDayRoundFrom: { CMN: '2026-10' }, wholeBahtFrom: { CMN: '2026-10' } }), 1072);
+});
 t('ปัดบาทเต็ม: ฐานเงินเดือน/OT ในเอนจินปัดทีละรายการ เฉพาะบริษัทและงวดที่เปิด', () => {
   const run = (wholeBahtFrom, company = 'CIL') => {
     const z = Seed.base();

@@ -944,6 +944,15 @@
     return { base: E.moneyFn(S, emp, pk)(base), payDays, perDay, segs, prorate, rateChanged: segs.length > 1 };
   };
 
+  // ค่า OT แยกอัตราแบบปัดรายวัน { ot1, ot15, ot2, ot3 } · null = ไม่มีแถวรายวัน (ใช้ยอดรวมทั้งงวด)
+  E.otByDay = (P, id, hourly) => {
+    const rows = ((P && P.calc) || []).filter((r) => r.e === id);
+    if (!rows.length) return null;
+    const out = {};
+    for (const [k, rate] of [['ot1', 1], ['ot15', 1.5], ['ot2', 2], ['ot3', 3]]) out[k] = U.r2(U.sum(rows, (r) => U.r2(((r[k] || 0) / 60) * rate * hourly)));
+    return out;
+  };
+
   E.payroll = (s, pk) => {
     const sm = E.summary(s, pk);
     if (!sm) return [];
@@ -964,7 +973,10 @@
         const hourlyOt = otFirst ? pb.segs[0].rate / (+S.monthDivisor || 30) / (+S.hoursPerDay || 8) : hourly;
         const mny = E.moneyFn(S, emp, pk), whole = mny !== U.r2;
         // บาทเต็ม: ปัดทีละอัตราแล้วค่อยรวม (เหมือนบรรทัดในสลิป)
-        const otPay = whole
+        // ปัดทีละวันตาม HumanSoft: ค่า OT ของแต่ละวันแต่ละอัตราปัด 2 ตำแหน่งก่อนแล้วค่อยรวม (โหมดบาทเต็มปัดตามบรรทัดอยู่แล้ว)
+        const otBy = !whole && E.onFrom(S.otDayRoundFrom, emp, pk) ? E.otByDay(s.periods[pk], emp.id, hourlyOt) : null;
+        const otPay = otBy ? U.sum(Object.values(otBy), (v) => v)
+          : whole
           ? [[x.ot1, 1], [x.ot15, 1.5], [x.ot2, 2], [x.ot3, 3]].reduce((t, [m, k]) => t + mny(((m || 0) / 60) * k * hourlyOt), 0)
           : ((x.ot1 * 1 + x.ot15 * 1.5 + x.ot2 * 2 + x.ot3 * 3) / 60) * hourlyOt;
         const dAbsent = daily ? 0 : mny(x.absent * perDay);
@@ -975,7 +987,7 @@
         const base = pb.base;
         const deduct = dAbsent + dUnpaid + dLate + dEarly;
         return {
-          emp, x, perDay: U.r2(perDay), hourly: U.r2(hourly), hourlyRaw: hourly, hourlyOt, otFirst, unpaid, paidLeave, payDays,
+          emp, x, perDay: U.r2(perDay), hourly: U.r2(hourly), hourlyRaw: hourly, hourlyOt, otFirst, otBy, unpaid, paidLeave, payDays,
           base: U.r2(base), otPay: U.r2(otPay), dAbsent: U.r2(dAbsent), dUnpaid: U.r2(dUnpaid),
           dLate: U.r2(dLate), dEarly: U.r2(dEarly), deduct: U.r2(deduct), gross: U.r2(base + otPay - deduct),
           shift: ix.shifts[emp.shift], segs: pb.segs, prorate: pb.prorate, rateChanged: pb.rateChanged,

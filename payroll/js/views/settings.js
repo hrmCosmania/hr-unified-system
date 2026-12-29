@@ -325,6 +325,8 @@
         <div class="card span-6"><div class="card-head"><h3>${UI.icon('calculator', 18)} คิดเงินตาม HumanSoft (แยกบริษัท)</h3></div><div class="form-grid">
           ${['CMN', 'CIL'].map((c) => `<label class="field"><span class="lbl">${c}: ปัดเศษเป็นบาทเต็ม ตั้งแต่งวด</span><input class="input" type="month" data-whole="${c}" value="${esc((S.wholeBahtFrom || {})[c] || '')}"></label>`).join('')}
           <span class="hint full">ว่าง = คิดถึงสตางค์ (ค่าตั้งต้น) · เลือกงวด = ปัดเงินเดือน OT เงินได้ และเงินหักทีละรายการ (50 สตางค์ขึ้นไปปัดขึ้น) · ไม่รวมภาษี กองทุนสำรองฯ และเงินกู้ที่มียอดคงเหลือ</span>
+          ${['CMN', 'CIL'].map((c) => `<label class="field"><span class="lbl">${c}: ปัดค่า OT ทีละวัน ตั้งแต่งวด</span><input class="input" type="month" data-otday="${c}" value="${esc((S.otDayRoundFrom || {})[c] || '')}"></label>`).join('')}
+          <span class="hint full">ว่าง = รวมชั่วโมงทั้งงวดแล้วปัดครั้งเดียว (ค่าตั้งต้น) · เลือกงวด = ปัดค่า OT ของแต่ละวันเป็น 2 ตำแหน่งแล้วค่อยรวม ตาม HumanSoft (ไม่มีผลเมื่อเปิดปัดบาทเต็ม)</span>
           ${['CMN', 'CIL'].map((c) => `<label class="field"><span class="lbl">${c}: OT ใช้อัตราต้นงวด ตั้งแต่งวด</span><input class="input" type="month" data-otfirst="${c}" value="${esc((S.otFirstRateFrom || {})[c] || '')}"></label>`).join('')}
           <span class="hint full">สำหรับคนที่ปรับเงินเดือนกลางงวด: ว่าง = OT ทั้งงวดใช้อัตราล่าสุด (ค่าตั้งต้น) · เลือกงวด = ใช้อัตราก่อนปรับทั้งงวด ตาม HumanSoft · เฉพาะรายเดือน</span>
           <div class="full">${UI.banner('warn', 'ใช้อัตราต้นงวด: OT ที่ทำหลังวันปรับเงินเดือนจะได้ต่ำกว่าอัตราใหม่ ซึ่งอาจต่ำกว่าที่กฎหมายกำหนด')}</div></div></div>
@@ -343,6 +345,8 @@
         Object.keys(f).forEach((k) => (S[k] = typeof f[k] === 'boolean' || k === 'prorateBy' || k === 'holidayOtFrom' ? f[k] : +f[k] || 0));
         S.wholeBahtFrom = {};
         body.querySelectorAll('[data-whole]').forEach((i) => i.value && (S.wholeBahtFrom[i.dataset.whole] = i.value));
+        S.otDayRoundFrom = {};
+        body.querySelectorAll('[data-otday]').forEach((i) => i.value && (S.otDayRoundFrom[i.dataset.otday] = i.value));
         S.otFirstRateFrom = {};
         body.querySelectorAll('[data-otfirst]').forEach((i) => i.value && (S.otFirstRateFrom[i.dataset.otfirst] = i.value));
         if (!S.monthDivisor) S.monthDivisor = 30;
