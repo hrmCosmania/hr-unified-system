@@ -2,6 +2,7 @@
    ทำงานแบบเดียวกับแอปหลัก (index.html · company-select-script) และใช้คีย์เดียวกัน:
    - sessionStorage 'hru_company' = บริษัทที่เลือกในแท็บนี้ (เลือกที่แอปหลักแล้ว ไปแอปย่อยในแท็บเดียวกัน = บริษัทเดียวกัน)
    - localStorage  'hru_company' = บริษัทล่าสุด (เลือกไว้ล่วงหน้าในหน้าต่างเลือก)
+   legal / taxId = ชื่อนิติบุคคลและเลขผู้เสียภาษีตามหัวกระดาษบริษัท (doc-assets/letterhead-*.png) ใช้บนสลิปและเอกสารเงินเดือน
    API: window.HRUCompany = { list, get(), set(c), meta(c), ensure(), change(), mount(el), onChange(fn) }
    เปลี่ยนบริษัท → event 'hru-company-change' (detail = 'CMN' | 'CIL') ให้แอปกรองข้อมูลใหม่ */
 (function () {
@@ -9,8 +10,8 @@
   if (window.HRUCompany) return;
   var KEY = 'hru_company';
   var LIST = [
-    { c: 'CMN', th: 'CMN', en: 'บริษัท CMN', color: '#2563eb' },
-    { c: 'CIL', th: 'CIL', en: 'บริษัท CIL', color: '#0d9488' }
+    { c: 'CMN', th: 'CMN', en: 'บริษัท CMN', color: '#2563eb', legal: 'บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด', taxId: '0655556000853' },
+    { c: 'CIL', th: 'CIL', en: 'บริษัท CIL', color: '#0d9488', legal: 'บริษัท คอสซูติค อินโนเวชั่น แลบอราทอรี่ส์ จำกัด', taxId: '0105559047642' }
   ];
   var meta = function (c) { return LIST.filter(function (x) { return x.c === c; })[0] || null; };
   var ss = {

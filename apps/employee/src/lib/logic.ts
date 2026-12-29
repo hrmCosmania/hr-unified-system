@@ -264,6 +264,16 @@ export const lockedOn = (me: Pick<Me, "locked" | "cutoff">, d: string) => me.loc
 /** ตัวอักษรแรกสำหรับรูปโปรไฟล์ — ชื่อไทยที่ขึ้นต้นด้วยสระหน้า (เ แ โ ใ ไ) เอา 2 ตัว */
 export const initial = (s: string) => (/^[เแโใไ]/.test(s) ? s.slice(0, 2) : s.slice(0, 1));
 
+/* หัวสลิปตามบริษัทของพนักงาน — ค่าตรงกับ /shared/company.js (มีเทสกันคลาดกัน) */
+export const COMPANIES: Record<string, { name: string; taxId: string }> = {
+  CMN: { name: "บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด", taxId: "0655556000853" },
+  CIL: { name: "บริษัท คอสซูติค อินโนเวชั่น แลบอราทอรี่ส์ จำกัด", taxId: "0105559047642" },
+};
+export function issuerOf(company: string | undefined, fallback?: { name?: string | null; taxId?: string | null }) {
+  const c = COMPANIES[company || ""];
+  return c ? { ...c, logo: `/doc-assets/logo-${company}.png` } : { name: fallback?.name || "—", taxId: fallback?.taxId || "–", logo: "" };
+}
+
 /* ---------- สลิปเงินเดือน (ฟังก์ชัน ess_payslips / ess_payslip) ---------- */
 export interface SlipSummary { pk: string; preview?: boolean; payDate: string; net: number | string; gross: number | string; totalDed: number | string }
 export interface SlipLine { name: string; amount: number }

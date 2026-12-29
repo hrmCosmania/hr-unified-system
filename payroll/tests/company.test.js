@@ -56,4 +56,21 @@ t('no company chosen = nothing filtered', () => {
   globalThis.HRUCompany = { get: () => '' };
   assert.strictEqual(globalThis.PL.Payroll.status(s, '2026-12').run.rows.length, 2);
 });
+t('fillLegal replaces the sample name and blank tax id, keeps what HR typed', () => {
+  globalThis.PL.Store.can = () => true;
+  // ใช้ทะเบียนนิติบุคคลจริงจาก /shared/company.js (แทนตัวจำลองของเทสด้านบน)
+  const mock = globalThis.HRUCompany;
+  delete globalThis.HRUCompany;
+  globalThis.sessionStorage = globalThis.localStorage = { getItem: () => null, setItem() {} };
+  require(path.join(__dirname, '..', '..', 'shared', 'company.js'));
+  const s = { company: { name: 'บริษัท ตัวอย่าง จำกัด' }, pay: { settings: { companyTaxId: '' } } };
+  assert.strictEqual(Co.fillLegal(s, 'CMN'), true);
+  assert.strictEqual(s.company.name, 'บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด');
+  assert.strictEqual(s.pay.settings.companyTaxId, '0655556000853');
+  assert.strictEqual(Co.fillLegal(s, 'CMN'), false);
+  const own = { company: { name: 'ชื่อที่ HR กรอก' }, pay: { settings: { companyTaxId: '1' } } };
+  assert.strictEqual(Co.fillLegal(own, 'CIL'), false);
+  globalThis.HRUCompany = mock;
+});
+
 console.log(`\n${pass} passed`);

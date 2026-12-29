@@ -541,8 +541,9 @@ pre.code { padding: 10px 12px; display: block; overflow: auto; white-space: pre;
 .calc-note { margin-top: 14px; font-size: 13px; }
 .calc-note summary { cursor: pointer; color: var(--brand-700); font-weight: 500; }
 .slip { position: relative; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px; font-size: 13px; color: var(--text); overflow: hidden; }
-.slip.draft::after { content: 'ฉบับร่าง'; position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-16deg); font-family: var(--font-head); font-size: 78px; font-weight: 700; color: rgba(217, 72, 15, 0.08); pointer-events: none; white-space: nowrap; }
 .slip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 3px solid var(--brand); padding-bottom: 12px; margin-bottom: 12px; }
+.slip-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.slip-logo { height: 44px; width: auto; flex: none; }
 .slip-co { font-family: var(--font-head); font-size: 17px; font-weight: 600; color: var(--navy-900); }
 .slip-sub { font-size: 12px; color: var(--muted); }
 .slip-title { font-family: var(--font-head); font-size: 20px; font-weight: 700; color: var(--brand-700); text-align: right; line-height: 1.15; }
@@ -609,7 +610,6 @@ pre.code { padding: 10px 12px; display: block; overflow: auto; white-space: pre;
   .slips-print .slip-net b { font-size: 21px; }
   .slips-print .slip-net small { font-size: 9.5px; }
   .slips-print .slip-foot { margin-top: 6px; font-size: 9px; }
-  .slips-print .slip.draft::after { font-size: 56px; }
   .slip-tbl th, .slip-net, .slip-tbl tfoot td, .slip-box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .certs-print { page: slip; }
   .certs-print .cert { border: 1.5px solid #333; border-radius: 0; break-after: page; padding: 8mm 9mm; font-size: 11px; }

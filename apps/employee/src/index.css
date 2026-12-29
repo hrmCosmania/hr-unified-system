@@ -264,8 +264,9 @@ button { -webkit-tap-highlight-color: transparent; }
   body.printing-slip { background: #fff !important; }
 }
 .slip { position: relative; background: #fff; border: 1px solid #bbb; border-radius: 8px; padding: 10px 14px; font-size: 11px; color: #1b2733; overflow: hidden; font-family: var(--font-sans); }
-.slip.draft::after { content: 'ฉบับร่าง'; position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-16deg); font-size: 56px; font-weight: 700; color: rgba(217, 72, 15, 0.08); white-space: nowrap; }
 .slip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2px solid #1677d2; padding-bottom: 6px; margin-bottom: 8px; }
+.slip-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.slip-logo { height: 34px; width: auto; flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .slip-co { font-size: 14px; font-weight: 600; color: #0b2a4a; }
 .slip-sub { font-size: 10px; color: #6b7a89; }
 .slip-title { font-size: 16px; font-weight: 700; color: #1260ad; text-align: right; line-height: 1.15; }

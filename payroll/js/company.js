@@ -17,6 +17,8 @@
   const Pay = PL.Payroll, UI = PL.UI;
   const PAY_KEYS = ['companyTaxId', 'companyBranch', 'companyBank', 'companyAccount'];
   let bypass = 0;
+  // ชื่อที่ยังไม่ใช่ชื่อจริง: ว่าง / ข้อมูลตัวอย่างตอนติดตั้ง / ชื่อย่อ "บริษัท CMN|CIL"
+  const PLACEHOLDER = /^$|ตัวอย่าง|^บริษัท (CMN|CIL)$/;
 
   const Co = (PL.Co = {
     code() {
@@ -91,6 +93,20 @@
     },
 
     /* ---------- ข้อมูลบริษัทแยกกัน ---------- */
+    /** นิติบุคคลของบริษัท c { legal, taxId } จาก /shared/company.js */
+    legal(c) {
+      return (g.HRUCompany && g.HRUCompany.meta(c)) || null;
+    },
+    /** เติมชื่อ/เลขผู้เสียภาษีจริงแทนค่าว่างหรือชื่อตัวอย่าง (ค่าที่ HR กรอกเองไม่ถูกทับ) */
+    fillLegal(s, c) {
+      const m = Co.legal(c);
+      if (!m) return false;
+      let changed = false;
+      if (PLACEHOLDER.test(s.company.name || '')) { s.company.name = m.legal; changed = true; }
+      const p = PL.Store.can('pay') && s.pay && s.pay.settings;
+      if (p && !p.companyTaxId) { p.companyTaxId = m.taxId; changed = true; }
+      return changed;
+    },
     snapshot(s) {
       const a = { name: s.company.name || '', address: s.company.address || '' };
       const b = {};
@@ -104,7 +120,10 @@
       const payOk = S.can('pay') && s.pay && s.pay.settings;
       if (payOk) s.pay.settings.companyProfiles = s.pay.settings.companyProfiles || {};
       const cur = s.settings.companyActive;
-      if (cur === c) return false;
+      if (cur === c) {
+        if (Co.fillLegal(s, c)) { S.touch('config'); S.save(); }
+        return false;
+      }
       const [info, pay] = Co.snapshot(s);
       if (cur) {
         s.settings.companyProfiles[cur] = info;
@@ -129,6 +148,7 @@
         Pay.touch(s);
       }
       s.settings.companyActive = c;
+      Co.fillLegal(s, c);
       S.touch('config');
       S.save();
       return true;

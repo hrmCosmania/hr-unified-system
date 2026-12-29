@@ -146,5 +146,10 @@ for (const c of [0, 20, 25, 28, 30]) ok(L.daysBetween("2026-11-01", "2027-04-30"
   ok(n.some((x) => x.id === "issue:2026-12-15"), "notes: incomplete day");
 }
 
+/* หัวสลิป: ชื่อ/เลขผู้เสียภาษีต้องตรงกับ shared/company.js */
+const shared = fs.readFileSync(path.join(root, "shared/company.js"), "utf8");
+ok(Object.values(L.COMPANIES).every((c) => shared.includes(`legal: '${c.name}'`) && shared.includes(`taxId: '${c.taxId}'`)), "หัวสลิปตรงกับ shared/company.js");
+ok(L.issuerOf("CIL").logo === "/doc-assets/logo-CIL.png" && L.issuerOf("", { name: "x" }).name === "x", "หัวสลิปตามบริษัทของพนักงาน");
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

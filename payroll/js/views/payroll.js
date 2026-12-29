@@ -9,6 +9,15 @@
 
   /* ================= สลิปเงินเดือน ================= */
   const Slip = (PL.Payslip = {
+    /** หัวสลิปตามบริษัทที่พนักงานสังกัด ณ สิ้นงวด (โอนย้ายกลางปี สลิปเก่ายังเป็นบริษัทเดิม) */
+    issuer(s, r, end) {
+      const emp = Store.ix().emps[r.e];
+      const co = (PL.Co && PL.Co.companyAt(emp, end)) || '';
+      const m = PL.Co && PL.Co.legal(co);
+      const keyed = s.pay.settings.companyTaxId;
+      if (!m) return { co: '', name: s.company.name, taxId: keyed };
+      return { co, name: m.legal, taxId: (co === s.settings.companyActive && keyed) || m.taxId };
+    },
     html(s, run, r) {
       const R = E.range(s, run.pk), S = s.pay.settings;
       const y = Pay.ytd(s, r.e, run.pk);
@@ -19,10 +28,10 @@
         const [a, b] = line(earn[i]), [c, d] = line(ded[i]);
         return `<tr><td>${a}</td><td class="r">${b}</td><td>${c}</td><td class="r">${d}</td></tr>`;
       }).join('');
-      const t = r.time;
-      return `<div class="slip ${run.status !== 'APPROVED' ? 'draft' : ''}">
+      const t = r.time, by = this.issuer(s, r, R.end);
+      return `<div class="slip">
         <div class="slip-head">
-          <div><div class="slip-co">${esc(s.company.name)}</div><div class="slip-sub">เลขประจำตัวผู้เสียภาษี ${esc(S.companyTaxId || '–')}</div></div>
+          <div class="slip-brand">${by.co ? `<img class="slip-logo" src="/doc-assets/logo-${esc(by.co)}.png" alt="">` : ''}<div><div class="slip-co">${esc(by.name)}</div><div class="slip-sub">เลขประจำตัวผู้เสียภาษี ${esc(by.taxId || '–')}</div></div></div>
           <div class="slip-title">สลิปเงินเดือน<span>PAY SLIP</span></div>
         </div>
         <div class="slip-info">
@@ -44,7 +53,7 @@
           </div>
           <div class="slip-net"><span>เงินได้สุทธิ (Net Pay)</span><b>${m2(r.net)}</b><small>(${Pay.bahtText(r.net)})</small></div>
         </div>
-        <div class="slip-foot">ออกโดยระบบ Payroll Full Loop · ข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ${run.status !== 'APPROVED' ? ' · <b>ฉบับร่าง ยังไม่อนุมัติ</b>' : ''}</div>
+        <div class="slip-foot">ออกโดยระบบ Payroll Full Loop · ข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ</div>
       </div>`;
     },
     open(run, r) {
@@ -98,10 +107,13 @@
       document.body.classList.add('printing-slips');
       const prev = document.title;
       document.title = rows.length === 1 ? `สลิปเงินเดือน ${rows[0].code} ${run.pk}` : `สลิปเงินเดือน ${run.pk}`;
-      window.print();
-      document.title = prev;
-      document.body.classList.remove('printing-slips');
-      root.innerHTML = '';
+      // รอโลโก้โหลดก่อนพิมพ์ ไม่งั้นพิมพ์ครั้งแรกหัวสลิปจะว่าง
+      return Promise.all([...root.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))).then(() => {
+        window.print();
+        document.title = prev;
+        document.body.classList.remove('printing-slips');
+        root.innerHTML = '';
+      });
     },
   });
 
