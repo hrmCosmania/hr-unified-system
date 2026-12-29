@@ -187,16 +187,17 @@ export default function PeopleTab() {
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-xs text-ink-3 bg-canvas">
-            <tr><th className="text-left px-3 py-2 font-medium">พนักงาน</th><th className="text-left px-3 py-2 font-medium">ผู้ประเมินหลัก</th><th className="text-left px-3 py-2 font-medium">ผู้ประเมินคนที่ 2 (ถ้ามี)</th><th className="text-left px-3 py-2 font-medium">แบบประเมิน / กรอกแทน</th><th className="px-3 py-2" /></tr>
+            <tr><th className="text-left px-3 py-2 font-medium">พนักงาน</th><th className="w-px whitespace-nowrap text-left px-3 py-2 font-medium">ผู้ประเมินหลัก</th><th className="w-px whitespace-nowrap text-left px-3 py-2 font-medium">ผู้ประเมินคนที่ 2 (ถ้ามี)</th><th className="w-px whitespace-nowrap text-left px-3 py-2 font-medium">แบบประเมิน / กรอกแทน</th><th className="px-3 py-2" /></tr>
           </thead>
           <tbody>
             {slice.map((p) => {
               const off = busy === p.plan_id;
               return (
                 <tr key={p.plan_id} className={`border-t border-line align-top ${isOut(p) ? "bg-[#fafbfd]" : ""}`}>
-                  <td className="px-3 py-2.5 min-w-[200px]">
+                  {/* จอกว้าง: คอลัมน์ชื่อรับพื้นที่ที่เหลือ ตำแหน่งยาวตัดด้วย … (ชี้เมาส์ดูเต็ม) ทุกแถวจึงสูงเท่ากัน */}
+                  <td className="px-3 py-2.5 min-w-[200px] min-[1800px]:w-full min-[1800px]:max-w-0">
                     <div className="font-medium text-ink"><PersonName name={p.info.name ?? p.emp_code} nick={p.info.nick} /></div>
-                    <div className="text-xs text-ink-3">{p.emp_code} · {p.info.position || "-"}{p.info.dept ? ` · ${p.info.dept}` : ""}{p.info.level ? ` · ระดับ ${p.info.level}` : ""}</div>
+                    <div className="text-xs text-ink-3 min-[1800px]:truncate" title={[p.info.position, p.info.dept, p.info.level && `ระดับ ${p.info.level}`].filter(Boolean).join(" · ")}>{p.emp_code}{p.info.level ? ` · ${p.info.level}` : ""} · {p.info.position || "-"}{p.info.dept ? ` · ${p.info.dept}` : ""}</div>
                     {isResigned(p) && <span className="mt-0.5 mr-1 inline-block rounded-full bg-crit-bg px-2 text-[11px] text-crit">ลาออกแล้ว</span>}
                     {isLineLead(p) && <span className="mt-0.5 inline-block rounded-full bg-[#eef1f5] px-2 text-[11px] text-ink-2">หัวหน้าไลน์</span>}
                   </td>
@@ -223,11 +224,11 @@ export default function PeopleTab() {
                         ) : <span className="text-ink-3 text-xs">เลือกผู้ประเมินหลักก่อน</span>}
                       </td>
                       <td className="px-3 py-2.5">
-                        {/* คนที่ 1 และ 2 เรียงแนวนอน (จอแคบจึงตัดขึ้นบรรทัดใหม่) */}
+                        {/* คนที่ 1 และ 2 เรียงแนวนอน (จอแคบจึงตัดขึ้นบรรทัดใหม่) · ช่องป้าย/สถานะ/ปุ่มกว้างคงที่ ให้ตรงแนวกันทุกแถว */}
                         {inRound(p) ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-h-9 min-[1800px]:flex-nowrap">{p.forms.map((f) => (
-                          <div key={f.slot} className="flex items-center gap-1.5 whitespace-nowrap [&+&]:border-l [&+&]:border-line [&+&]:pl-4">
-                            {p.evaluator2_code && <span className="text-xs text-ink-3">คน {f.slot}</span>}
-                            <StatusBadge status={f.status} />
+                          <div key={f.slot} className="grid grid-cols-[1.75rem_6.75rem_auto] items-center gap-1.5 whitespace-nowrap min-[1800px]:[&+&]:border-l min-[1800px]:[&+&]:border-line min-[1800px]:[&+&]:pl-4">
+                            <span className="text-xs text-ink-3">{p.evaluator2_code ? `คน ${f.slot}` : ""}</span>
+                            <span className="grid *:justify-center"><StatusBadge status={f.status} /></span>
                             <Link to={`/annual/form/${p.plan_id}/${f.slot}`} className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[12.5px] text-brand-700 hover:bg-brand-50 whitespace-nowrap" title={`ดู/กรอกแบบประเมินของผู้ประเมินคนที่ ${f.slot} แทน`}>
                               <Pencil size={12} />กรอกแทน
                             </Link>
