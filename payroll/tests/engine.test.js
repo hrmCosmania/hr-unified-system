@@ -1,7 +1,7 @@
 /* ทดสอบเอนจินคำนวณ: node tests/engine.test.js */
 const path = require('path');
 const assert = require('assert');
-['util', 'engine', 'payroll', 'seed'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['util', 'engine', 'payroll', 'attreport', 'seed'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const { U, Engine: E, Seed } = globalThis.PL;
 
 let pass = 0;
@@ -416,5 +416,70 @@ t('ตรงกับคำนวณทั้งรอบ ไม่เขีย�
   assert.strictEqual(day.inc, '');
   assert.strictEqual(U.clock(day.out), '17:00');
 });
+
+console.log('รายงานมาตรฐาน 10 แบบ (AttReport)');
+{
+  const AR = globalThis.PL.AttReport, s = Seed.build(), sum = (rows, k) => U.r2(U.sum(rows, (r) => r[k]));
+  const pk = Object.keys(s.periods).filter((k) => s.periods[k].calc && s.periods[k].locked).sort().pop() || Object.keys(s.periods).find((k) => s.periods[k].calc);
+  const R = E.range(s, pk), calc = s.periods[pk].calc;
+  const get = (key, o) => AR.build(s, pk, Object.assign({ key, tag: 'ALL', today: '2099-01-01', money: true }, o));
+  const T = E.summary(s, pk).T;
+  t('ทั้ง 10 รายงานมีข้อมูล ทุกช่องมีค่าตามคอลัมน์ ทั้งแบบรายละเอียดและสรุป', () => {
+    assert.strictEqual(AR.DEFS.length, 10);
+    AR.DEFS.forEach((d) => ['detail', 'sum'].forEach((mode) => {
+      const x = get(d.key, { mode });
+      assert.ok(x.rows.length, d.key + ' ว่าง');
+      x.rows.forEach((r) => x.cols.forEach((c) => {
+        assert.notStrictEqual(r[c.k], undefined, `${d.key}/${mode}: ${c.k}`);
+        if (c.t === 'n' && r[c.k] !== '') assert.ok(Number.isFinite(r[c.k]), `${d.key}/${mode}: ${c.k}=${r[c.k]}`);
+      }));
+    }));
+  });
+  t('ยอดสาย ขาด ลา OT ตรงกับสรุปผลคำนวณของงวด', () => {
+    const m = get('month').rows;
+    assert.deepStrictEqual([sum(m, 'lateCnt'), sum(m, 'lateMin'), sum(m, 'absent')], [T.lateCnt, T.lateMin, U.r2(T.absent)]);
+    assert.strictEqual(sum(get('late').rows, 'late'), T.lateMin);
+    assert.strictEqual(sum(get('late', { mode: 'sum' }).rows, 'n'), T.lateCnt);
+    assert.strictEqual(sum(get('absent').rows, 'absent'), U.r2(T.absent));
+    const ot = U.sum(calc, (r) => r.ot1 + r.ot15 + r.ot2 + r.ot3) / 60;
+    assert.ok(Math.abs(sum(get('ot').rows, 'ot') - ot) < 0.5);
+    const byMonth = {}; get('person').rows.forEach((r) => (byMonth[r.e] = U.r2((byMonth[r.e] || 0) + r.work)));
+    m.forEach((r) => assert.ok(Math.abs(r.work - (byMonth[r.e] || 0)) < 0.3));
+  });
+  t('ค่า OT ต่อคนตรงกับหน้าคำนวณเงินเดือน (ต่างได้แค่เศษปัดรายวัน) และซ่อนเมื่อไม่มีสิทธิ์', () => {
+    const pay = new Map(E.payroll(s, pk).map((x) => [x.emp.id, x.otPay]));
+    get('ot', { mode: 'sum' }).rows.forEach((r) => assert.ok(Math.abs(r.baht - pay.get(r.e)) <= 0.05 * r.n + 0.01, r.code));
+    ['ot', 'holiday'].forEach((k) => assert.ok(!get(k, { money: false }).cols.some((c) => c.k === 'baht')));
+    assert.strictEqual(sum(get('ot', { money: false }).rows, 'baht'), 0);
+  });
+  t('สายสะสมเรียงตามวัน และรายงานการลาตัดวันนอกช่วง', () => {
+    const last = {};
+    get('late').rows.forEach((r) => { assert.strictEqual(r.acc, (last[r.e] || 0) + r.late); last[r.e] = r.acc; });
+    const e = s.employees.find((x) => x.active !== false && calc.some((r) => r.e === x.id));
+    s.requests.push({ id: 'LV-T', kind: 'LEAVE', e: e.id, date: U.addDays(R.start, -3), dateTo: U.addDays(R.start, 6), leaveType: s.leaveTypes[0].code, part: 'FULL', status: 'APPROVED' });
+    const r = get('leave').rows.find((x) => x.id === 'LV-T');
+    assert.ok(r.inDays < r.days && r.inDays > 0);
+    s.requests.pop();
+    assert.ok(get('leave', { tag: '' }).rows.every((x) => x.tags[0] === 'APPROVED'));
+  });
+  t('วันที่ยังมาไม่ถึงไม่ขึ้นขาดงาน และกรองพนักงาน/ช่วงวันได้', () => {
+    const mid = U.addDays(R.start, 9);
+    ['absent', 'missed', 'person', 'shift'].forEach((k) => get(k, { today: mid }).rows.forEach((r) => assert.ok(r.d <= mid)));
+    assert.ok(get('absent', { today: mid }).rows.every((r) => r.d < mid));
+    const one = get('person', { e: calc[0].e, from: U.addDays(R.start, 2), to: mid }).rows;
+    assert.ok(one.length && one.every((r) => r.e === calc[0].e && r.d >= U.addDays(R.start, 2) && r.d <= mid));
+  });
+  t('ลืมบันทึกเวลา: แก้ด้วยคำขอแล้วยังอยู่ในรายงานเป็น "แก้ไขแล้ว"', () => {
+    const { s: z } = mini(), q = '2026-10', o = { key: 'missed', tag: 'ALL', today: '2099-01-01' };
+    const open = AR.build(z, q, o).rows.find((r) => r.e === 'E1' && r.d === '2026-10-03');
+    assert.deepStrictEqual(open.tags, ['OUT', 'OPEN']);
+    z.requests.push({ id: 'AJ-9', kind: 'ADJ', e: 'E1', date: '2026-10-03', adjOut: '2026-10-03 17:00', status: 'APPROVED', decidedBy: 'HR' });
+    E.touch && E.touch(z, 'requests', ['2026-10-03']);
+    E.calcPeriod(z, q);
+    const done = AR.build(z, q, o).rows.find((r) => r.e === 'E1' && r.d === '2026-10-03');
+    assert.deepStrictEqual([done.tags, done.out, done.req], [['OUT', 'DONE'], '17:00', 'AJ-9']);
+    assert.strictEqual(AR.build(z, q, { key: 'adjust', today: '2099-01-01' }).rows[0].new, '--:-- – 17:00');
+  });
+}
 
 console.log(`\n${pass} passed`);

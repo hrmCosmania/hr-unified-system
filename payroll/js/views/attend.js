@@ -103,7 +103,7 @@
           ${open ? hit.map((e) => { const n = issues(e.id); return `<button class="att-person ${e.id === st.e ? 'active' : ''}" data-act="pick" data-id="${esc(e.id)}"><small>${esc(e.code)}</small><span>${esc(e.name)}</span>${n ? `<em title="ต้องตรวจ ${n} วัน">${n}</em>` : ''}</button>`; }).join('') : ''}</div>`;
       }).join('') || '<div class="muted att-none">ไม่พบพนักงาน</div>';
 
-      el.innerHTML = `${UI.stepHeader('attend')}
+      el.innerHTML = `${UI.stepHeader('attend', emp ? `<a class="btn" href="#/report?r=person&e=${encodeURIComponent(emp.id)}">${UI.icon('chart', 16)} รายงาน</a>` : '')}
         ${banner}
         <div class="att-layout">
         <aside class="card att-side">

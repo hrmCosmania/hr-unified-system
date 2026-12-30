@@ -157,16 +157,19 @@
     },
   };
 
-    /* ===== รายงานบันทึกเวลา + รายงานสถิติ รวมเป็นหน้าเดียว (สลับด้วยปุ่มด้านบน) ===== */
+    /* ===== รายงานมาตรฐาน 10 แบบ + ตารางบันทึกเวลา + รายงานสถิติ รวมเป็นหน้าเดียว (สลับด้วยปุ่มด้านบน) ===== */
   PL.Views.report = {
     render(el, params) {
-      const sec = params && params.section === 'stats' ? 'stats' : 'time';
-      el.innerHTML = `<div class="card no-print" style="padding:10px 14px;margin-bottom:14px">${UI.seg('sec', [{ key: 'time', label: 'รายงานบันทึกเวลา' }, { key: 'stats', label: 'รายงานสถิติ' }], sec)}</div><div data-sub></div>`;
+      params = params || {};
+      const sec = ['stats', 'time'].includes(params.section) ? params.section : params.view ? 'time' : 'std';
+      el.innerHTML = `<div class="card no-print" style="padding:10px 14px;margin-bottom:14px">${UI.seg('sec', [{ key: 'std', label: 'รายงานมาตรฐาน 10 แบบ' }, { key: 'time', label: 'ตารางบันทึกเวลา' }, { key: 'stats', label: 'รายงานสถิติ' }], sec)}</div><div data-sub></div>`;
       el.querySelector('[data-seg="sec"]').addEventListener('click', (e) => {
         const b = e.target.closest('[data-v]');
-        if (b && b.dataset.v !== sec) PL.App.go('report', b.dataset.v === 'stats' ? { section: 'stats' } : {});
+        if (b && b.dataset.v !== sec) PL.App.go('report', b.dataset.v === 'std' ? {} : { section: b.dataset.v });
       });
-      (sec === 'stats' ? statsReport : timeReport).render(el.querySelector('[data-sub]'), params || {});
+      const box = el.querySelector('[data-sub]');
+      if (sec === 'std') PL.StdReport.render(box, params, calcGate);
+      else (sec === 'stats' ? statsReport : timeReport).render(box, params);
     },
   };
 
