@@ -9,6 +9,8 @@
 
   /* ================= สลิปเงินเดือน ================= */
   const Slip = (PL.Payslip = {
+    /** ชื่อรายการบนสลิป: ตัดข้อความบอกที่มาของข้อมูลที่ติดมากับงวดที่คำนวณไว้เดิม */
+    lineName: (name) => String(name || '').replace(/\s*\((?:นำเข้าจากไฟล์|[^()]*HumanSoft[^()]*)\)/g, ''),
     /** หัวสลิปตามบริษัทที่พนักงานสังกัด ณ สิ้นงวด (โอนย้ายกลางปี สลิปเก่ายังเป็นบริษัทเดิม) */
     issuer(s, r, end) {
       const emp = Store.ix().emps[r.e];
@@ -23,7 +25,7 @@
       const y = Pay.ytd(s, r.e, run.pk);
       const earn = r.earn, ded = r.deductions;
       const n = Math.max(earn.length, ded.length, 5);
-      const line = (x) => (x ? [esc(x.name), m2(x.amount)] : ['', '']);
+      const line = (x) => (x ? [esc(this.lineName(x.name)), m2(x.amount)] : ['', '']);
       const body = Array.from({ length: n }, (_, i) => {
         const [a, b] = line(earn[i]), [c, d] = line(ded[i]);
         return `<tr><td>${a}</td><td class="r">${b}</td><td>${c}</td><td class="r">${d}</td></tr>`;

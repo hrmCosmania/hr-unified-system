@@ -151,5 +151,7 @@ const shared = fs.readFileSync(path.join(root, "shared/company.js"), "utf8");
 ok(Object.values(L.COMPANIES).every((c) => shared.includes(`legal: '${c.name}'`) && shared.includes(`taxId: '${c.taxId}'`)), "หัวสลิปตรงกับ shared/company.js");
 ok(L.issuerOf("CIL").logo === "/doc-assets/logo-CIL.png" && L.issuerOf("", { name: "x" }).name === "x", "หัวสลิปตามบริษัทของพนักงาน");
 
+ok(L.lineName("Incentive (นำเข้าจากไฟล์)") === "Incentive" && L.lineName("ค่าพัก (ทะเบียนเงินเดือน HumanSoft ธ.ค. 2569) · ไม่คิดภาษี") === "ค่าพัก · ไม่คิดภาษี" && L.lineName("ค่าล่วงเวลา 1.5 เท่า (2.00 ชม.)") === "ค่าล่วงเวลา 1.5 เท่า (2.00 ชม.)", "ชื่อรายการบนสลิปไม่บอกที่มา");
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

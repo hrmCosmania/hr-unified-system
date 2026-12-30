@@ -269,6 +269,8 @@ export const COMPANIES: Record<string, { name: string; taxId: string }> = {
   CMN: { name: "บริษัท คอสเมเนีย แลบอราทอรี่ส์ จำกัด", taxId: "0655556000853" },
   CIL: { name: "บริษัท คอสซูติค อินโนเวชั่น แลบอราทอรี่ส์ จำกัด", taxId: "0105559047642" },
 };
+/* ชื่อรายการบนสลิป: ตัดข้อความบอกที่มาของข้อมูล (กติกาเดียวกับ PL.Payslip.lineName ฝั่งเงินเดือน) */
+export const lineName = (name: string) => String(name || "").replace(/\s*\((?:นำเข้าจากไฟล์|[^()]*HumanSoft[^()]*)\)/g, "");
 export function issuerOf(company: string | undefined, fallback?: { name?: string | null; taxId?: string | null }) {
   const c = COMPANIES[company || ""];
   return c ? { ...c, logo: `/doc-assets/logo-${company}.png` } : { name: fallback?.name || "—", taxId: fallback?.taxId || "–", logo: "" };

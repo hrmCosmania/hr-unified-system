@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { FileText, ChevronDown, Download, Eye, EyeOff, HandCoins, Wallet } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, friendly } from "../lib/api";
-import { baht, bahtText, thDate, thMonth, issuerOf, type Slip, type SlipSummary, type TaxInfo } from "../lib/logic";
+import { baht, bahtText, thDate, thMonth, issuerOf, lineName, type Slip, type SlipSummary, type TaxInfo } from "../lib/logic";
 import { Empty, Header, Spinner, useToast } from "../ui";
 
 /* สลิปเงินเดือน: ตัวเลขถูกซ่อนไว้ก่อน (กันคนข้างๆ เห็นบนหน้าจอ) แตะรูปตาเพื่อเปิดดู
@@ -171,7 +171,7 @@ function Block({ title, lines, total, totalLabel, shown }: { title: string; line
       <h3 className="mb-1.5 font-display font-semibold text-ink">{title}</h3>
       <ul className="divide-y divide-line rounded-2xl border border-line">
         {lines.length === 0 && <li className="px-3 py-2 text-ink-3">ไม่มี</li>}
-        {lines.map((l, i) => <li key={i} className="flex items-start justify-between gap-3 px-3 py-2"><span className="text-ink-2">{l.name}</span><span className="shrink-0 font-medium">{mask(shown, baht(l.amount))}</span></li>)}
+        {lines.map((l, i) => <li key={i} className="flex items-start justify-between gap-3 px-3 py-2"><span className="text-ink-2">{lineName(l.name)}</span><span className="shrink-0 font-medium">{mask(shown, baht(l.amount))}</span></li>)}
         <li className="flex justify-between bg-canvas px-3 py-2 font-semibold"><span>{totalLabel}</span><span>{mask(shown, baht(total))}</span></li>
       </ul>
     </section>
@@ -181,7 +181,7 @@ function Block({ title, lines, total, totalLabel, shown }: { title: string; line
 /* สลิปฉบับพิมพ์ — โครงเดียวกับสลิปฝั่ง HR (Payroll › สลิปเงินเดือน) */
 function PrintSlip({ s, co }: { s: Slip; co: Issuer }) {
   const n = Math.max(s.earn.length, s.deductions.length, 5);
-  const line = (x?: { name: string; amount: number }) => (x ? [x.name, baht(x.amount)] : ["", ""]);
+  const line = (x?: { name: string; amount: number }) => (x ? [lineName(x.name), baht(x.amount)] : ["", ""]);
   const t = s.time;
   const num = (v: number) => (v % 1 ? v.toFixed(1) : String(v));
   return (
