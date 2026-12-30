@@ -756,10 +756,30 @@ body.embedded .sidebar, body.embedded .hamburger { display: none !important; }
 }
 
 /* ตรวจเวลารายคน */
-.toolbar .att-emp { width: 440px; max-width: 100%; }
+.att-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }
+.att-side { position: sticky; top: 82px; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; max-height: calc(100vh - 98px); }
+.att-side-head { display: flex; justify-content: space-between; align-items: center; }
+.att-side-head b { display: flex; align-items: center; gap: 6px; font-family: var(--font-head); }
+.att-side small { color: var(--muted); font-size: 12px; }
+.att-tree { overflow-y: auto; min-height: 120px; }
+.att-node, .att-person { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; font-family: inherit; font-size: 13px; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; padding: 6px 8px; }
+.att-node:hover, .att-person:hover { background: #f1f6f9; }
+.att-node { font-weight: 600; }
+.att-node span { flex: 1; }
+.att-node svg { flex: none; transition: transform .15s; }
+.att-node[aria-expanded="true"] svg { transform: rotate(90deg); }
+.att-person { padding-left: 24px; }
+.att-person span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-person.active { background: var(--brand-100); font-weight: 600; }
+.att-person em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--bad); background: #fdecec; border-radius: 99px; padding: 0 7px; }
+.att-none { padding: 8px; }
+@media (max-width: 1100px) { .att-layout { grid-template-columns: minmax(0, 1fr); } .att-side { position: static; max-height: 320px; } }
 .tbl.att td { vertical-align: middle; }
 .tbl.att tr.att-bad td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
-.tbl.att .att-scan { font-size: 12px; color: var(--text-2); }
-.tbl.att .att-reqs { min-width: 180px; white-space: normal; }
+.tbl.att th, .tbl.att td { padding-left: 6px; padding-right: 6px; }
+.tbl.att .att-scan { font-size: 12px; color: var(--text-2); min-width: 112px; }
+/* จอโน้ตบุ๊ก: ซ่อนคอลัมน์สแกนดิบ (ชี้เมาส์ที่เวลาเข้า/ออกดูได้) */
+@media (min-width: 1101px) and (max-width: 1480px) { .tbl.att tr > :nth-child(3):not(:only-child) { display: none; } }
+.tbl.att .att-reqs { min-width: 130px; white-space: normal; }
 .att-chip { border: 0; cursor: pointer; font-family: inherit; margin: 1px 4px 1px 0; }
 .att-note { font-size: 11.5px; color: var(--muted); line-height: 1.35; }

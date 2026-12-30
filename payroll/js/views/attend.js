@@ -5,7 +5,8 @@
   const PL = g.PL, U = PL.U, E = PL.Engine, UI = PL.UI, Store = PL.Store;
   PL.Views = PL.Views || {};
   const esc = U.esc;
-  const st = { e: '', dept: '', only: false, days: '' };
+  const st = { e: '', q: '', only: false, days: '', open: new Set(), top: 0, shown: '' };
+  const NO_DEPT = 'ไม่ระบุแผนก';
 
   const OT_HINT = /ไม่มีคำขอ OT/;
   // วันที่ยังมาไม่ถึง (รวมวันนี้ที่ยังไม่เลิกงาน) ยังไม่ถือว่าขาดหรือลืมสแกน
@@ -31,16 +32,17 @@
 
       const everyone = s.employees.filter((e) => byEmp[e.id] && (!PL.Co || PL.Co.empOk(e))).sort((a, b) => String(a.code).localeCompare(String(b.code)));
       if (params.e) {
-        st.e = params.e;
-        st.dept = '';
-        st.only = false;
+        Object.assign(st, { e: params.e, q: '', only: false, shown: '' });
         history.replaceState(null, '', '#/attend');
       }
-      const list = everyone.filter((e) => (!st.dept || e.dept === st.dept) && (!st.only || issues(e.id)));
+      // ลำดับเดียวกับต้นไม้: แผนก แล้วรหัส — ปุ่มคนถัดไปจึงเดินลงตามรายชื่อด้านซ้าย
+      const deptOf = (e) => e.dept || NO_DEPT;
+      const list = everyone.filter((e) => !st.only || issues(e.id)).sort((a, b) => deptOf(a).localeCompare(deptOf(b), 'th'));
       if (!list.some((e) => e.id === st.e)) st.e = list.length ? list[0].id : '';
       const i = list.findIndex((e) => e.id === st.e);
       const emp = list[i];
       const rows = emp ? byEmp[emp.id] : [];
+      if (emp && st.shown !== emp.id) st.open.add(deptOf(emp)); // เปิดแผนกของคนที่เพิ่งเลือก (หุบเองได้)
 
       const x = E.zeroSummary(st.e);
       rows.filter((r) => !upcoming(r, today)).forEach((r) => E.addRow(x, r));
@@ -79,39 +81,75 @@
         const ot = r.ot1 + r.ot15 + r.ot2 + r.ot3;
         const chips = (reqs[r.d] || []).map((q) => `<button class="pill p-${CHIP[q.status]} att-chip" data-act="chip" data-id="${esc(q.id)}" title="${esc(q.id)} · ${q.status === 'PENDING' ? 'รออนุมัติ' : 'อนุมัติแล้ว'}">${esc(chipText(q, ix))}${q.status === 'PENDING' ? ' · รออนุมัติ' : ''}</button>`).join('');
         const miss = (v, side) => (v != null ? U.clock(v) : !soon && r.inc === side ? '<span class="miss">--:--</span>' : '');
+        const scans = r.p.map((t) => U.clock(t)).join(' · ');
         return `<tr class="${r.type !== 'WORK' ? 'row-off' : ''} ${problem(r, today) ? 'att-bad' : ''}">
           <td class="nowrap">${U.fmtDay(r.d)}</td><td>${UI.shiftChip(r.code, ix)}</td>
-          <td class="mono att-scan">${r.p.map((t) => U.clock(t)).join(' · ') || '<span class="muted">–</span>'}</td>
-          <td class="mono">${miss(r.in, 'IN')}</td><td class="mono">${miss(r.out, 'OUT')}</td>
+          <td class="mono att-scan">${scans || '<span class="muted">–</span>'}</td>
+          <td class="mono" title="สแกน: ${scans || '-'}">${miss(r.in, 'IN')}</td><td class="mono" title="สแกน: ${scans || '-'}">${miss(r.out, 'OUT')}</td>
           <td class="r mono">${soon ? '' : r.late || ''}</td><td class="r mono">${soon ? '' : r.early || ''}</td><td class="r mono">${ot ? U.dur(ot) : ''}</td>
           <td>${soon ? '<span class="muted">ยังไม่ถึง</span>' : UI.status(r.st)}</td>
           <td class="att-reqs">${chips}${soon ? '' : r.notes.filter((n) => !/^แก้ไขเวลาตามคำขอ|^มีคำขอรออนุมัติ/.test(n)).map((n) => `<div class="att-note">${esc(n)}</div>`).join('')}</td>
           <td class="r nowrap">${locked ? UI.icon('lock', 14, 'muted') : `<div class="row-actions">${btn('ADJ', r.d, 'เวลา', 'แก้เวลาเข้า-ออก')}${btn('OT', r.d, 'OT', 'คีย์ OT แทน')}${btn('LEAVE', r.d, 'ลา', 'คีย์ลาแทน')}${btn('SHIFT', r.d, 'กะ', 'เปลี่ยนกะวันนี้')}</div>`}</td></tr>`;
       };
 
+      const depts = new Map();
+      list.forEach((e) => (depts.get(deptOf(e)) || depts.set(deptOf(e), []).get(deptOf(e))).push(e));
+      const found = (e) => !st.q || `${e.code} ${e.name} ${U.nick(e.code)}`.toLowerCase().includes(st.q.toLowerCase());
+      const tree = () => [...depts].map(([name, all]) => {
+        const hit = all.filter(found);
+        if (!hit.length) return '';
+        const open = !!st.q || st.open.has(name);
+        return `<div class="att-dept"><button class="att-node" data-act="dept" data-dept="${esc(name)}" aria-expanded="${open}">${UI.icon('chevronRight', 14)}<span>${esc(name)}</span><small>${hit.length}</small></button>
+          ${open ? hit.map((e) => { const n = issues(e.id); return `<button class="att-person ${e.id === st.e ? 'active' : ''}" data-act="pick" data-id="${esc(e.id)}"><small>${esc(e.code)}</small><span>${esc(e.name)}</span>${n ? `<em title="ต้องตรวจ ${n} วัน">${n}</em>` : ''}</button>`; }).join('') : ''}</div>`;
+      }).join('') || '<div class="muted att-none">ไม่พบพนักงาน</div>';
+
       el.innerHTML = `${UI.stepHeader('attend')}
         ${banner}
-        <div class="card" style="padding:12px 16px;margin-bottom:18px"><div class="toolbar" style="margin:0">
-          <select class="input sm" data-f="dept">${UI.deptOptions(st.dept)}</select>
+        <div class="att-layout">
+        <aside class="card att-side">
+          <div class="att-side-head"><b>${UI.icon('users', 16)} รายชื่อพนักงาน</b><small>${list.length} คน</small></div>
+          <input class="input sm" data-q placeholder="ค้นหาชื่อ / รหัส / ชื่อเล่น" value="${esc(st.q)}">
+          <label class="check"><input type="checkbox" data-f="only" ${st.only ? 'checked' : ''}> เฉพาะคนที่ต้องตรวจ</label>
+          <div class="att-tree" data-tree>${tree()}</div>
+        </aside>
+        <div class="att-main">
+        <div class="toolbar">
           <button class="btn sm" data-act="prev" ${i > 0 ? '' : 'disabled'} title="คนก่อนหน้า">${UI.icon('chevronLeft', 16)}</button>
-          <select class="input sm att-emp" data-f="e">${list.map((e) => { const n = issues(e.id); return `<option value="${esc(e.id)}" ${e.id === st.e ? 'selected' : ''}>${esc(e.code)} · ${esc(e.name)}${n ? ` — ต้องตรวจ ${n} วัน` : ''}</option>`; }).join('')}</select>
           <button class="btn sm" data-act="next" ${i >= 0 && i < list.length - 1 ? '' : 'disabled'} title="คนถัดไป">${UI.icon('chevronRight', 16)}</button>
           <span class="muted" style="font-size:12.5px">${list.length ? `${i + 1} / ${list.length} คน` : ''}</span>
-          <label class="check"><input type="checkbox" data-f="only" ${st.only ? 'checked' : ''}> เฉพาะคนที่มีรายการต้องตรวจ</label>
           <span class="spacer"></span>
           ${UI.seg('days', [{ key: '', label: 'ทุกวัน' }, { key: 'check', label: 'เฉพาะวันที่ต้องตรวจ' }], st.days)}
-        </div></div>
+        </div>
         ${!emp ? UI.empty(st.only ? 'ไม่มีพนักงานที่มีรายการต้องตรวจในรอบนี้' : 'ไม่พบพนักงานในรอบนี้') : `${stats}
         <div class="card"><div class="card-head"><h3>${UI.icon('userClock', 18)} ${esc(emp.name)}</h3><span class="spacer"></span><span class="muted" style="font-size:12.5px">${esc(emp.code)} · ${esc(emp.dept)} · ${emp.payType === 'D' ? 'รายวัน' : 'รายเดือน'}${emp.noTime ? ' · ไม่ต้องลงเวลา' : ''} · ${U.fmtDate(R.start)} – ${U.fmtDate(R.end)}</span></div>
           <div class="tbl-wrap"><table class="tbl compact att">
             <thead><tr><th>วันที่</th><th>กะ</th><th>สแกนนิ้ว</th><th>เข้า</th><th>ออก</th><th class="r">สาย</th><th class="r">กลับก่อน</th><th class="r">OT</th><th>สถานะ</th><th>รายการลา / OT / แก้เวลา</th><th class="r">คีย์แทน</th></tr></thead>
             <tbody>${shown.map(tr).join('') || `<tr><td colspan="11" class="muted" style="text-align:center;padding:24px">ไม่มีวันที่ต้องตรวจ</td></tr>`}</tbody>
-          </table></div></div>`}`;
+          </table></div></div>`}
+        </div></div>`;
+
+      // ต้นไม้อยู่ที่เดิมหลังวาดใหม่ · ถ้าเปลี่ยนคน (ปุ่มถัดไป/มาจากบัตรลงเวลา) เลื่อนให้เห็นชื่อที่เลือก
+      const box = el.querySelector('[data-tree]');
+      const moved = st.shown !== st.e;
+      st.shown = st.e;
+      requestAnimationFrame(() => {
+        box.scrollTop = st.top;
+        const on = moved && box.querySelector('.att-person.active');
+        if (on) {
+          const a = on.getBoundingClientRect(), b = box.getBoundingClientRect();
+          if (a.top < b.top || a.bottom > b.bottom) box.scrollTop += a.top - b.top - b.height / 3;
+        }
+        box.addEventListener('scroll', () => (st.top = box.scrollTop));
+      });
+      el.querySelector('[data-q]').addEventListener('input', (ev) => {
+        st.q = ev.target.value.trim();
+        box.innerHTML = tree();
+      });
 
       el.addEventListener('change', (ev) => {
         const f = ev.target.dataset.f;
         if (!f) return;
-        st[f] = f === 'only' ? ev.target.checked : ev.target.value;
+        st[f] = ev.target.checked;
         PL.App.rerender();
       });
       el.addEventListener('click', (ev) => {
@@ -119,6 +157,13 @@
         if (!b) return;
         if (b.dataset.v != null && b.closest('[data-seg="days"]')) return (st.days = b.dataset.v), PL.App.rerender();
         const act = b.dataset.act, d = b.dataset.d;
+        if (act === 'dept') {
+          const name = b.dataset.dept;
+          if (st.open.has(name)) st.open.delete(name);
+          else st.open.add(name);
+          return (box.innerHTML = tree());
+        }
+        if (act === 'pick') return (st.e = b.dataset.id), PL.App.rerender();
         if (act === 'prev' || act === 'next') return (st.e = list[i + (act === 'next' ? 1 : -1)].id), PL.App.rerender();
         if (act === 'sync') return this.sync();
         if (act === 'chip') return this.open(s.requests.find((r) => r.id === b.dataset.id), locked);
