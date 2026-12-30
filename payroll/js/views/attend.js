@@ -7,6 +7,8 @@
   const esc = U.esc;
   const st = { e: '', q: '', only: false, days: '', open: new Set(), top: 0, shown: '' };
   const NO_DEPT = 'ไม่ระบุแผนก';
+  const SIDE_KEY = 'pl_att_side'; // '0' = ซ่อนรายชื่อไว้ (จำในเครื่องนี้)
+  const sideShown = () => { try { return localStorage.getItem(SIDE_KEY) !== '0'; } catch (e) { return true; } };
 
   const OT_HINT = /ไม่มีคำขอ OT/;
   // วันที่ยังมาไม่ถึง (รวมวันนี้ที่ยังไม่เลิกงาน) ยังไม่ถือว่าขาดหรือลืมสแกน
@@ -105,7 +107,7 @@
 
       el.innerHTML = `${UI.stepHeader('attend', emp ? `<a class="btn" href="#/report?r=person&e=${encodeURIComponent(emp.id)}">${UI.icon('chart', 16)} รายงาน</a>` : '')}
         ${banner}
-        <div class="att-layout">
+        <div class="att-layout ${sideShown() ? '' : 'no-side'}">
         <aside class="card att-side">
           <div class="att-side-head"><b>${UI.icon('users', 16)} รายชื่อพนักงาน</b><small>${list.length} คน</small></div>
           <input class="input sm" data-q placeholder="ค้นหาชื่อ / รหัส / ชื่อเล่น" value="${esc(st.q)}">
@@ -114,6 +116,7 @@
         </aside>
         <div class="att-main">
         <div class="toolbar">
+          <button class="btn sm" data-act="side" aria-pressed="${sideShown()}">${UI.icon('users', 15)} ${sideShown() ? 'ซ่อนรายชื่อ' : 'แสดงรายชื่อ'}</button>
           <button class="btn sm" data-act="prev" ${i > 0 ? '' : 'disabled'} title="คนก่อนหน้า">${UI.icon('chevronLeft', 16)}</button>
           <button class="btn sm" data-act="next" ${i >= 0 && i < list.length - 1 ? '' : 'disabled'} title="คนถัดไป">${UI.icon('chevronRight', 16)}</button>
           <span class="muted" style="font-size:12.5px">${list.length ? `${i + 1} / ${list.length} คน` : ''}</span>
@@ -162,6 +165,10 @@
           if (st.open.has(name)) st.open.delete(name);
           else st.open.add(name);
           return (box.innerHTML = tree());
+        }
+        if (act === 'side') {
+          try { localStorage.setItem(SIDE_KEY, sideShown() ? '0' : '1'); } catch (e) { /* โหมดส่วนตัว: ซ่อน/แสดงไม่ได้ ใช้แบบแสดง */ }
+          return PL.App.rerender();
         }
         if (act === 'pick') return (st.e = b.dataset.id), PL.App.rerender();
         if (act === 'prev' || act === 'next') return (st.e = list[i + (act === 'next' ? 1 : -1)].id), PL.App.rerender();
