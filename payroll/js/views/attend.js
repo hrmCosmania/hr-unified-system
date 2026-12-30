@@ -109,14 +109,14 @@
         ${banner}
         <div class="att-layout ${sideShown() ? '' : 'no-side'}">
         <aside class="card att-side">
-          <div class="att-side-head"><b>${UI.icon('users', 16)} รายชื่อพนักงาน</b><small>${list.length} คน</small></div>
+          <button class="att-rail" data-act="side" title="เปิดรายชื่อพนักงาน">${UI.icon('chevronRight', 16)}<span>รายชื่อพนักงาน</span></button>
+          <div class="att-side-head"><b>${UI.icon('users', 16)} รายชื่อพนักงาน</b><small>${list.length} คน</small><button class="btn xs icon" data-act="side" title="หุบรายชื่อไปทางซ้าย">${UI.icon('chevronLeft', 14)}</button></div>
           <input class="input sm" data-q placeholder="ค้นหาชื่อ / รหัส / ชื่อเล่น" value="${esc(st.q)}">
           <label class="check"><input type="checkbox" data-f="only" ${st.only ? 'checked' : ''}> เฉพาะคนที่ต้องตรวจ</label>
           <div class="att-tree" data-tree>${tree()}</div>
         </aside>
         <div class="att-main">
         <div class="toolbar">
-          <button class="btn sm" data-act="side" aria-pressed="${sideShown()}">${UI.icon('users', 15)} ${sideShown() ? 'ซ่อนรายชื่อ' : 'แสดงรายชื่อ'}</button>
           <button class="btn sm" data-act="prev" ${i > 0 ? '' : 'disabled'} title="คนก่อนหน้า">${UI.icon('chevronLeft', 16)}</button>
           <button class="btn sm" data-act="next" ${i >= 0 && i < list.length - 1 ? '' : 'disabled'} title="คนถัดไป">${UI.icon('chevronRight', 16)}</button>
           <span class="muted" style="font-size:12.5px">${list.length ? `${i + 1} / ${list.length} คน` : ''}</span>
@@ -167,8 +167,11 @@
           return (box.innerHTML = tree());
         }
         if (act === 'side') {
-          try { localStorage.setItem(SIDE_KEY, sideShown() ? '0' : '1'); } catch (e) { /* โหมดส่วนตัว: ซ่อน/แสดงไม่ได้ ใช้แบบแสดง */ }
-          return PL.App.rerender();
+          // สลับคลาสในที่ (ไม่วาดใหม่) แผงจึงเลื่อนหุบ/กางให้เห็น
+          const shut = el.querySelector('.att-layout').classList.toggle('no-side');
+          try { localStorage.setItem(SIDE_KEY, shut ? '0' : '1'); } catch (e) { /* โหมดส่วนตัว: ไม่จำค่า */ }
+          if (!shut) box.scrollTop = st.top;
+          return;
         }
         if (act === 'pick') return (st.e = b.dataset.id), PL.App.rerender();
         if (act === 'prev' || act === 'next') return (st.e = list[i + (act === 'next' ? 1 : -1)].id), PL.App.rerender();
