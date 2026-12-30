@@ -11,6 +11,8 @@
 (function (g) {
   'use strict';
   var MM = 96 / 25.4, SIDE = 5, BOTTOM = 9;
+  // เอกสารหัวบริษัทเว้นขอบ 10 มม. ให้ดูเป็นเอกสาร · ตารางของแอพอื่นคงขอบแคบ
+  function edges(spec) { return spec.brand ? { side: 10, bottom: 12 } : { side: SIDE, bottom: BOTTOM }; }
   var KINDS = [['print', 'พิมพ์'], ['pdf', 'PDF'], ['xlsx', 'Excel'], ['csv', 'CSV']];
   function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function p2(n) { return String(n).padStart(2, '0'); }
@@ -72,8 +74,8 @@
       + '<div class="bi">' + (b.info || []).concat([['พิมพ์เมื่อ', now()]]).map(function (x) { return box(x); }).join('') + '</div>'
       + (stats.length || b.highlight ? '<div class="bk">' + stats.map(function (x) { return box(x); }).join('') + (b.highlight ? box(b.highlight, 'hi') : '') + '</div>' : '');
   }
-  function pageCss(land) {
-    return '@page{size:A4 ' + (land ? 'landscape' : 'portrait') + ';margin:' + SIDE + 'mm ' + SIDE + 'mm ' + BOTTOM + 'mm;@bottom-right{content:"หน้า " counter(page) " / " counter(pages);font:8pt Sarabun,Tahoma,sans-serif;color:#555;vertical-align:top;padding-top:1mm}}';
+  function pageCss(land, m) {
+    return '@page{size:A4 ' + (land ? 'landscape' : 'portrait') + ';margin:' + m.side + 'mm ' + m.side + 'mm ' + m.bottom + 'mm;@bottom-right{content:"หน้า " counter(page) " / " counter(pages);font:8pt Sarabun,Tahoma,sans-serif;color:#555;vertical-align:top;padding-top:1mm}}';
   }
   // ตารางกว้างมาก: ตัดคอลัมน์ที่ว่างหรือเป็น 0 ทุกแถวออกจากหน้ากระดาษ (Excel/CSV ยังครบ)
   function trim(list, cut) {
@@ -103,10 +105,10 @@
     return spec.brand ? '<div class="br">' + out + '</div>' : out;
   }
   // หาแนวกระดาษและขนาดตัวอักษรที่ตารางไม่ล้นหน้า
-  function fit(doc, orient) {
+  function fit(doc, orient, side) {
     var b = doc.body, tables = [].slice.call(doc.querySelectorAll('table'));
     function ok(land, px, wrap) {
-      b.style.width = Math.floor((land ? 297 : 210) * MM - 2 * SIDE * MM) + 'px';
+      b.style.width = Math.floor((land ? 297 : 210) * MM - 2 * side * MM) + 'px';
       b.className = wrap ? 'wrap' : '';
       tables.forEach(function (t) { t.style.fontSize = px + 'px'; });
       return tables.every(function (t) { return t.offsetWidth <= b.clientWidth + 1; });
@@ -132,9 +134,9 @@
     var loaded = new Promise(function (r) { if (d.readyState === 'complete') r(); else w.addEventListener('load', r); })
       .then(function () { return Promise.all(['400', '600', '700'].map(function (x) { return d.fonts.load(x + ' 11px Sarabun', 'ก'); }).concat([].map.call(d.images, function (i) { return i.decode().catch(function () {}); }))); }).catch(function () {});
     return Promise.race([loaded, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
-      var res = fit(d, spec.orient), st = d.createElement('style');
-      if (res.px < 9) { d.body.innerHTML = html(spec, true); res = fit(d, spec.orient); }
-      st.textContent = pageCss(res.land); d.head.appendChild(st);
+      var m = edges(spec), res = fit(d, spec.orient, m.side), st = d.createElement('style');
+      if (res.px < 9) { d.body.innerHTML = html(spec, true); res = fit(d, spec.orient, m.side); }
+      st.textContent = pageCss(res.land, m); d.head.appendChild(st);
       var prev = document.title, done = false;
       function back() { if (!done) { done = true; document.title = prev; } }
       document.title = name; // เบราว์เซอร์ใช้ชื่อนี้เป็นชื่อไฟล์ PDF
@@ -217,7 +219,7 @@
       head: head,
       xml: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="' + head + '" topLeftCell="A' + (head + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'
         + w.map(function (x, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + x + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + out.join('') + '</sheetData>' + (s.rows.length ? '<autoFilter ref="A' + head + ':' + lc + last + '"/>' : '')
-        + '<pageMargins left="0.2" right="0.2" top="0.2" bottom="0.36" header="0.1" footer="0.18"/><pageSetup paperSize="9" orientation="' + (land ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;R&amp;8หน้า &amp;P / &amp;N</oddFooter></headerFooter>' + (pics ? '<drawing r:id="rId1"/>' : '') + '</worksheet>',
+        + (b ? '<pageMargins left="0.4" right="0.4" top="0.4" bottom="0.55" header="0.2" footer="0.25"/>' : '<pageMargins left="0.2" right="0.2" top="0.2" bottom="0.36" header="0.1" footer="0.18"/>') + '<pageSetup paperSize="9" orientation="' + (land ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;R&amp;8หน้า &amp;P / &amp;N</oddFooter></headerFooter>' + (pics ? '<drawing r:id="rId1"/>' : '') + '</worksheet>',
     };
   }
   // โลโก้บนหัวชีต: ทุกชีตใช้ภาพชุดเดียวกัน วางเรียงกันที่แถวแรก สูง 44px ตามสัดส่วนจริงของ PNG
