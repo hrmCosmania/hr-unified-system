@@ -25,7 +25,7 @@
     { key: 'payitems', th: 'รายการเงินได้ / เงินหัก', en: 'Earnings & Deductions', icon: 'list', desc: 'โบนัส ค่าคอมมิชชั่น เบี้ยเลี้ยง เงินหัก ของงวดนี้ — คีย์ทีละคนหรือนำเข้าจาก Excel' },
     { key: 'payroll', th: 'คำนวณเงินเดือน', en: 'Payroll Run', icon: 'banknote', desc: 'คำนวณเงินได้ เงินหัก ภาษี ประกันสังคม แล้วอนุมัติปิดงวด' },
     { key: 'payslip', th: 'สลิปเงินเดือน', en: 'Payslips', icon: 'receipt', desc: 'ดูและพิมพ์สลิปเงินเดือนรายคนหรือทั้งหมด' },
-    { key: 'payreports', th: 'รายงานเงินเดือน', en: 'Payroll Reports', icon: 'file', desc: 'ประกันสังคม ภ.ง.ด.1 ไฟล์โอนเงิน สรุปตามแผนก และสรุปรายปี' },
+    { key: 'payreports', th: 'รายงานเงินเดือน', en: 'Payroll Reports', icon: 'file', desc: 'Payroll Register รายได้ รายการหัก สุทธิ เปรียบเทียบ ต้นทุน ประกันสังคม ภาษี กยศ. และไฟล์โอนเงิน' },
     { key: 'paysetup', th: 'ตั้งค่าเงินเดือน', en: 'Payroll Setup', icon: 'wallet', desc: 'ข้อมูลเงินเดือนพนักงาน รายการเงินได้/เงินหัก อัตราภาษีและประกันสังคม' },
   ];
   const NAV2 = [

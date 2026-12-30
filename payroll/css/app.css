@@ -817,3 +817,14 @@ body.embedded .sidebar, body.embedded .hamburger { display: none !important; }
   .ar-item { width: auto; }
   .ar-all { margin-top: 0; }
 }
+
+/* รายงานเงินเดือน: เมนูแบ่งกลุ่ม + ตารางสรุปเหนือรายการ */
+.rp-menu { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin-bottom: 14px; }
+.rp-row { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: start; }
+.rp-row > span { padding-top: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.rp-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-row button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.rp-row button:hover { border-color: var(--brand); color: var(--brand-700); }
+.rp-row button.active { background: var(--brand-600); border-color: var(--brand-600); color: #fff; font-weight: 600; }
+.rp-sum { max-width: 720px; margin-bottom: 14px; }
+@media (max-width: 760px) { .rp-row { grid-template-columns: minmax(0, 1fr); } .rp-row > span { padding-top: 0; } }

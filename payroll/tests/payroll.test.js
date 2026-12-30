@@ -1,7 +1,7 @@
 /* ทดสอบเอนจินเงินเดือน: node tests/payroll.test.js */
 const path = require('path');
 const assert = require('assert');
-['util', 'engine', 'payroll', 'memo', 'seed', 'insight'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['util', 'engine', 'payroll', 'memo', 'seed', 'insight', 'payrep'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const { U, Engine: E, Payroll: Pay, Seed } = globalThis.PL;
 
 let pass = 0;
@@ -915,4 +915,50 @@ t('Dashboard: ยอดรวมตรงกับทะเบียน ส่�
   const over = globalThis.PL.Insight.otOverLimit(week.concat(day('2026-10-11', 1), day('2026-10-12', 600)), ids);
   assert.deepStrictEqual([over.length, over[0].weeks, over[0].max, over[0].from], [1, 1, 2161, '2026-10-05']);
 });
+console.log('รายงานเงินเดือน (payrep)');
+{
+  const s = Seed.base();
+  Pay.ensure(s);
+  s.pay.settings.taxWithhold = true;
+  const row = (id, salary, stu) => {
+    const emp = { id, code: id, name: id, dept: 'X', payType: 'M', salary, shift: 'D', active: true, pay: Object.assign(Pay.profile(), { pvd: 3 }) };
+    s.employees.push(emp);
+    Pay.ensure(s);
+    const tp = { emp, x: { sched: 22, present: 22, absent: 1, lateCnt: 0, lateMin: 0, earlyCnt: 0, earlyMin: 0, inc: 0, leave: {}, leaveDays: 0, ot: 0, ot1: 0, ot15: 0, ot2: 0, ot3: 0 }, base: salary, perDay: salary / 30, hourly: salary / 240, payDays: 30, dAbsent: salary / 30, dUnpaid: 0, dLate: 0, dEarly: 0, unpaid: 0 };
+    const inputs = stu ? [{ id: 'I1', e: id, code: 'STU', amount: stu }] : [];
+    return Pay.calcEmployee(s, '2026-10', tp, inputs, Pay.itemMap(s));
+  };
+  const mk = (rows, pk) => ({ pk, rows, totals: Pay.totals(rows), payDate: pk + '-31' });
+  const a = row('E1', 30000, 1200), b = row('E2', 18000), run = mk([a, b], '2026-10');
+  const R = globalThis.PL.PayRep;
+  t('net pay steps reconcile to net, row by row', () => {
+    for (const r of R.netpay(s, run).rows) assert.strictEqual(U.r2(r.gross - r.timeDed - r.sso - r.pvd - r.tax - r.loan - r.other), r.net);
+  });
+  t('STU keyed in the period (no loan schedule) is in the กยศ. report', () => {
+    const rows = R.stu(s, run).rows;
+    assert.deepStrictEqual(rows.map((x) => [x.code, x.amount, x.source]), [['E1', 1200, 'คีย์ในงวด']]);
+  });
+  t('itemised columns add up to the run totals', () => {
+    const d = R.itemised(s, run, 'ded');
+    assert.strictEqual(d.summary(d.rows).total.amount, run.totals.totalDed);
+    const e = R.itemised(s, run, 'earn');
+    assert.strictEqual(e.summary(e.rows).total.amount, run.totals.gross);
+  });
+  t('compare flags who joined, who left and why the amount moved', () => {
+    const c = row('E3', 20000), less = JSON.parse(JSON.stringify(a));
+    less.earn[0].amount -= 1000; less.gross -= 1000; less.net -= 1000;
+    const out = R.compare(s, mk([a, c], '2026-10'), mk([less, b], '2026-09'));
+    const by = Object.fromEntries(out.rows.map((r) => [r.code, r]));
+    assert.deepStrictEqual([by.E1.status, by.E2.status, by.E3.status], ['ยอดเปลี่ยน', 'ไม่มีในงวดนี้', 'เพิ่มในงวดนี้']);
+    assert.strictEqual(by.E1.dNet, 1000);
+    assert.match(by.E1.why, /\+1,000\.00/);
+  });
+  t('cost by company and cost center equals Pay.totals', () => {
+    s.pay.settings.costCenters = { 'CMN|X': 'CC-1' };
+    const out = R.cost(s, run, (r) => (r.e === 'E1' ? 'CMN' : 'CIL'));
+    assert.deepStrictEqual(out.rows.map((r) => [r.company, r.cc, r.n]), [['CIL', '', 1], ['CMN', 'CC-1', 1]]);
+    assert.strictEqual(out.summary(out.rows).total.amount, run.totals.cost);
+  });
+}
+
 console.log(`\n${pass} passed`);
