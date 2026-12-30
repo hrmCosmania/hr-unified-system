@@ -403,4 +403,18 @@ t('แม่แบบรายสัปดาห์: codeOn / setCode / ตร�
 });
 const size = JSON.stringify(demo).length;
 console.log(`     state size ${(size / 1024).toFixed(0)} KB, seed ${ms} ms`);
+console.log('ตรวจเวลารายคน (liveCalc)');
+t('ตรงกับคำนวณทั้งรอบ ไม่เขียนข้อมูล และเห็นคำขอที่เพิ่งคีย์ทันที', () => {
+  const { s } = mini(); // คำนวณไว้แล้ว 1 ครั้ง
+  const before = JSON.stringify(s);
+  const live = E.liveCalc(s, '2026-10');
+  assert.strictEqual(JSON.stringify(s), before);
+  assert.deepStrictEqual(live.map(({ p, ...r }) => r), s.periods['2026-10'].calc);
+  assert.ok(live.find((r) => r.e === 'E1' && r.d === '2026-10-01').p.length >= 2); // มีสแกนดิบให้ดูในแต่ละวัน
+  s.requests.push({ id: 'AJ-9', kind: 'ADJ', e: 'E1', date: '2026-10-03', adjOut: '2026-10-03 17:00', status: 'APPROVED' });
+  const day = E.liveCalc(s, '2026-10').find((r) => r.e === 'E1' && r.d === '2026-10-03');
+  assert.strictEqual(day.inc, '');
+  assert.strictEqual(U.clock(day.out), '17:00');
+});
+
 console.log(`\n${pass} passed`);

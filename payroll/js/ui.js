@@ -359,9 +359,13 @@
         sub: `${esc(emp.code)} · ${esc(emp.dept)} · ${esc(emp.position || '')} · ${emp.payType === 'D' ? 'รายวัน' : 'รายเดือน'} · รอบ ${U.fmtPeriod(pk)}`,
         size: 'xl',
         body,
-        footer: `<button class="btn" data-print>${UI.icon('printer', 16)} พิมพ์</button><button class="btn primary" data-close>ปิด</button>`,
+        footer: `<button class="btn" data-print>${UI.icon('printer', 16)} พิมพ์</button><button class="btn" data-attend>${UI.icon('edit', 16)} ตรวจ / แก้ไขรายวัน</button><button class="btn primary" data-close>ปิด</button>`,
       });
       m.el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-attend]')) {
+          m.close();
+          PL.App.go('attend', { e: empId, pk });
+        }
         const f = e.target.closest('[data-fix]');
         if (f) {
           m.close();

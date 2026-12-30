@@ -9,6 +9,7 @@
     { key: 'dashboard', th: 'หน้าหลัก', en: 'Dashboard', icon: 'home' },
     { key: 'employees', th: 'ฐานข้อมูลพนักงาน', en: 'Employee Database', icon: 'users', desc: 'รายชื่อพนักงานชุดเดียวกับระบบ HR — ตรวจให้ครบก่อนเริ่มบันทึกเวลา และกำหนดเลขบัตรตอกบัตร กะ รูปแบบวันทำงาน' },
     { key: 'roster', pay: true, th: 'รายชื่อรอบจ่าย', en: 'Pay Run Employees', icon: 'userClock', desc: 'พนักงานที่อยู่ในรอบคำนวณเงินเดือน — ดึงคนที่ลาออกแล้วแต่ยังมีเงินค้างกลับเข้ามาได้' },
+    { key: 'attend', th: 'ตรวจเวลารายคน', en: 'Attendance Check', icon: 'userClock', desc: 'ดูเวลาเข้า-ออกรายวันของพนักงานทีละคน แก้เวลา คีย์ OT และคีย์ลาแทนได้ในหน้าเดียว' },
     { key: 'import', step: 1, th: 'ดึงบันทึกเวลา', en: 'Time Data Import', icon: 'import', short: 'ดึงบันทึกเวลา', desc: 'นำเข้าข้อมูลการสแกนนิ้ว/บัตรจากเครื่องบันทึกเวลา' },
     { key: 'schedule', step: 2, th: 'ประกาศกะ', en: 'Shift Schedule', icon: 'calendarGrid', short: 'ประกาศกะ', desc: 'จัดตารางกะของพนักงานแต่ละวัน แล้วประกาศให้มีผล' },
     { key: 'mapping', step: 3, th: 'โอนบันทึกเวลาเทียบกะ', en: 'Time Mapping', icon: 'refresh', short: 'โอนบันทึกเวลา<br>เทียบกะ', desc: 'จับคู่เวลาสแกนกับกะของแต่ละวัน เพื่อหาเวลาเข้า-ออกจริง' },

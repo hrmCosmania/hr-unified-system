@@ -610,7 +610,7 @@
   E.holidayOtRate = (S, emp, pk) => (+S.holidayOtRate === 1 && emp.payType !== 'D' && !!S.holidayOtFrom && pk >= S.holidayOtFrom ? 1 : 3);
 
   /* ---------------- ขั้นตอนที่ 5: คำนวณบันทึกเวลา ---------------- */
-  E.runCalc = (s, pk, only) => {
+  E.runCalc = (s, pk, only, mapping) => {
     const S = s.settings, ix = E.idx(s), P = E.P(s, pk);
     const RI = E.reqIndex(s);
     const block = Math.max(1, +S.otRoundBlock || 1);
@@ -619,7 +619,7 @@
       return m >= (+S.otMinMinutes || 0) ? m : 0;
     };
     const rows = [];
-    for (const m of P.mapping || []) {
+    for (const m of mapping || P.mapping || []) {
       if (only && !only.has(m.e)) continue;
       const emp = ix.emps[m.e];
       if (!emp) continue;
@@ -774,6 +774,13 @@
     }
     return rows;
   };
+  // ผลคำนวณสด (ไม่บันทึกอะไร): สแกน + กะ + คำขอ ณ ตอนนี้ — หน้า "ตรวจเวลารายคน" ใช้ จึงไม่ต้องกดโอน/คำนวณก่อนดู
+  // แต่ละแถวมี p = เวลาสแกนดิบของวันนั้น (นาทีสัมบูรณ์)
+  E.liveCalc = (s, pk) => {
+    const map = E.runMapping(s, pk).rows;
+    const scans = new Map(map.map((m) => [m.e + '|' + m.d, m.p]));
+    return E.runCalc(s, pk, null, map).map((r) => Object.assign(r, { p: scans.get(r.e + '|' + r.d) || [] }));
+  };
   E.mapStale = (s, pk) => {
     const P = E.P(s, pk), st = P.stamps;
     return !P.mappedSeq || P.mappedSeq < Math.max(st.punches || 0, st.roster || 0, st.config || 0);
@@ -819,6 +826,40 @@
     inc: 0, leave: {}, leaveDays: 0, ot1: 0, ot15: 0, ot2: 0, ot3: 0, ot: 0, work: 0, holidays: 0, holWork: 0, noShift: 0,
   });
   E.zeroSummary = zero;
+  // รวมแถวผลคำนวณ 1 วันเข้าสรุปของพนักงาน (กติกาเดียวทั้งระบบ) · คืน true = นับว่ามาทำงาน
+  E.addRow = (x, r) => {
+    if (r.type === 'WORK') x.sched++;
+    if (r.type === 'HOLIDAY') x.holidays++;
+    const attended = r.type === 'WORK' && (r.in != null || r.out != null || !!r.nt) && r.leave < 1;
+    if (attended) {
+      x.attended++;
+      x.present += 1 - r.leave - r.absent;
+      if (!r.inc) x.complete++;
+    }
+    x.absent += r.absent;
+    if (r.late) {
+      x.lateCnt++;
+      x.lateMin += r.late;
+    }
+    if (r.early) {
+      x.earlyCnt++;
+      x.earlyMin += r.early;
+    }
+    if (r.inc) x.inc++;
+    if (r.leave) {
+      for (const [lt, v] of E.leaveParts(r)) x.leave[lt] = (x.leave[lt] || 0) + v;
+      x.leaveDays += r.leave;
+    }
+    x.ot1 += r.ot1;
+    x.ot15 += r.ot15;
+    x.ot2 += r.ot2;
+    x.ot3 += r.ot3;
+    x.ot += r.ot1 + r.ot15 + r.ot2 + r.ot3;
+    x.work += r.work;
+    if (r.st === 'HOLIDAY_WORK') x.holWork++;
+    if (r.st === 'NO_SHIFT') x.noShift++;
+    return attended;
+  };
   E.summary = (s, pk) => {
     const P = s.periods[pk];
     if (!P || !P.calc) return null;
@@ -829,48 +870,16 @@
     for (const r of P.calc) {
       const x = emps[r.e] || (emps[r.e] = zero(r.e));
       const dd = daily[r.d] || (daily[r.d] = { sched: 0, attended: 0, complete: 0, late: 0, absent: 0, ot: 0, leave: 0 });
-      if (r.type === 'WORK') {
-        x.sched++;
-        dd.sched++;
-      }
-      if (r.type === 'HOLIDAY') x.holidays++;
-      const attended = r.type === 'WORK' && (r.in != null || r.out != null || r.nt) && r.leave < 1;
+      const attended = E.addRow(x, r);
+      if (r.type === 'WORK') dd.sched++;
       if (attended) {
-        x.attended++;
-        x.present += 1 - r.leave - r.absent;
         dd.attended++;
-        if (!r.inc) {
-          x.complete++;
-          dd.complete++;
-        }
+        if (!r.inc) dd.complete++;
       }
-      x.absent += r.absent;
       dd.absent += r.absent;
-      if (r.late) {
-        x.lateCnt++;
-        x.lateMin += r.late;
-        dd.late++;
-      }
-      if (r.early) {
-        x.earlyCnt++;
-        x.earlyMin += r.early;
-      }
-      if (r.inc) x.inc++;
-      if (r.leave) {
-        for (const [lt, v] of E.leaveParts(r)) x.leave[lt] = (x.leave[lt] || 0) + v;
-        x.leaveDays += r.leave;
-        dd.leave += r.leave;
-      }
-      x.ot1 += r.ot1;
-      x.ot15 += r.ot15;
-      x.ot2 += r.ot2;
-      x.ot3 += r.ot3;
-      const ot = r.ot1 + r.ot15 + r.ot2 + r.ot3;
-      x.ot += ot;
-      dd.ot += ot;
-      x.work += r.work;
-      if (r.st === 'HOLIDAY_WORK') x.holWork++;
-      if (r.st === 'NO_SHIFT') x.noShift++;
+      if (r.late) dd.late++;
+      dd.leave += r.leave;
+      dd.ot += r.ot1 + r.ot15 + r.ot2 + r.ot3;
     }
     const T = zero('ALL');
     let lateEmp = 0, absentEmp = 0, lateOrAbsentEmp = 0, incEmp = 0;

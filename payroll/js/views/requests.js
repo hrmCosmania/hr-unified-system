@@ -64,9 +64,12 @@
         const d = $('date').value;
         return emp && d ? { emp, d, di: E.dayInfo(s, ix, emp, d) } : null;
       };
+      const live = {};
       const mapRow = (eid, d) => {
-        const P = s.periods[E.periodOf(s, d)];
-        return P && P.mapping ? P.mapping.find((r) => r.e === eid && r.d === d) : null;
+        const pk = E.periodOf(s, d);
+        const P = s.periods[pk];
+        const rows = P && P.mapping && (P.locked || !E.mapStale(s, pk)) ? P.mapping : live[pk] || (live[pk] = E.runMapping(s, pk).rows);
+        return rows.find((r) => r.e === eid && r.d === d);
       };
       const resolveT = (d, t, sh, ref) => {
         // หาวันของเวลา t ตามกะ (กะข้ามเที่ยงคืน หรือเวลาออกน้อยกว่าเวลาเข้า → วันถัดไป)
@@ -182,7 +185,7 @@
         Store.touch('requests', oldDates.concat(newDates));
         Store.commit(existing ? 'แก้ไขคำขอ' : 'สร้างคำขอ', `${r.id} ${(ix.emps[r.e] || {}).code} ${r.date}`);
         m.close();
-        UI.toast(`${existing ? 'บันทึก' : 'สร้าง'}${E.KIND[kind]} ${r.id} แล้ว${r.status === 'APPROVED' && !existing ? ' (อนุมัติแล้ว)' : ''} — อย่าลืมคำนวณบันทึกเวลาใหม่`, 'ok', 4500);
+        UI.toast(`${existing ? 'บันทึก' : 'สร้าง'}${E.KIND[kind]} ${r.id} แล้ว${r.status === 'APPROVED' && !existing ? ' (อนุมัติแล้ว)' : ''}${pre.quiet ? '' : ' — อย่าลืมคำนวณบันทึกเวลาใหม่'}`, 'ok', 4500);
         if (onDone) onDone(r);
         else PL.App.rerender();
       });
@@ -301,15 +304,7 @@
           if (a === 'reject') this.decide([r], 'REJECTED');
           if (a === 'revert') this.decide([r], 'PENDING');
           if (a === 'edit') Forms.request(r.kind, {}, r);
-          if (a === 'del') {
-            if (!Store.guard(E.reqDates(r))) return;
-            if (!(await UI.confirm(`ลบ${E.KIND[r.kind]} <b>${esc(r.id)}</b>?`, { danger: true, ok: 'ลบ' }))) return;
-            if (r.applied) { E.revertShift(Store.s, r); Store.touch('roster', E.reqDates(r)); }
-            Store.s.requests = Store.s.requests.filter((x) => x !== r);
-            Store.touch('requests', E.reqDates(r));
-            Store.commit('ลบคำขอ', r.id);
-            PL.App.rerender();
-          }
+          if (a === 'del' && (await this.remove(r))) PL.App.rerender();
         },
       });
       el.querySelector('[data-tbl]').appendChild(t.el);
@@ -367,6 +362,15 @@
       }));
       box.className = '';
       box.innerHTML = urls.map((u) => (u ? `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="รูปแนบ" style="max-width:100%;border-radius:10px;margin-bottom:10px"></a>` : '<div class="muted">เปิดรูปไม่ได้ (ไม่มีสิทธิ์หรือไฟล์ถูกลบ)</div>')).join('');
+    },
+    async remove(r) {
+      if (!Store.guard(E.reqDates(r))) return false;
+      if (!(await UI.confirm(`ลบ${E.KIND[r.kind]} <b>${esc(r.id)}</b>?`, { danger: true, ok: 'ลบ' }))) return false;
+      if (r.applied) { E.revertShift(Store.s, r); Store.touch('roster', E.reqDates(r)); }
+      Store.s.requests = Store.s.requests.filter((x) => x !== r);
+      Store.touch('requests', E.reqDates(r));
+      Store.commit('ลบคำขอ', r.id);
+      return true;
     },
     decide(list, status) {
       if (!list.length) return;
