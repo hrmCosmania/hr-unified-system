@@ -1006,4 +1006,9 @@ console.log('ตัวส่งออกเอกสารหัวบริษ�
   });
 }
 
+console.log('ชื่อธนาคาร');
+t('bank short codes become the Thai name; anything else is kept', () => {
+  assert.deepStrictEqual(['SCB', ' scb ', 'ไทยพาณิชย์', 'KBANK', 'ธนาคารอื่น', null].map(Pay.bankName), ['ไทยพาณิชย์', 'ไทยพาณิชย์', 'ไทยพาณิชย์', 'กสิกรไทย', 'ธนาคารอื่น', '']);
+});
+
 console.log(`\n${pass} passed`);

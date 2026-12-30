@@ -304,7 +304,7 @@
         emp.pay = Object.assign(p, {
           loans, sso: f.sso, dilig: f.dilig, pvd: Math.min(15, +f.pvd || 0), taxId, spouse: f.spouse,
           children: +f.children || 0, parents: Math.min(4, +f.parents || 0), life: +f.life || 0, health: +f.health || 0, otherDed: +f.otherDed || 0,
-          bank: f.bank, acct: f.acct, address: (f.address || '').trim(),
+          bank: Pay.bankName(f.bank), acct: f.acct, address: (f.address || '').trim(),
           prevYear: +f.prevYear ? String(+f.prevYear) : '', prevIncome: +f.prevIncome || 0, prevTax: +f.prevTax || 0, prevSso: +f.prevSso || 0, prevPvd: +f.prevPvd || 0,
         });
         if (typeChanged || (first && salaryChanged)) {

@@ -85,7 +85,7 @@
           if (type === 'D' && v > 5000) bad(`รายวันแต่อัตรา ${v} บาท — ตรวจว่าเป็นรายเดือนหรือไม่ (ยังนำเข้าให้)`);
         }
       }
-      if (rec.bank != null && text(rec.bank) !== (p.bank || '')) { set.bank = text(rec.bank); add('ธนาคาร', p.bank || '', set.bank); }
+      if (rec.bank != null && Pay.bankName(text(rec.bank)) !== (p.bank || '')) { set.bank = Pay.bankName(text(rec.bank)); add('ธนาคาร', p.bank || '', set.bank); }
       if (rec.acct != null) {
         const v = text(rec.acct), d = digits(v);
         // ช่องที่ Excel เก็บเป็นตัวเลขจะตัดเลข 0 ข้างหน้าทิ้ง

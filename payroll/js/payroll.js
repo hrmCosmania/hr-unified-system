@@ -64,6 +64,10 @@
 
   const Pay = (PL.Payroll = { ITEMS, DEFAULTS, BANKS, STATUS });
 
+  // ชื่อย่อธนาคารจากไฟล์นำเข้า/ระบบอื่น → ชื่อไทยชุดเดียวกับ BANKS (ชื่อที่ไม่รู้จักคงไว้ตามเดิม)
+  const BANK_ALIAS = { SCB: 'ไทยพาณิชย์', KBANK: 'กสิกรไทย', BBL: 'กรุงเทพ', KTB: 'กรุงไทย', BAY: 'กรุงศรีอยุธยา', TTB: 'ทหารไทยธนชาต', TMB: 'ทหารไทยธนชาต', GSB: 'ออมสิน' };
+  Pay.bankName = (v) => { const t = String(v == null ? '' : v).trim(); return BANK_ALIAS[t.toUpperCase()] || t; };
+
   /* ---------------- state ---------------- */
   // extra[pk] = คนที่ดึงกลับเข้ารอบจ่าย (ลาออก/ปิดใช้งานก่อนเริ่มงวด แต่ยังมีเงินค้างจ่าย)
   Pay.base = () => ({ settings: JSON.parse(JSON.stringify(DEFAULTS)), items: ITEMS.map((x) => ({ ...x })), runs: {}, inputs: {}, extra: {}, stamps: {}, configSeq: 0 });
@@ -386,7 +390,7 @@
         ...(w.method !== 'ANNUAL12' ? { left: w.left, annualIncome: w.annualIncome, annualTaxAll: w.annualTax, priorIncome: prior.income, priorTax: prior.tax, prevIncome: prior.prevIncome, prevTax: prior.prevTax } : {}),
       },
       time: { sched: x.sched, present: x.present, absent: x.absent, lateCnt: x.lateCnt, lateMin: x.lateMin, earlyMin: x.earlyMin, leaveDays: x.leaveDays, ot: x.ot },
-      bank: prof.bank, acct: prof.acct, taxId: prof.taxId,
+      bank: Pay.bankName(prof.bank), acct: prof.acct, taxId: prof.taxId,
       ...(off ? { offCycle: true, priorMonths: prior.months + (prior.prevIncome ? 1 : 0) } : {}),
     };
   };

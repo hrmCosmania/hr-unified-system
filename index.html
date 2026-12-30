@@ -8657,7 +8657,7 @@ window.refreshPerfEmployeeSelects=function(){
     ['Training and Development', ['Support for education and training to enhance job-related skills, both internally and externally']],
     ['Employee Well-being', ['Special privileges such as discounts on products or services', 'Participation in recreational and social activities, such as annual company trips, sports day, and annual parties', 'Birthday celebrations for employees']]
   ];
-  var OFFER_DOCS = ['Copy of National Identification Card', 'Copy of House Registration', 'Educational Certificate(s)', 'One Recent Photograph', 'Copy of SCB (Siam Commercial Bank) Account Book', 'Salary Certificate / Employment Certificate (if available)'];
+  var OFFER_DOCS = ['Copy of National Identification Card', 'Copy of House Registration', 'Educational Certificate(s)', 'One Recent Photograph', 'Copy of Siam Commercial Bank (ไทยพาณิชย์) Account Book', 'Salary Certificate / Employment Certificate (if available)'];
   var EN_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
   function offerDefaults(){ ensure(); var st = DB.settings.recruitment; if(!st.offerDefaults) st.offerDefaults = {}; return st.offerDefaults; }
@@ -11337,6 +11337,9 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
 
   /* ---------- แก้ไข (เฟส 2) ---------- */
   var NUMS=['pvd','children','parents','life','health','otherDed','prevIncome','prevTax','prevSso','prevPvd'], BOOLS=['sso','dilig','spouse'], TEXTS=['taxId','bank','acct','address','prevYear'];
+  // ชื่อย่อธนาคาร → ชื่อไทย (ชุดเดียวกับ Pay.bankName ของระบบเงินเดือน)
+  var BANK_ALIAS={SCB:'ไทยพาณิชย์',KBANK:'กสิกรไทย',BBL:'กรุงเทพ',KTB:'กรุงไทย',BAY:'กรุงศรีอยุธยา',TTB:'ทหารไทยธนชาต',TMB:'ทหารไทยธนชาต',GSB:'ออมสิน'};
+  window.hrBankName=function(v){ var t=String(v||'').trim(); return BANK_ALIAS[t.toUpperCase()]||t; };
   var BANKS=['กสิกรไทย','ไทยพาณิชย์','กรุงเทพ','กรุงไทย','กรุงศรีอยุธยา','ทหารไทยธนชาต','ออมสิน','ยูโอบี','ซีไอเอ็มบี ไทย','เกียรตินาคินภัทร'];
   function formVals(d){
     var prof=d.prof||{}, p=Object.assign({recur:{},sso:true,pvd:0,dilig:false},prof.pay||{}), v={salary:+prof.salary||0, recur:{}};
@@ -11399,7 +11402,7 @@ html:not(.theme-soft) .ct-modal,html:not(.theme-soft) .ct-kind{background:#1c1c1
       var el=form.elements, n={salary:+el.salary.value||0, recur:{}};
       NUMS.forEach(function(k){ n[k]=+el[k].value||0; });
       BOOLS.forEach(function(k){ n[k]=el[k].checked; });
-      TEXTS.forEach(function(k){ n[k]=el[k].value.trim(); });
+      TEXTS.forEach(function(k){ n[k]=el[k].value.trim(); }); n.bank=window.hrBankName(n.bank);
       Object.keys(v.recur).forEach(function(k){ n.recur[k]=+el['r_'+k].value||0; });
       var patch=patchOf(v,n,el.rateFrom.value,el.note.value.trim());
       if(empBase){
@@ -15608,7 +15611,7 @@ html.theme-soft body .cf-btn.active[data-c="ALL"]{background:var(--corp-navy-2)!
       if(nm){ var p=nm.split(/\s+/); ext.nameEnFirst=p[0]; if(p.length>1) ext.nameEnLast=p.slice(1).join(' '); }
       var et=g('empType'); if(et==='พนักงานรายเดือน'||et==='พนักงานเหมาจ่าย') ext.payType=et;
       var sal=money(g('salary'));
-      out[code.toUpperCase()]={ code:code, ext:ext, pay:{ salary:sal, daily:/รายวัน/.test(et), bank:g('bank'), acct:g('acct') } };
+      out[code.toUpperCase()]={ code:code, ext:ext, pay:{ salary:sal, daily:/รายวัน/.test(et), bank:window.hrBankName(g('bank')), acct:g('acct') } };
     });
     return { rows:out, hasPay:hasPay };
   }
