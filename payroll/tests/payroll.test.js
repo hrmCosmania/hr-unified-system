@@ -926,6 +926,7 @@ t('Dashboard: รายการหักรวมกันเท่าเงิ
   assert.strictEqual(v.net, run.totals.net);
   assert.strictEqual(D.ded[0].prev, s.pay.runs['2026-09'].totals.gross);
   assert.ok(Math.abs(U.sum(D.deptAll, (d) => d.cost) - D.now.cost) < 0.01);
+  assert.ok(Math.abs(U.sum(D.deptAll, (d) => d.net) - run.totals.net) < 0.01);
   assert.ok(Math.abs(U.sum(D.deptAll, (d) => I.data(s, '2026-10', { dept: d.dept }).now.cost) - D.now.cost) < 0.01);
   assert.deepStrictEqual(I.data(s, '2026-10', { dept: D.deptAll[0].dept }).deptAll, D.deptAll);
   assert.ok(D.topSalary.length === 5 && D.topSalary.every((r, i, a) => r.payType !== 'D' && (!i || a[i - 1].salary >= r.salary)));

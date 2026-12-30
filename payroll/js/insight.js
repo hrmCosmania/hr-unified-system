@@ -122,9 +122,9 @@
 
     const ids = new Set(rows.map((r) => r.e)), row = Object.fromEntries(rows.map((r) => [r.e, r]));
     // แผนกทั้งหมด (ไม่กรองแผนก) ใช้กับกราฟวงกลมและตัวเลือกแผนก
-    const allRows = viewOf(pk).rows, allCost = {};
-    allRows.forEach((r) => (allCost[deptOf(r)] = (allCost[deptOf(r)] || 0) + I.costOf(r)));
-    const deptAll = Object.entries(allCost).map(([dept, cost]) => ({ dept, cost: U.r2(cost) })).sort((a, b) => b.cost - a.cost);
+    const allRows = viewOf(pk).rows, allCost = {}, allNet = {};
+    allRows.forEach((r) => { const d = deptOf(r); allCost[d] = (allCost[d] || 0) + I.costOf(r); allNet[d] = (allNet[d] || 0) + r.net; });
+    const deptAll = Object.entries(allCost).map(([dept, cost]) => ({ dept, cost: U.r2(cost), net: U.r2(allNet[dept]) })).sort((a, b) => b.net - a.net);
     const prevDed = prevRun ? I.deductions(s, prevRun.rows) : null;
     const ded = I.deductions(s, rows).map((x, i) => ({ ...x, pct: now.gross ? (x.value / now.gross) * 100 : 0, prev: prevDed ? prevDed[i].value : null }));
     return {

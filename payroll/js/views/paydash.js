@@ -39,31 +39,31 @@
   const kpi = (tone, icon, label, val, side, sub) => `<div class="pdx-kpi ${tone}"><span class="k-ic">${UI.icon(icon, 34)}</span><div class="k-body"><div class="k-label">${label}</div><div class="k-row"><span class="k-val">${val}</span>${side}</div><div class="k-sub">${sub}</div></div></div>`;
   const panel = (cls, icon, title, body, right = '') => `<section class="card pdx-card ${cls}"><div class="card-head"><h3>${UI.icon(icon, 22)} ${title}</h3><span class="spacer"></span>${right}</div>${body}</section>`;
 
-  // แท่ง = ต้นทุน (มีแกน) · เส้นจำนวนคนอยู่แถบบนแยกจากแกนเงิน และมีตัวเลขกำกับทุกจุด
+  // แท่ง = เงินเดือนสุทธิ (มีแกน) · เส้นจำนวนคนอยู่แถบบนแยกจากแกนเงิน และมีตัวเลขกำกับทุกจุด
   const trendSVG = (T) => {
     const w = 660, h = 300, pl = 58, pr = 12, top = 92, base = h - 30, n = T.length, slot = (w - pl - pr) / n;
-    const hi = niceMax(Math.max(...T.map((t) => t.cost))), Y = (v) => base - (Math.max(0, v) / hi) * (base - top), X = (i) => pl + slot * (i + 0.5);
+    const hi = niceMax(Math.max(...T.map((t) => t.net))), Y = (v) => base - (Math.max(0, v) / hi) * (base - top), X = (i) => pl + slot * (i + 0.5);
     const ns = T.map((t) => t.n), lo = Math.min(...ns), span = Math.max(...ns) - lo, HY = (v) => (span ? 56 - ((v - lo) / span) * 22 : 45);
     const bw = Math.min(110, slot * 0.56), fs = n > 8 ? 11 : 13.5;
     let grid = '';
     for (let i = 0; i <= 5; i++) { const v = (hi * i) / 5; grid += `<line x1="${pl}" x2="${w - pr}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${pl - 9}" y="${Y(v) + 4}" text-anchor="end" class="ax">${axis(v)}</text>`; }
     const bars = T.map((t, i) => {
-      const y = Y(t.cost), rr = Math.min(4, base - y), x = X(i) - bw / 2;
-      const tip = `${U.fmtPeriod(t.pk)}${t.status === 'APPROVED' ? '' : ' (ฉบับร่าง)'}: ต้นทุน ${baht(t.cost)} บาท · ${U.num(t.n)} คน`;
+      const y = Y(t.net), rr = Math.min(4, base - y), x = X(i) - bw / 2;
+      const tip = `${U.fmtPeriod(t.pk)}${t.status === 'APPROVED' ? '' : ' (ฉบับร่าง)'}: สุทธิ ${baht(t.net)} บาท · ${U.num(t.n)} คน`;
       return `<g><title>${tip}</title><rect x="${pl + slot * i}" y="20" width="${slot}" height="${base - 20}" fill="transparent"/><path d="M${x},${base}V${y + rr}q0,${-rr} ${rr},${-rr}H${x + bw - rr}q${rr},0 ${rr},${rr}V${base}Z" class="b ${t.status === 'APPROVED' ? '' : 'draft'}"/>
-        <text x="${X(i)}" y="${y - 7}" text-anchor="middle" class="v" style="font-size:${fs}px">${n > 8 ? U.num(t.cost / 1e6, 2) + 'M' : mil(t.cost)}</text><text x="${X(i)}" y="${h - 9}" text-anchor="middle" class="ax">${n > 8 ? U.fmtPeriodShort(t.pk).split(' ')[0] : U.fmtPeriodShort(t.pk)}</text></g>`;
+        <text x="${X(i)}" y="${y - 7}" text-anchor="middle" class="v" style="font-size:${fs}px">${n > 8 ? U.num(t.net / 1e6, 2) + 'M' : mil(t.net)}</text><text x="${X(i)}" y="${h - 9}" text-anchor="middle" class="ax">${n > 8 ? U.fmtPeriodShort(t.pk).split(' ')[0] : U.fmtPeriodShort(t.pk)}</text></g>`;
     }).join('');
     const line = n > 1 ? `<path class="l" d="${T.map((t, i) => `${i ? 'L' : 'M'}${X(i)},${HY(t.n)}`).join(' ')}"/>` : '';
     const dots = T.map((t, i) => `<circle cx="${X(i)}" cy="${HY(t.n)}" r="5" class="d"/><text x="${X(i)}" y="${HY(t.n) - 12}" text-anchor="middle" class="v" style="font-size:${fs}px">${U.num(t.n)}</text>`).join('');
-    return `<div class="pdx-legend"><span><i style="background:${COLORS[0]}"></i>ต้นทุนรวม (Total Payroll Cost)</span><span><i style="background:${COLORS[1]}"></i>จำนวนคน (Headcount)</span></div><svg class="pdx-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="ต้นทุนเงินเดือนและจำนวนคนรายงวด">${grid}${bars}${line}${dots}</svg>`;
+    return `<div class="pdx-legend"><span><i style="background:${COLORS[0]}"></i>เงินเดือนสุทธิ (Net Pay)</span><span><i style="background:${COLORS[1]}"></i>จำนวนคน (Headcount)</span></div><svg class="pdx-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="เงินเดือนสุทธิและจำนวนคนรายงวด">${grid}${bars}${line}${dots}</svg>`;
   };
   const axis = (v) => (v >= 1e6 ? `฿ ${U.num(v / 1e6, v % 1e6 ? 1 : 0)}M` : v >= 1e3 ? `฿ ${U.num(v / 1e3)}K` : `฿ ${U.num(v)}`);
 
-  // 4 แผนกที่ต้นทุนสูงสุด + อื่น ๆ · เลือกแผนกแล้วสีเดิมไม่เปลี่ยน แผนกอื่นจางลง
+  // 4 แผนกที่ยอดสุทธิสูงสุด + อื่น ๆ · เลือกแผนกแล้วสีเดิมไม่เปลี่ยน แผนกอื่นจางลง
   const donut = (D) => {
-    const total = U.sum(D.deptAll, (d) => d.cost) || 1, head = D.deptAll.slice(0, 4), rest = D.deptAll.slice(4);
-    const segs = head.map((d, i) => ({ label: d.dept, value: d.cost, color: COLORS[i], on: !st.dept || st.dept === d.dept }));
-    if (rest.length) segs.push({ label: `อื่น ๆ (${rest.length} แผนก)`, value: U.sum(rest, (d) => d.cost), color: OTHER, on: !st.dept || rest.some((d) => d.dept === st.dept) });
+    const total = U.sum(D.deptAll, (d) => Math.max(0, d.net)) || 1, head = D.deptAll.slice(0, 4), rest = D.deptAll.slice(4);
+    const segs = head.map((d, i) => ({ label: d.dept, value: d.net, color: COLORS[i], on: !st.dept || st.dept === d.dept }));
+    if (rest.length) segs.push({ label: `อื่น ๆ (${rest.length} แผนก)`, value: U.sum(rest, (d) => d.net), color: OTHER, on: !st.dept || rest.some((d) => d.dept === st.dept) });
     const R = 78, C = 2 * Math.PI * R, gap = segs.length > 1 ? 2.5 : 0;
     let off = 0;
     const arcs = segs.map((x) => {
@@ -71,7 +71,7 @@
       off += len;
       return a;
     }).join('');
-    return `<div class="pdx-donut"><svg viewBox="0 0 200 200" role="img" aria-label="สัดส่วนต้นทุนตามแผนก"><g transform="rotate(-90 100 100)">${arcs}</g><text x="100" y="102" text-anchor="middle" class="dv">${mil(D.now.cost)}</text><text x="100" y="121" text-anchor="middle" class="ds">${st.dept ? pct((D.now.cost / total) * 100) + ' ของทั้งหมด' : 'Total Payroll'}</text></svg>
+    return `<div class="pdx-donut"><svg viewBox="0 0 200 200" role="img" aria-label="สัดส่วนเงินเดือนสุทธิตามแผนก"><g transform="rotate(-90 100 100)">${arcs}</g><text x="100" y="102" text-anchor="middle" class="dv">${mil(D.now.net)}</text><text x="100" y="121" text-anchor="middle" class="ds">${st.dept ? pct((D.now.net / total) * 100) + ' ของทั้งหมด' : 'Total Net Pay'}</text></svg>
       <ul>${segs.map((x) => `<li class="${x.on ? '' : 'dim'}" title="${baht(x.value)} บาท"><i style="background:${x.color}"></i><span>${esc(x.label)}</span><b>${pct((x.value / total) * 100)}</b></li>`).join('')}</ul></div>`;
   };
 
@@ -118,7 +118,7 @@
     const vs = (v) => (v == null ? 'ยังไม่มีงวดก่อนให้เทียบ' : `งวดก่อน : ฿ ${baht(v)}`);
     const ded = D.ded.filter((x) => x.key !== 'pvd' || x.value || x.prev), none = (x) => !x.value && !x.prev;
     return `<div class="pdx-kpis">
-        ${kpi('blue', 'wallet', 'Total Payroll Cost', `฿ ${baht(now.cost)}`, change(now.cost, prev && prev.cost), vs(prev && prev.cost))}
+        ${kpi('blue', 'wallet', 'Total Net Pay', `฿ ${baht(now.net)}`, change(now.net, prev && prev.net), `ยอดสุทธิหลังหัก · ${vs(prev && prev.net)}`)}
         ${kpi('teal', 'users', 'Total Employees', `${U.num(now.n)} <small>คน</small>`, now.n ? `<b class="k-pct">${pct((active / now.n) * 100)}</b>` : '', `ทำงานอยู่ ${U.num(active)} | ลาออกในงวด ${U.num(D.left.length)}`)}
         ${kpi('orange', 'banknote', 'Average Salary', D.avgSalary == null ? '—' : `฿ ${baht(D.avgSalary)}`, change(D.avgSalary, D.prevAvgSalary), D.prevAvgSalary == null ? `ฐานเงินเดือนพนักงานรายเดือน ${U.num(D.monthlyN)} คน` : vs(D.prevAvgSalary))}
         ${kpi('purple', 'calendar', 'On-Time Payment', ot.pct == null ? '—' : pct(ot.pct).replace(/\.0%$/, '%'), '', ot.pct == null ? 'ยังไม่มีงวดที่ปิด' : `ปิดงวดทันวันจ่าย ${ot.ok} จาก ${ot.n} งวด`)}
@@ -176,7 +176,7 @@
         <details class="pdx-more" ${st.more ? 'open' : ''}><summary>${UI.icon('chevronDown', 18)} รายละเอียดเพิ่มเติม — ค่าล่วงเวลา ส่วนประกอบต้นทุน ตารางแผนก ${issues ? UI.pill(`ประเด็นที่ต้องดู ${issues} คน`, 'bad', 'alert') : ''}</summary>
         <div class="pdx-exp">${UI.reportBtns('btn sm')}</div>
         <div class="mini-stats">
-          ${tile('จ่ายสุทธิ', baht(now.net), delta(now.net, p('net')))}
+          ${tile('ต้นทุนแรงงานรวม', baht(now.cost), delta(now.cost, p('cost')))}
           ${tile('ต้นทุนเฉลี่ยต่อคน', baht(now.perHead), delta(now.perHead, p('perHead')))}
           ${tile('ค่าล่วงเวลา', baht(now.ot), `${pct(now.otPct)} ของเงินได้ · ${U.num(now.otHours)} ชม.`, 'm-purple')}
           ${tile('หักขาด / ลา / สาย', baht(now.timeDed), delta(now.timeDed, p('timeDed')), 'm-orange')}
