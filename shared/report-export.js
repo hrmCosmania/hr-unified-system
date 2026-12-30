@@ -4,7 +4,9 @@
  * spec = { title, org, sub, kv:[[ชื่อ, ค่า]], note, file, orient:'portrait'|'landscape'|undefined, sign:true|false,
  *          cols, rows }                                   ← รายงานตารางเดียว
  *   หรือ { ..., sections:[{ title, sheet, cols, rows, csv:false }] }  ← หลายตาราง (Excel แยกชีต)
- * cols = [{ label, get:(row)=>ค่า, sum:true|false }]   ค่าเป็น number = ชิดขวา มีลูกน้ำ
+ * cols = [{ label, get:(row)=>ค่า, sum:true|false, dec:2 }]   ค่าเป็น number = ชิดขวา มีลูกน้ำ
+ * sections[].boldLast = แถวสุดท้ายเป็นแถวสรุปที่คำนวณมาแล้ว
+ * spec.brand = เอกสารหัวบริษัทแบบสลิปเงินเดือน { logos:[url], company, taxId, titleEn, info:[[ชื่อ,ค่า]], highlight:[ชื่อ,ค่า], footer }
  * HRReport.run('print'|'pdf'|'xlsx'|'csv', spec) */
 (function (g) {
   'use strict';
@@ -24,10 +26,10 @@
       var cols = s.cols.map(function (c, i) {
         var vals = rows.map(function (r) { return r[i]; }).filter(function (v) { return v !== ''; });
         var num = vals.length > 0 && vals.every(isNum);
-        return { label: String(c.label), num: num, right: num || (vals.length > 0 && vals.every(function (v) { return /^-?\d+:\d\d$/.test(v); })), dec: num && vals.some(function (v) { return v % 1; }) ? 2 : 0, sum: !!c.sum && num };
+        return { label: String(c.label), num: num, right: num || (vals.length > 0 && vals.every(function (v) { return /^-?\d+:\d\d$/.test(v); })), dec: num && (c.dec || vals.some(function (v) { return v % 1; })) ? 2 : 0, sum: !!c.sum && num };
       });
-      var total = null;
-      if (rows.length > 1 && cols.some(function (c) { return c.sum; })) {
+      var total = s.boldLast && rows.length ? rows.pop() : null;
+      if (!total && rows.length > 1 && cols.some(function (c) { return c.sum; })) {
         total = cols.map(function (c, i) { return c.sum ? Math.round(rows.reduce(function (a, r) { return a + (isNum(r[i]) ? r[i] : 0); }, 0) * 100) / 100 : ''; });
         if (!cols[0].sum) total[0] = 'รวม';
       }
@@ -50,6 +52,26 @@
     + 'th{background:#e6ecf4;font-weight:600;text-align:center;vertical-align:middle}td{white-space:nowrap}td.w{white-space:normal;min-width:24ch}td.r{text-align:right;font-variant-numeric:tabular-nums}'
     + 'tr.t td{font-weight:700;background:#f1f4f8}.none{text-align:center;color:#666}.wrap td{white-space:normal;min-width:0;overflow-wrap:anywhere}.wrap td.r{white-space:nowrap;overflow-wrap:normal}'
     + '.sign{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:22px;text-align:center;break-inside:avoid;font-size:11px}.sign i{display:block;height:26px;border-bottom:1px dotted #555;margin-bottom:3px}';
+  // หัวบริษัทและตารางแบบสลิปเงินเดือน (ครอบด้วย .br เพื่อไม่กระทบรายงานของแอพอื่น)
+  var BRAND_CSS = '.br .bh{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:3px solid #0e9fb3;padding-bottom:8px;margin-bottom:8px}'
+    + '.br .bb{display:flex;align-items:center;gap:10px}.br .bb img{height:38px;width:auto}.br .bco{white-space:pre-line;font-size:15px;font-weight:700;color:#0b2540}.br .bsub{font-size:10px;color:#6b7f93}'
+    + '.br .bt{white-space:nowrap;text-align:right;font-size:17px;font-weight:700;color:#08707f;line-height:1.2}.br .bt span{display:block;font-size:9.5px;letter-spacing:.2em;color:#6b7f93;font-weight:600}'
+    + '.br .bi{display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:8px}.br .bi span{display:block;font-size:9.5px;color:#6b7f93}.br .bi b{font-weight:600;font-size:11px}'
+    + '.br .bk{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-bottom:8px}.br .bk>div{background:#f6f9fb;border-radius:8px;padding:5px 12px;min-width:110px}.br .bk span{display:block;font-size:9.5px;color:#6b7f93}.br .bk b{font-size:13px;font-variant-numeric:tabular-nums}'
+    + '.br .bk>div.hi{margin-left:auto;background:linear-gradient(135deg,#0b8aa0,#0f3152);color:#fff;text-align:right;min-width:190px}.br .bk>div.hi span{color:#d9f3f6}.br .bk>div.hi b{font-size:19px}'
+    + '.br h2{border-left:3px solid #0e9fb3;padding-left:6px}.br th{background:#0f3152;color:#fff;border:0;border-right:.6px solid #2c5075;font-weight:500;padding:4px 5px}'
+    + '.br td{border:0;border-bottom:.6px dashed #c9d5df;padding:3px 5px}.br tr.t td{background:#eefafc;border-top:1.2px solid #0f3152;border-bottom:1.2px solid #0f3152}'
+    + '.br .sign{margin-top:30px}.br .bf{margin-top:12px;font-size:9.5px;color:#6b7f93;text-align:center;border-top:.6px solid #e1e9ef;padding-top:5px}';
+  function brandHead(spec) {
+    var b = spec.brand;
+    function box(x, cls) { return '<div' + (cls ? ' class="' + cls + '"' : '') + '><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>'; }
+    var stats = (spec.kv || []).filter(function (x) { return !b.highlight || x[0] !== b.highlight[0]; });
+    return '<div class="bh"><div class="bb">' + (b.logos || []).map(function (u) { return '<img src="' + esc(u) + '" alt="">'; }).join('')
+      + '<div><div class="bco">' + esc(b.company || spec.org) + '</div>' + (b.taxId ? '<div class="bsub">เลขประจำตัวผู้เสียภาษี ' + esc(b.taxId) + '</div>' : '') + '</div></div>'
+      + '<div class="bt">' + esc(spec.title) + (b.titleEn ? '<span>' + esc(b.titleEn) + '</span>' : '') + '</div></div>'
+      + '<div class="bi">' + (b.info || []).concat([['พิมพ์เมื่อ', now()]]).map(function (x) { return box(x); }).join('') + '</div>'
+      + (stats.length || b.highlight ? '<div class="bk">' + stats.map(function (x) { return box(x); }).join('') + (b.highlight ? box(b.highlight, 'hi') : '') + '</div>' : '');
+  }
   function pageCss(land) {
     return '@page{size:A4 ' + (land ? 'landscape' : 'portrait') + ';margin:' + SIDE + 'mm ' + SIDE + 'mm ' + BOTTOM + 'mm;@bottom-right{content:"หน้า " counter(page) " / " counter(pages);font:8pt Sarabun,Tahoma,sans-serif;color:#555;vertical-align:top;padding-top:1mm}}';
   }
@@ -67,15 +89,18 @@
     var body = list.map(function (s) {
       return (s.title ? '<h2>' + esc(s.title) + '</h2>' : '') + '<table><thead><tr>' + s.cols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>'
         + (s.rows.length ? s.rows.map(function (r) {
-          return '<tr>' + r.map(function (v, i) { var t = show(v, s.cols[i]); return '<td' + (s.cols[i].right ? ' class="r"' : t.length > 34 ? ' class="w"' : '') + '>' + esc(t) + '</td>'; }).join('') + '</tr>';
+          return '<tr>' + r.map(function (v, i) { var t = spec.brand && v === 0 && s.cols[i].dec ? '–' : show(v, s.cols[i]); return '<td' + (s.cols[i].right ? ' class="r"' : t.length > 34 ? ' class="w"' : '') + '>' + esc(t) + '</td>'; }).join('') + '</tr>';
         }).join('') : '<tr><td class="none" colspan="' + s.cols.length + '">ไม่มีข้อมูล</td></tr>')
         + (s.total ? '<tr class="t">' + s.total.map(function (v, i) { return '<td' + (s.cols[i].right ? ' class="r"' : '') + '>' + esc(show(v, s.cols[i])) + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table>';
     }).join('');
-    return '<div class="hd"><div>' + (spec.org ? '<div class="org">' + esc(spec.org) + '</div>' : '') + '<h1>' + esc(spec.title) + '</h1>' + (spec.sub ? '<div class="sub">' + esc(spec.sub) + '</div>' : '') + '</div><div class="at">พิมพ์เมื่อ ' + now() + '</div></div>'
-      + (spec.kv && spec.kv.length ? '<div class="kv">' + spec.kv.map(function (x) { return '<span>' + esc(x[0]) + ': <b>' + esc(x[1]) + '</b></span>'; }).join('') + '</div>' : '')
-      + (spec.note ? '<p class="note">' + esc(spec.note) + '</p>' : '') + body
+    var head = spec.brand ? brandHead(spec)
+      : '<div class="hd"><div>' + (spec.org ? '<div class="org">' + esc(spec.org) + '</div>' : '') + '<h1>' + esc(spec.title) + '</h1>' + (spec.sub ? '<div class="sub">' + esc(spec.sub) + '</div>' : '') + '</div><div class="at">พิมพ์เมื่อ ' + now() + '</div></div>'
+        + (spec.kv && spec.kv.length ? '<div class="kv">' + spec.kv.map(function (x) { return '<span>' + esc(x[0]) + ': <b>' + esc(x[1]) + '</b></span>'; }).join('') + '</div>' : '');
+    var out = head + (spec.note ? '<p class="note">' + esc(spec.note) + '</p>' : '') + body
       + (cut.length ? '<p class="note" style="margin-top:4px">ไม่แสดงคอลัมน์ที่ไม่มีข้อมูล: ' + esc(cut.join(', ')) + '</p>' : '')
-      + (spec.sign ? '<div class="sign">' + ['ผู้จัดทำ', 'ผู้ตรวจสอบ', 'ผู้อนุมัติ'].map(function (x) { return '<div><i></i>' + x + '<br>วันที่ ......../......../........</div>'; }).join('') + '</div>' : '');
+      + (spec.sign ? '<div class="sign">' + ['ผู้จัดทำ', 'ผู้ตรวจสอบ', 'ผู้อนุมัติ'].map(function (x) { return '<div><i></i>' + x + '<br>วันที่ ......../......../........</div>'; }).join('') + '</div>' : '')
+      + (spec.brand && spec.brand.footer ? '<div class="bf">' + esc(spec.brand.footer) + '</div>' : '');
+    return spec.brand ? '<div class="br">' + out + '</div>' : out;
   }
   // หาแนวกระดาษและขนาดตัวอักษรที่ตารางไม่ล้นหน้า
   function fit(doc, orient) {
@@ -102,10 +127,10 @@
     document.body.appendChild(f);
     var w = f.contentWindow, d = w.document, name = clean(spec.file || spec.title);
     d.open();
-    d.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + esc(name) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap"><style>' + CSS + '</style></head><body>' + html(spec) + '</body></html>');
+    d.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + esc(name) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap"><style>' + CSS + (spec.brand ? BRAND_CSS : '') + '</style></head><body>' + html(spec) + '</body></html>');
     d.close();
     var loaded = new Promise(function (r) { if (d.readyState === 'complete') r(); else w.addEventListener('load', r); })
-      .then(function () { return Promise.all(['400', '600', '700'].map(function (x) { return d.fonts.load(x + ' 11px Sarabun', 'ก'); })); }).catch(function () {});
+      .then(function () { return Promise.all(['400', '600', '700'].map(function (x) { return d.fonts.load(x + ' 11px Sarabun', 'ก'); }).concat([].map.call(d.images, function (i) { return i.decode().catch(function () {}); }))); }).catch(function () {});
     return Promise.race([loaded, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
       var res = fit(d, spec.orient), st = d.createElement('style');
       if (res.px < 9) { d.body.innerHTML = html(spec, true); res = fit(d, spec.orient); }
@@ -122,9 +147,11 @@
   /* ---------- CSV ---------- */
   function csv(spec) {
     function q(v) { var s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
-    var list = build(spec).filter(function (s) { return s.csv; });
-    return '\ufeff' + list.map(function (s) {
-      return (list.length > 1 && s.title ? q(s.title) + '\r\n' : '') + [s.cols.map(function (c) { return c.label; })].concat(s.rows).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+    var list = build(spec).filter(function (s) { return s.csv; }), b = spec.brand;
+    function line(r) { return r.map(q).join(','); }
+    var head = !b ? '' : [[String(b.company || spec.org).replace(/\n/g, ' · ')], b.taxId ? ['เลขประจำตัวผู้เสียภาษี', b.taxId] : null, [spec.title]].concat(b.info || [], spec.kv || [], [['พิมพ์เมื่อ', now()], []]).filter(Boolean).map(line).join('\r\n') + '\r\n';
+    return '\ufeff' + head + list.map(function (s) {
+      return (list.length > 1 && s.title ? q(s.title) + '\r\n' : '') + [s.cols.map(function (c) { return c.label; })].concat(s.rows, b && s.total ? [s.total] : []).map(line).join('\r\n');
     }).join('\r\n\r\n');
   }
 
@@ -133,43 +160,84 @@
   function colName(i) { var s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; }
   function width(v) { return String(v).replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g, '').length; }
   // รูปแบบเซลล์: 0 ปกติ 1 ชื่อรายงาน 2 หัวตาราง 3 ข้อความ 4 จำนวนเต็ม 5 ทศนิยม 6-8 แถวรวม 9 ข้อความชิดขวา
-  var STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Tahoma"/></font><font><b/><sz val="13"/><name val="Tahoma"/></font><font><b/><sz val="10"/><name val="Tahoma"/></font></fonts>'
-    + '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6ECF4"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F4F8"/></patternFill></fill></fills>'
-    + '<borders count="2"><border/><border>' + ['left', 'right', 'top', 'bottom'].map(function (x) { return '<' + x + ' style="thin"><color rgb="FF8D99A8"/></' + x + '>'; }).join('') + '</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="10">'
-    + [[0, 0, 0, 0], [0, 1, 0, 0], [0, 2, 2, 1, '<alignment horizontal="center" vertical="center" wrapText="1"/>'], [0, 0, 0, 1, '<alignment vertical="top" wrapText="1"/>'], [3, 0, 0, 1], [4, 0, 0, 1], [0, 2, 3, 1], [3, 2, 3, 1], [4, 2, 3, 1], [0, 0, 0, 1, '<alignment horizontal="right"/>']]
-      .map(function (x) { return '<xf numFmtId="' + x[0] + '" fontId="' + x[1] + '" fillId="' + x[2] + '" borderId="' + x[3] + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"' + (x[4] ? ' applyAlignment="1">' + x[4] + '</xf>' : '/>'); }).join('') + '</cellXfs></styleSheet>';
-  function sheetXml(spec, s) {
+  // ชุดหัวบริษัท: 10 ชื่อบริษัท 11 ชื่อรายงาน 12 ตัวรอง 13 หัวตารางกรมท่า 14 ป้าย 15 ค่า 16 ยอดเด่น 17-19 แถวรวม
+  var STYLES = (function () {
+    function font(size, color, bold) { return '<font>' + (bold ? '<b/>' : '') + '<sz val="' + size + '"/>' + (color ? '<color rgb="FF' + color + '"/>' : '') + '<name val="Tahoma"/></font>'; }
+    function fill(rgb) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + rgb + '"/></patternFill></fill>'; }
+    function edge(tag, style, rgb) { return '<' + tag + ' style="' + style + '"><color rgb="FF' + rgb + '"/></' + tag + '>'; }
+    var fonts = [font(10), font(13, '', true), font(10, '', true), font(14, '0B2540', true), font(14, '08707F', true), font(9, '6B7F93'), font(10, 'FFFFFF', true), font(10, '0B2540', true), font(13, '0B2540', true)];
+    var fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>', fill('E6ECF4'), fill('F1F4F8'), fill('0F3152'), fill('EEFAFC')];
+    var borders = ['<border/>', '<border>' + ['left', 'right', 'top', 'bottom'].map(function (x) { return edge(x, 'thin', '8D99A8'); }).join('') + '</border>',
+      '<border>' + edge('bottom', 'hair', '8D99A8') + '</border>', '<border>' + edge('top', 'thin', '0F3152') + edge('bottom', 'medium', '0F3152') + '</border>'];
+    var mid = '<alignment vertical="center"/>';
+    // [numFmt, font, fill, border, alignment]
+    var xfs = [[0, 0, 0, 0], [0, 1, 0, 0], [0, 2, 2, 1, '<alignment horizontal="center" vertical="center" wrapText="1"/>'], [0, 0, 0, 1, '<alignment vertical="top" wrapText="1"/>'], [3, 0, 0, 1], [4, 0, 0, 1], [0, 2, 3, 1], [3, 2, 3, 1], [4, 2, 3, 1], [0, 0, 0, 1, '<alignment horizontal="right"/>'],
+      [0, 3, 0, 0, mid], [0, 4, 0, 0, mid], [0, 5, 0, 0], [0, 6, 4, 0, '<alignment horizontal="center" vertical="center" wrapText="1"/>'], [0, 5, 0, 0], [0, 7, 0, 0], [0, 8, 5, 0], [0, 7, 5, 3], [3, 7, 5, 3], [4, 7, 5, 3],
+      [0, 0, 0, 2, '<alignment vertical="top" wrapText="1"/>'], [3, 0, 0, 2], [4, 0, 0, 2], [0, 0, 0, 2, '<alignment horizontal="right"/>']];
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + '<fonts count="' + fonts.length + '">' + fonts.join('') + '</fonts><fills count="' + fills.length + '">' + fills.join('') + '</fills><borders count="' + borders.length + '">' + borders.join('') + '</borders>'
+      + '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="' + xfs.length + '">'
+      + xfs.map(function (x) { return '<xf numFmtId="' + x[0] + '" fontId="' + x[1] + '" fillId="' + x[2] + '" borderId="' + x[3] + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"' + (x[4] ? ' applyAlignment="1">' + x[4] + '</xf>' : '/>'); }).join('') + '</cellXfs></styleSheet>';
+  })();
+  function sheetXml(spec, s, pics) {
     var out = [], n = 0;
     function cell(v, i, st) {
       var ref = colName(i) + n;
       if (v === '') return st ? '<c r="' + ref + '" s="' + st + '"/>' : '';
       return isNum(v) ? '<c r="' + ref + '" s="' + st + '"><v>' + v + '</v></c>' : '<c r="' + ref + '" s="' + st + '" t="inlineStr"><is><t xml:space="preserve">' + xml(v) + '</t></is></c>';
     }
-    function row(vals, st) { n++; out.push('<row r="' + n + '">' + vals.map(function (v, i) { return cell(v, i, typeof st === 'function' ? st(i) : st); }).join('') + '</row>'); }
-    if (spec.org) row([spec.org], 0);
-    row([spec.title + (s.title && s.title !== spec.title ? ' — ' + s.title : '')], 1);
-    if (spec.sub) row([spec.sub], 0);
-    row(s.cols.map(function (c) { return c.label; }), 2);
+    function row(vals, st, ht) { n++; out.push('<row r="' + n + '"' + (ht ? ' ht="' + ht + '" customHeight="1"' : '') + '>' + vals.map(function (v, i) { return cell(v, i, typeof st === 'function' ? st(i) : st); }).join('') + '</row>'); }
+    var b = spec.brand, firm = b && String(b.company || spec.org).replace(/\n/g, ' · '), title = spec.title + (s.title && s.title !== spec.title ? ' — ' + s.title : '');
+    if (b) {
+      if ((b.logos || []).length) row([], 0, 36); // ที่ว่างวางโลโก้
+      row([firm], 10, 21);
+      if (b.taxId) row(['เลขประจำตัวผู้เสียภาษี ' + b.taxId], 12);
+      row([title + (b.titleEn ? '  ·  ' + b.titleEn : '')], 11, 21);
+      // ข้อมูลงวดและยอดสรุปวางเป็นคู่ ป้าย/ค่า บรรทัดละคู่ อ่านได้ทุกความกว้างคอลัมน์
+      (b.info || []).concat((spec.kv || []).filter(function (x) { return !b.highlight || x[0] !== b.highlight[0]; })).forEach(function (x) { row([x[0], '', x[1]], function (i) { return i ? 15 : 14; }); });
+      if (b.highlight) row([b.highlight[0], '', b.highlight[1]], 16, 22);
+      row([], 0, 6);
+    } else {
+      if (spec.org) row([spec.org], 0);
+      row([title], 1);
+      if (spec.sub) row([spec.sub], 0);
+    }
+    row(s.cols.map(function (c) { return c.label; }), b ? 13 : 2, b ? 24 : 0);
     var head = n;
-    s.rows.forEach(function (r) { row(r, function (i) { return !isNum(r[i]) ? (s.cols[i].right ? 9 : 3) : r[i] % 1 || s.cols[i].dec ? 5 : 4; }); });
+    s.rows.forEach(function (r) { row(r, function (i) { return (!isNum(r[i]) ? (s.cols[i].right ? 9 : 3) : r[i] % 1 || s.cols[i].dec ? 5 : 4) === 9 ? (b ? 23 : 9) : !isNum(r[i]) ? (b ? 20 : 3) : r[i] % 1 || s.cols[i].dec ? (b ? 22 : 5) : (b ? 21 : 4); }); });
     var last = n;
-    if (s.total) row(s.total, function (i) { return s.cols[i].num ? (s.cols[i].dec ? 8 : 7) : 6; });
+    if (s.total) row(s.total, function (i) { return s.cols[i].num ? (s.cols[i].dec ? (b ? 19 : 8) : (b ? 18 : 7)) : (b ? 17 : 6); });
+    if (b) {
+      if (spec.sign) { row([], 0, 30); row(['ลงชื่อ ................................ ผู้จัดทำ', '', '', 'ลงชื่อ ................................ ผู้ตรวจสอบ', '', '', 'ลงชื่อ ................................ ผู้อนุมัติ'].slice(0, Math.max(1, s.cols.length)), 0); }
+      if (b.footer) { row([], 0); row([b.footer], 12); }
+    }
     var w = s.cols.map(function (c, i) { return Math.min(45, Math.max(6, Math.ceil(width(c.label) / 2) + 2, s.rows.reduce(function (a, r) { return Math.max(a, isNum(r[i]) ? show(r[i], c).length : width(r[i])); }, s.total ? show(s.total[i], c).length : 0) + 2)); });
     var tot = w.reduce(function (a, x) { return a + x; }, 0), land = spec.orient ? spec.orient === 'landscape' : tot > 105, lc = colName(s.cols.length - 1);
     return {
       head: head,
-      xml: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="' + head + '" topLeftCell="A' + (head + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'
+      xml: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="' + head + '" topLeftCell="A' + (head + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'
         + w.map(function (x, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + x + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + out.join('') + '</sheetData>' + (s.rows.length ? '<autoFilter ref="A' + head + ':' + lc + last + '"/>' : '')
-        + '<pageMargins left="0.2" right="0.2" top="0.2" bottom="0.36" header="0.1" footer="0.18"/><pageSetup paperSize="9" orientation="' + (land ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;R&amp;8หน้า &amp;P / &amp;N</oddFooter></headerFooter></worksheet>',
+        + '<pageMargins left="0.2" right="0.2" top="0.2" bottom="0.36" header="0.1" footer="0.18"/><pageSetup paperSize="9" orientation="' + (land ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;R&amp;8หน้า &amp;P / &amp;N</oddFooter></headerFooter>' + (pics ? '<drawing r:id="rId1"/>' : '') + '</worksheet>',
     };
   }
-  function xlsx(spec) {
+  // โลโก้บนหัวชีต: ทุกชีตใช้ภาพชุดเดียวกัน วางเรียงกันที่แถวแรก สูง 44px ตามสัดส่วนจริงของ PNG
+  function drawing(logos, R) {
+    var E = 9525, x = 0;
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + R + '">'
+      + logos.map(function (png, i) {
+        var v = new DataView(png.buffer, png.byteOffset), w = Math.round(v.getUint32(16) * 44 / v.getUint32(20)), at = x;
+        x += w + 14;
+        return '<xdr:absoluteAnchor><xdr:pos x="' + at * E + '" y="' + 2 * E + '"/><xdr:ext cx="' + w * E + '" cy="' + 44 * E + '"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (i + 2) + '" name="logo' + (i + 1) + '"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId' + (i + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:absoluteAnchor>';
+      }).join('') + '</xdr:wsDr>';
+  }
+  function xlsx(spec, logos) {
+    logos = spec.brand && logos ? logos : [];
     var used = {}, list = build(spec), H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/';
     var sheets = list.map(function (s, i) {
       var base = clean(s.sheet).replace(/[\[\]']/g, ' ').trim().slice(0, 28) || 'Sheet' + (i + 1), nm = base, k = 2;
       while (used[nm.toLowerCase()]) nm = base + ' ' + k++;
       used[nm.toLowerCase()] = 1;
-      return Object.assign(sheetXml(spec, s), { name: nm });
+      return Object.assign(sheetXml(spec, s, logos.length), { name: nm });
     });
     var files = {
       '[Content_Types].xml': H + '<Types xmlns="' + P + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
@@ -181,6 +249,16 @@
       'xl/styles.xml': STYLES,
     };
     sheets.forEach(function (s, i) { files['xl/worksheets/sheet' + (i + 1) + '.xml'] = s.xml; });
+    if (logos.length) {
+      files['[Content_Types].xml'] = files['[Content_Types].xml'].replace('<Default Extension="xml"', '<Default Extension="png" ContentType="image/png"/><Default Extension="xml"')
+        .replace('</Types>', sheets.map(function (s, i) { return '<Override PartName="/xl/drawings/drawing' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'; }).join('') + '</Types>');
+      logos.forEach(function (png, i) { files['xl/media/image' + (i + 1) + '.png'] = png; });
+      sheets.forEach(function (s, i) {
+        files['xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels'] = H + '<Relationships xmlns="' + P + 'relationships"><Relationship Id="rId1" Type="' + R + '/drawing" Target="../drawings/drawing' + (i + 1) + '.xml"/></Relationships>';
+        files['xl/drawings/drawing' + (i + 1) + '.xml'] = drawing(logos, R);
+        files['xl/drawings/_rels/drawing' + (i + 1) + '.xml.rels'] = H + '<Relationships xmlns="' + P + 'relationships">' + logos.map(function (x, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="' + R + '/image" Target="../media/image' + (k + 1) + '.png"/>'; }).join('') + '</Relationships>';
+      });
+    }
     return zip(files);
   }
   // zip แบบไม่บีบอัด (ไม่ต้องพึ่งไลบรารีภายนอก)
@@ -194,7 +272,7 @@
     var enc = new TextEncoder(), parts = [], dir = [], off = 0, dirLen = 0, names = Object.keys(files);
     function rec(len, fields) { var u = new Uint8Array(len), v = new DataView(u.buffer); fields.forEach(function (f) { if (f[2] === 4) v.setUint32(f[0], f[1], true); else v.setUint16(f[0], f[1], true); }); return u; }
     names.forEach(function (n) {
-      var nb = enc.encode(n), b = enc.encode(files[n]), c = crc(b);
+      var nb = enc.encode(n), b = typeof files[n] === 'string' ? enc.encode(files[n]) : files[n], c = crc(b);
       parts.push(rec(30, [[0, 0x04034b50, 4], [4, 20], [6, 0x0800], [12, 0x21], [14, c, 4], [18, b.length, 4], [22, b.length, 4], [26, nb.length]]), nb, b);
       dir.push(rec(46, [[0, 0x02014b50, 4], [4, 20], [6, 20], [8, 0x0800], [14, 0x21], [16, c, 4], [20, b.length, 4], [24, b.length, 4], [28, nb.length], [42, off, 4]]), nb);
       off += 30 + nb.length + b.length; dirLen += 46 + nb.length;
@@ -232,7 +310,13 @@
   function run(kind, spec) {
     var file = clean(spec.file || spec.title);
     if (kind === 'csv') { save(file + '.csv', csv(spec), 'text/csv;charset=utf-8'); return tip('ดาวน์โหลด ' + file + '.csv แล้ว'); }
-    if (kind === 'xlsx') { save(file + '.xlsx', xlsx(spec), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return tip('ดาวน์โหลด ' + file + '.xlsx แล้ว'); }
+    if (kind === 'xlsx') {
+      var done = function (logos) { save(file + '.xlsx', xlsx(spec, logos), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); tip('ดาวน์โหลด ' + file + '.xlsx แล้ว'); };
+      var urls = (spec.brand && spec.brand.logos) || [];
+      if (!urls.length) return done([]);
+      // โลโก้โหลดไม่ได้ = ได้ไฟล์ที่ไม่มีโลโก้ ไม่ใช่ไม่ได้ไฟล์
+      return Promise.all(urls.map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(function (a) { return new Uint8Array(a); }); })).then(done, function () { done([]); });
+    }
     if (kind === 'pdf') tipPdf();
     return printIt(spec);
   }

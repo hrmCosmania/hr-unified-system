@@ -984,4 +984,26 @@ console.log('รายงานเงินเดือน (payrep)');
   });
 }
 
+console.log('ตัวส่งออกเอกสารหัวบริษัท');
+{
+  const X = require('../../shared/report-export.js');
+  const cols = [{ label: 'ชื่อ', get: (r) => r[0] }, { label: 'จำนวนเงิน', get: (r) => r[1], sum: true, dec: 2 }];
+  const spec = { title: 'ทะเบียนเงินเดือน', rows: [['ก', 1000], ['ข', 0]], cols, sign: true, brand: { company: 'บริษัท ก\nบริษัท ข', logos: ['/a.png'], info: [['งวด', 'ก.ย. 2569']], highlight: ['สุทธิ', '1,000.00'] } };
+  t('CSV opens with the letterhead and ends with the total row', () => {
+    const out = X.csv(spec);
+    assert.ok(out.startsWith('\ufeffบริษัท ก · บริษัท ข\r\nทะเบียนเงินเดือน'));
+    assert.ok(out.endsWith('รวม,1000'));
+  });
+  t('print and Excel carry the letterhead; other reports keep the plain layout', () => {
+    assert.match(X.html(spec), /class="br"><div class="bh">.*<img src="\/a\.png"/);
+    assert.match(X.html(spec), /1,000\.00.*–/);
+    const png = new Uint8Array(24); png.set([0, 0, 0, 100, 0, 0, 0, 50], 16);
+    const zip = Buffer.from(X.xlsx(spec, [png])).toString('utf8');
+    assert.ok(zip.includes('xl/drawings/drawing1.xml') && zip.includes('cx="838200"'));
+    const plain = Buffer.from(X.xlsx({ title: 'x', rows: spec.rows, cols }, [png])).toString('utf8');
+    assert.ok(!plain.includes('drawing1.xml'));
+    assert.ok(!X.html({ title: 'x', rows: spec.rows, cols }).includes('class="br"'));
+  });
+}
+
 console.log(`\n${pass} passed`);

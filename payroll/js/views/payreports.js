@@ -12,6 +12,37 @@
     ['เอกสารและสรุป', [['memo', 'รายงานเสนออนุมัติ', 'file'], ['detail', 'รายละเอียดเงินเดือน', 'list'], ['acct', 'สรุปสำหรับฝ่ายบัญชี', 'calculator'], ['loan', 'เงินกู้สวัสดิการ', 'list'], ['year', 'สรุปรายปี', 'calendar']]],
   ];
   const TABS = GROUPS.flatMap(([, list]) => list.map(([key, label]) => ({ key, label })));
+  // ชื่อบนหัวเอกสารที่ส่งออก [ไทย, อังกฤษ]
+  const DOC_TITLES = {
+    register: ['ทะเบียนเงินเดือน', 'PAYROLL REGISTER'], earn: ['รายงานรายได้', 'EARNINGS'], deduct: ['รายงานรายการหัก', 'DEDUCTIONS'], netpay: ['รายงานเงินได้สุทธิ', 'NET PAY'],
+    compare: ['รายงานเปรียบเทียบเงินเดือน', 'PAYROLL COMPARISON'], cost: ['รายงานต้นทุนเงินเดือน', 'PAYROLL COST'], sso: ['รายงานเงินสมทบประกันสังคม', 'SOCIAL SECURITY (SPS 1-10)'],
+    pnd1: ['ใบแนบ ภ.ง.ด.1', 'WITHHOLDING TAX'], stu: ['รายงาน กยศ.', 'STUDENT LOAN FUND'], bank: ['รายงานโอนเงินเดือน', 'BANK TRANSFER'], pvd: ['รายงานกองทุนสำรองเลี้ยงชีพ', 'PROVIDENT FUND'],
+    loan: ['รายงานหักเงินกู้สวัสดิการ', 'STAFF LOAN'], acct: ['สรุปเงินเดือนสำหรับฝ่ายบัญชี', 'ACCOUNTING SUMMARY'], year: ['สรุปเงินได้และภาษีทั้งปี', 'ANNUAL SUMMARY'], pnd1k: ['ใบแนบ ภ.ง.ด.1ก', 'ANNUAL WITHHOLDING TAX'],
+  };
+  const RAW_CSV = ['sso', 'pnd1', 'bank', 'pnd1k', 'acct']; // ไฟล์ที่นำไปอัปโหลด/นำเข้าต่อ
+  // หัวเอกสารแบบสลิปเงินเดือน: บริษัทที่กำลังทำงาน (รายงานต้นทุนแสดงทั้งสองบริษัท)
+  const brandOf = (s, run, out) => {
+    const tab = st.tab, code = PL.Co ? PL.Co.code() : '';
+    const codes = tab === 'cost' ? ['CMN', 'CIL'] : code ? [code] : [];
+    const firms = codes.map((c) => ({ c, m: PL.Co && PL.Co.legal(c) })).filter((x) => x.m);
+    const info = [];
+    if (YEAR_TABS.includes(tab)) info.push(['ปีภาษี', String(+st.year + 543)]);
+    else {
+      const R = E.range(s, run.pk);
+      info.push(['งวด', U.fmtPeriod(run.pk)], ['รอบบันทึกเวลา', `${U.fmtDate(R.start)} – ${U.fmtDate(R.end)}`], ['วันที่จ่าย', U.fmtDate(run.payDate)], ['สถานะงวด', run.status === 'APPROVED' ? 'ปิดงวดแล้ว' : 'ยังไม่ปิดงวด']);
+    }
+    const hi = (out.kv || []).filter(([, v]) => String(v).startsWith('<b>')).pop();
+    const plain = (v) => String(v).replace(/<[^>]+>/g, '');
+    return {
+      logos: firms.map((x) => `/doc-assets/logo-${x.c}.png`),
+      company: firms.length ? firms.map((x) => x.m.legal).join('\n') : s.company.name,
+      taxId: firms.length === 1 ? U.fmtTaxId((code === s.settings.companyActive && s.pay.settings.companyTaxId) || firms[0].m.taxId) : firms.length ? '' : U.fmtTaxId(s.pay.settings.companyTaxId),
+      titleEn: (DOC_TITLES[tab] || [])[1] || '',
+      highlight: hi ? [plain(hi[0]), plain(hi[1])] : null,
+      info,
+      footer: 'เอกสารลับ · มีข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ',
+    };
+  };
   const YEAR_TABS = ['year', 'pnd1k', 'cert'];
   const years = (s) => [...new Set(Object.keys(s.pay.runs).map((k) => k.slice(0, 4)).concat(Store.pk.slice(0, 4)))].sort();
   const yearSelect = (s) => `<select class="input sm no-print" data-year>${years(s).map((y) => `<option value="${y}" ${y === st.year ? 'selected' : ''}>ปีภาษี ${+y + 543}</option>`).join('')}</select>`;
@@ -115,7 +146,13 @@
       if (yearly) out = this[st.tab](body);
       else if (!run) body.innerHTML = `<div class="card">${UI.empty('ยังไม่มีเงินเดือนงวดนี้', '<a class="btn primary" href="#/payroll">ไปคำนวณเงินเดือน</a>')}</div>`;
       else out = this[st.tab](body, run);
-      UI.bindReport(el, () => out && Object.assign({ title: TABS.find((x) => x.key === st.tab).label }, this._head, yearly ? { sub: `ปีภาษี ${+st.year + 543}` } : {}, out, out.table ? { rows: out.table._rows } : {}));
+      UI.bindReport(el, () => {
+        if (!out) return null;
+        const doc = Object.assign({ title: TABS.find((x) => x.key === st.tab).label }, this._head, yearly ? { sub: `ปีภาษี ${+st.year + 543}` } : {}, out, out.table ? { rows: out.table._rows } : {});
+        if (!DOC_TITLES[st.tab]) return doc; // รายงานเสนออนุมัติ / รายละเอียด / 50 ทวิ มีแบบพิมพ์ของตัวเอง
+        // หัวเอกสารบอกงวด สถานะ และพนักงานแล้ว จึงไม่พิมพ์หมายเหตุประกอบหน้าจอซ้ำ
+        return Object.assign(doc, { title: DOC_TITLES[st.tab][0], note: '', sign: true, raw: RAW_CSV.includes(st.tab), brand: brandOf(s, run, doc) });
+      });
     },
     head(title, kv, note) {
       const s = Store.s;
@@ -503,7 +540,7 @@
           if (!rep.summary) return null;
           const x = rep.summary(table._rows);
           return [
-            { title: 'สรุป', sheet: 'สรุป', cols: xcols(x.cols).map((c) => ({ ...c, noSum: true })), rows: [...x.rows, x.total] },
+            { title: 'สรุป', sheet: 'สรุป', cols: xcols(x.cols).map((c) => ({ ...c, noSum: true })), rows: [...x.rows, x.total], boldLast: true },
             { title: 'รายละเอียด', sheet: 'รายละเอียด', cols: xcols(rep.cols), rows: table._rows },
           ];
         },

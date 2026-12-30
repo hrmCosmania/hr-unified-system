@@ -577,10 +577,13 @@
   };
   // คอลัมน์ตัวเลขที่ห้ามรวมยอด
   const NO_SUM = /ลำดับ|อัตรา|%|เลขที่|เงื่อนไข|คงเหลือ|รหัส/;
-  const xCols = (cols) => cols.map((c) => ({ label: c.label, get: c.num || c.get, sum: !c.noSum && !NO_SUM.test(c.label) }));
+  // คอลัมน์ที่เป็นจำนวนนับ ไม่ใช่เงิน (ในเอกสารหัวบริษัท ตัวเลขอื่นแสดงทศนิยม 2 ตำแหน่ง)
+  const COUNT = /คน$|งวด$|ชม|ครั้ง|ลำดับ|เงื่อนไข|%/;
+  const xCols = (cols, money) => cols.map((c) => ({ label: c.label, get: c.num || c.get, sum: !c.noSum && !NO_SUM.test(c.label), dec: money && !COUNT.test(c.label) ? 2 : 0 }));
   UI.report = (kind, out) => {
     if (!out) return UI.toast('ไม่มีข้อมูลให้ส่งออก', 'info');
-    if (kind === 'csv') return UI.exportCSV(out.file, out.cols, out.rows);
+    // ไฟล์ที่เอาไปอัปโหลดต่อ (out.raw: ธนาคาร สปส. ภ.ง.ด. สมุดรายวัน) เป็นตารางล้วน · รายงานอื่นมีหัวบริษัท
+    if (kind === 'csv' && (!out.brand || out.raw)) return UI.exportCSV(out.file, out.cols, out.rows);
     if (out.print && kind !== 'xlsx') {
       if (kind === 'pdf') g.HRReport.tipPdf();
       return out.print();
@@ -589,8 +592,9 @@
     return g.HRReport.run(kind, {
       org: out.org || s.company.name, title, sub: out.sub || `งวด ${U.fmtPeriod(PL.Store.pk)}`, note: plain(out.note), sign: out.sign,
       kv: (out.kv || []).map(([k, v]) => [plain(k), plain(v)]),
-      file: kind === 'xlsx' ? out.file.replace(/\.csv$/, '') : `${title}_${PL.Store.pk}`,
-      sections: (out.sections || [{ cols: (kind !== 'xlsx' && out.paperCols) || out.cols, rows: out.rows }]).map((x) => ({ ...x, cols: xCols(x.cols) })),
+      file: kind === 'xlsx' || kind === 'csv' ? out.file.replace(/\.csv$/, '') : `${title}_${PL.Store.pk}`,
+      brand: out.brand,
+      sections: ((kind !== 'csv' && out.sections) || [{ cols: (kind !== 'xlsx' && kind !== 'csv' && out.paperCols) || out.cols, rows: out.rows }]).map((x) => ({ ...x, cols: xCols(x.cols, !!out.brand) })),
     });
   };
   UI.bindReport = (el, getOut) => el.querySelectorAll('[data-hrx]').forEach((b) => b.addEventListener('click', () => UI.report(b.dataset.hrx, getOut())));
