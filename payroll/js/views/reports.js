@@ -1,4 +1,4 @@
-/* ขั้นตอนที่ 6–7: รายงานบันทึกเวลา (รวมรายงานสถิติ) / บันทึกเวลาไม่สมบูรณ์ */
+/* ขั้นตอนที่ 6: รายงานบันทึกเวลา (รวมตารางบันทึกเวลา บันทึกเวลาไม่สมบูรณ์ และรายงานสถิติ) */
 (function (g) {
   'use strict';
   const PL = g.PL, U = PL.U, E = PL.Engine, UI = PL.UI, Store = PL.Store;
@@ -157,28 +157,12 @@
     },
   };
 
-    /* ===== รายงานมาตรฐาน 10 แบบ + ตารางบันทึกเวลา + รายงานสถิติ รวมเป็นหน้าเดียว (สลับด้วยปุ่มด้านบน) ===== */
-  PL.Views.report = {
-    render(el, params) {
-      params = params || {};
-      const sec = ['stats', 'time'].includes(params.section) ? params.section : params.view ? 'time' : 'std';
-      el.innerHTML = `<div class="card no-print" style="padding:10px 14px;margin-bottom:14px">${UI.seg('sec', [{ key: 'std', label: 'รายงานมาตรฐาน 10 แบบ' }, { key: 'time', label: 'ตารางบันทึกเวลา' }, { key: 'stats', label: 'รายงานสถิติ' }], sec)}</div><div data-sub></div>`;
-      el.querySelector('[data-seg="sec"]').addEventListener('click', (e) => {
-        const b = e.target.closest('[data-v]');
-        if (b && b.dataset.v !== sec) PL.App.go('report', b.dataset.v === 'std' ? {} : { section: b.dataset.v });
-      });
-      const box = el.querySelector('[data-sub]');
-      if (sec === 'std') PL.StdReport.render(box, params, calcGate);
-      else (sec === 'stats' ? statsReport : timeReport).render(box, params);
-    },
-  };
-
-  /* ================= 7. รายงานบันทึกเวลาไม่สมบูรณ์ ================= */
+  /* ================= บันทึกเวลาไม่สมบูรณ์ (แท็บในรายงานบันทึกเวลา) ================= */
   const s7 = { dept: '', q: '', side: '' };
-  PL.Views.incomplete = {
+  const incompleteReport = {
     render(el) {
       const s = Store.s, pk = Store.pk, ix = Store.ix();
-      const g0 = calcGate(el, 'incomplete', UI.reportBtns());
+      const g0 = calcGate(el, 'report', UI.reportBtns());
       if (!g0) return;
       const P = Store.P(), locked = Store.isLocked();
       // คำขอแก้ไขเวลาที่รออนุมัติ หรืออนุมัติแล้วแต่ยังไม่ได้คำนวณใหม่
@@ -228,7 +212,7 @@
             <div data-tbl></div></div>
           <div class="card span-6 no-print"><div class="card-head"><h3>${UI.icon('bars', 18)} แยกตามแผนก</h3></div>
             ${UI.hbars(Object.entries(byDept).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value, color: '#f97316' })), { fmt: (v) => `${v} รายการ` })}</div>
-        </div>${UI.stepNav('incomplete')}`;
+        </div>${UI.stepNav('report')}`;
 
       const t = new UI.DataTable({
         pageSize: 50,
@@ -612,4 +596,21 @@
   };
   // ลิงก์เดิม #/absence
   PL.Views.absence = { render: (el, params) => PL.Views.report.render(el, Object.assign({}, params, { section: 'stats' })) };
+
+  /* ===== หน้าเดียว สลับด้วยปุ่มด้านบน ===== */
+  PL.Views.report = {
+    render(el, params) {
+      params = params || {};
+      const sec = ['stats', 'time', 'incomplete'].includes(params.section) ? params.section : params.view ? 'time' : 'std';
+      const inc = (Store.P().calc || []).filter((r) => r.inc).length;
+      el.innerHTML = `<div class="card no-print" style="padding:10px 14px;margin-bottom:14px">${UI.seg('sec', [{ key: 'std', label: 'รายงานมาตรฐาน 10 แบบ' }, { key: 'time', label: 'ตารางบันทึกเวลา' }, { key: 'incomplete', label: `บันทึกเวลาไม่สมบูรณ์${inc ? ` (${U.num(inc)})` : ''}` }, { key: 'stats', label: 'รายงานสถิติ' }], sec)}</div><div data-sub></div>`;
+      el.querySelector('[data-seg="sec"]').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-v]');
+        if (b && b.dataset.v !== sec) PL.App.go('report', b.dataset.v === 'std' ? {} : { section: b.dataset.v });
+      });
+      const box = el.querySelector('[data-sub]');
+      if (sec === 'std') PL.StdReport.render(box, params, calcGate);
+      else ({ time: timeReport, incomplete: incompleteReport, stats: statsReport })[sec].render(box, params);
+    },
+  };
 })(window);

@@ -97,7 +97,7 @@
         ['report?view=summary', 'calendarGrid', 'รายงานสรุปเวลา<br>การทำงาน'],
         ['report?section=stats', 'alert', 'รายงานสถิติ'],
         ['report?view=ot', 'clock', 'รายงาน OT<br>และเวลาทำงานล่วงเวลา'],
-        ['incomplete', 'file', 'รายงานบันทึกเวลา<br>ไม่สมบูรณ์'],
+        ['report?section=incomplete', 'file', 'บันทึกเวลา<br>ไม่สมบูรณ์'],
       ];
       const popular = `<div class="card span-5"><div class="card-head"><h3>${UI.icon('bars', 18)} รายงานยอดนิยม</h3><span class="spacer"></span><a class="link" href="#/report">ดูทั้งหมด ${UI.icon('arrowRight', 14)}</a></div>
         <div class="tiles">${tiles.map(([h, i, l]) => `<a class="tile" href="#/${h}">${UI.icon(i, 30)}<span>${l}</span></a>`).join('')}</div></div>`;

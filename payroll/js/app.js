@@ -15,9 +15,8 @@
     { key: 'mapping', step: 3, th: 'โอนบันทึกเวลาเทียบกะ', en: 'Time Mapping', icon: 'refresh', short: 'โอนบันทึกเวลา<br>เทียบกะ', desc: 'จับคู่เวลาสแกนกับกะของแต่ละวัน เพื่อหาเวลาเข้า-ออกจริง' },
     { key: 'requests', step: 4, th: 'จัดการคำขอ', en: 'Leave / OT / Time Adjust', icon: 'fileCheck', short: 'จัดการคำขอลา<br>คำขอโอที/แก้ไขเวลา', desc: 'อนุมัติคำขอลา คำขอทำงานล่วงเวลา และคำขอแก้ไขเวลา' },
     { key: 'calc', step: 5, th: 'คำนวณบันทึกเวลา', en: 'Time Calculation', icon: 'calculator', short: 'คำนวณบันทึกเวลา', desc: 'คำนวณสาย กลับก่อน ขาดงาน ลา และชั่วโมง OT ตามกฎของบริษัท' },
-    { key: 'report', step: 6, th: 'รายงานบันทึกเวลา', en: 'Time Report', icon: 'chart', short: 'รายงานบันทึกเวลา', desc: 'รายงานเวลาทำงานมาตรฐาน 10 แบบ ตารางบันทึกเวลารายวัน สรุปรายพนักงาน OT และรายงานสถิติการมาปฏิบัติงาน (ขาด ลา มาสาย ชม.ทำงาน)' },
-    { key: 'incomplete', step: 7, th: 'รายงานบันทึกเวลาไม่สมบูรณ์', en: 'Incomplete Time', icon: 'alert', short: 'รายงานบันทึกเวลา<br>ไม่สมบูรณ์', desc: 'รายการที่สแกนไม่ครบขาเข้าหรือขาออก ต้องแก้ไขก่อนส่งเงินเดือน' },
-    { key: 'export', step: 8, th: 'โอนผลบันทึกเวลา', en: 'Export to Payroll', icon: 'exportClock', short: 'โอนผลบันทึกเวลา<br>เพื่อคำนวณเงินเดือน', desc: 'ตรวจความพร้อม แล้วส่งผลบันทึกเวลาไปคำนวณเงินเดือน' },
+    { key: 'report', step: 6, th: 'รายงานบันทึกเวลา', en: 'Time Report', icon: 'chart', short: 'รายงานบันทึกเวลา', desc: 'รายงานเวลาทำงานมาตรฐาน 10 แบบ ตารางบันทึกเวลารายวัน สรุปรายพนักงาน OT รายการสแกนไม่ครบที่ต้องแก้ และรายงานสถิติการมาปฏิบัติงาน (ขาด ลา มาสาย ชม.ทำงาน)' },
+    { key: 'export', step: 7, th: 'โอนผลบันทึกเวลา', en: 'Export to Payroll', icon: 'exportClock', short: 'โอนผลบันทึกเวลา<br>เพื่อคำนวณเงินเดือน', desc: 'ตรวจความพร้อม แล้วส่งผลบันทึกเวลาไปคำนวณเงินเดือน' },
   ];
   const NAV_PAY = [
     { key: 'paydash', th: 'Dashboard เงินเดือน', en: 'Payroll Insights', icon: 'chart', desc: 'ต้นทุนแรงงาน แนวโน้ม แผนก ค่าล่วงเวลา และฐานเงินเดือนของงวดที่เลือก' },
@@ -50,7 +49,7 @@
       window.addEventListener('hashchange', () => this.route());
       this.route();
       this.autoSyncHR();
-      if (Store.firstRun) setTimeout(() => UI.toast('โหลดข้อมูลตัวอย่างแล้ว (ก.ย.–ต.ค. 2569) — ทดลองทำตาม 8 ขั้นตอนได้เลย', 'info', 6000), 400);
+      if (Store.firstRun) setTimeout(() => UI.toast('โหลดข้อมูลตัวอย่างแล้ว (ก.ย.–ต.ค. 2569) — ทดลองทำตาม 7 ขั้นตอนได้เลย', 'info', 6000), 400);
     },
     /* แอปย่อยของระบบ HR รวมศูนย์: ดึงรายชื่อพนักงาน (รหัส ชื่อ แผนก ตำแหน่ง วันเริ่มงาน) ให้ตรงกับฐานข้อมูลพนักงานของระบบหลักอัตโนมัติ
        ไม่แตะเงินเดือน/บัญชี · ทำเฉพาะผู้ที่มีสิทธิ์แก้ข้อมูลพนักงาน (ผู้ดูแล / HR) */
@@ -74,7 +73,10 @@
     parseHash() {
       const h = location.hash.replace(/^#\/?/, '');
       const [path, qs] = h.split('?');
-      return { key: path || 'dashboard', params: Object.fromEntries(new URLSearchParams(qs || '')) };
+      const params = Object.fromEntries(new URLSearchParams(qs || ''));
+      // บันทึกเวลาไม่สมบูรณ์เป็นแท็บในรายงานบันทึกเวลา: ลิงก์ #/incomplete ทุกจุดพาไปที่แท็บนั้น
+      if (path === 'incomplete') return { key: 'report', params: { section: 'incomplete' } };
+      return { key: path || 'dashboard', params };
     },
     go(key, params) {
       const qs = params && Object.keys(params).length ? '?' + new URLSearchParams(params).toString() : '';
@@ -157,7 +159,7 @@
         const step = st[n.key];
         let badge = '';
         if (n.key === 'requests' && p.pending && !p.locked) badge = `<span class="ni-badge">${p.pending}</span>`;
-        if (n.key === 'incomplete' && p.inc && !p.locked) badge = `<span class="ni-badge bad">${p.inc}</span>`;
+        if (n.key === 'report' && p.inc && !p.locked) badge = `<span class="ni-badge bad">${p.inc}</span>`;
         return `<a class="nav-item ${this.current === n.key ? 'active' : ''}" href="#/${n.key}" title="${n.step ? `ขั้นตอนที่ ${n.step}: ` : ''}${esc(n.th)}">
           <span class="ni-icon">${UI.icon(n.icon, 19)}${step && step.state !== 'todo' ? `<span class="ni-dot ${step.state}"></span>` : ''}</span>
           <span class="ni-text"><span class="ni-th">${esc(n.th)}</span><span class="ni-en">(${esc(n.en)})</span></span>${badge}</a>`;

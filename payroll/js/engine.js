@@ -899,7 +899,7 @@
     return res;
   };
 
-  /* ---------------- ขั้นตอนที่ 8: ข้อมูลส่งเงินเดือน ---------------- */
+  /* ---------------- ขั้นตอนที่ 7: ข้อมูลส่งเงินเดือน ---------------- */
   // ฐานเงินเดือน/ค่าแรงของงวด ตามวันที่อยู่ในสภาพการจ้างและอัตราที่มีผลแต่ละช่วง
   //  - รายเดือน: ทำงานเต็มงวด อัตราเดียว = เงินเดือนเต็ม · เปลี่ยนอัตรากลางงวด = เฉลี่ยตามวันปฏิทิน
   //    เข้า/ออกระหว่างงวด = อัตรา × วันที่อยู่ในสภาพการจ้าง ÷ (วันปฏิทินของงวด | ตัวหารรายวัน) ตาม settings.prorateBy
@@ -1033,9 +1033,8 @@
       { n: 3, key: 'mapping', state: L ? 'done' : !P.mappedSeq ? 'todo' : mapStale ? 'warn' : 'done', note: !P.mappedSeq ? 'ยังไม่โอน' : mapStale ? 'ต้องโอนใหม่' : 'เป็นปัจจุบัน' },
       { n: 4, key: 'requests', state: L || !pending ? 'done' : 'warn', note: pending ? `รออนุมัติ ${n(pending)}` : 'ไม่มีค้าง' },
       { n: 5, key: 'calc', state: L ? 'done' : !P.calcSeq ? 'todo' : calcStale ? 'warn' : 'done', note: !P.calcSeq ? 'ยังไม่คำนวณ' : calcStale ? 'ต้องคำนวณใหม่' : 'เป็นปัจจุบัน' },
-      { n: 6, key: 'report', state: P.calc ? 'done' : 'todo', note: P.calc ? 'พร้อมดู' : 'รอคำนวณ' },
-      { n: 7, key: 'incomplete', state: !P.calc ? 'todo' : inc && !L ? 'warn' : 'done', note: !P.calc ? 'รอคำนวณ' : inc ? `${n(inc)} รายการ` : 'ครบถ้วน' },
-      { n: 8, key: 'export', state: transferred || L ? 'done' : 'todo', note: L ? 'ส่งแล้ว (ล็อก)' : transferred ? 'ส่งแล้ว' : 'รอส่ง' },
+      { n: 6, key: 'report', state: !P.calc ? 'todo' : inc && !L ? 'warn' : 'done', note: !P.calc ? 'รอคำนวณ' : inc ? `ไม่สมบูรณ์ ${n(inc)}` : 'พร้อมดู' },
+      { n: 7, key: 'export', state: transferred || L ? 'done' : 'todo', note: L ? 'ส่งแล้ว (ล็อก)' : transferred ? 'ส่งแล้ว' : 'รอส่ง' },
     ];
     return { punches, empty, published, rosterDirty, mapStale, pending, pendingList, calcStale, inc, hasCalc: !!P.calc, transferred, locked: L, last, unknown, steps, P };
   };

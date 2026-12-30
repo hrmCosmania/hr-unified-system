@@ -57,12 +57,12 @@
 
       const P = s.periods[pk] || {};
       const banner = locked
-        ? UI.banner('info', 'รอบนี้ถูกล็อกแล้ว — ดูได้อย่างเดียว', `<a class="btn sm" href="#/export">ปลดล็อกที่ขั้นตอนที่ 8</a>`)
+        ? UI.banner('info', 'รอบนี้ถูกล็อกแล้ว — ดูได้อย่างเดียว', `<a class="btn sm" href="#/export">ปลดล็อกที่ขั้นตอนที่ 7</a>`)
         : !P.calcSeq
           ? UI.banner('info', 'ตัวเลขหน้านี้คิดสดจากข้อมูลล่าสุด — ก่อนส่งเข้าเงินเดือนให้กดคำนวณทั้งรอบที่ขั้นตอนที่ 5', '<a class="btn sm" href="#/calc">ไปขั้นตอนที่ 5</a>')
           : E.calcStale(s, pk)
             ? UI.banner('warn', 'มีการเปลี่ยนแปลงที่ยังไม่ได้คำนวณเข้ารอบ — หน้านี้แสดงค่าล่าสุดแล้ว', `<button class="btn sm primary" data-act="sync">${UI.icon('calculator', 15)} คำนวณทั้งรอบ</button>`)
-            : UI.banner('ok', 'บันทึกแล้วระบบคำนวณเข้ารอบให้ทันที — ตรวจครบแล้วส่งเข้าเงินเดือนที่ขั้นตอนที่ 8', '<a class="btn sm" href="#/export">ไปขั้นตอนที่ 8</a>');
+            : UI.banner('ok', 'บันทึกแล้วระบบคำนวณเข้ารอบให้ทันที — ตรวจครบแล้วส่งเข้าเงินเดือนที่ขั้นตอนที่ 7', '<a class="btn sm" href="#/export">ไปขั้นตอนที่ 7</a>');
 
       const mini = (label, val, sub, cls = '') => `<div class="mini ${cls}"><div class="m-label">${label}</div><div class="m-val">${val}</div>${sub ? `<div class="m-sub">${sub}</div>` : ''}</div>`;
       const n1 = (v) => U.num(v, v % 1 ? 1 : 0);
