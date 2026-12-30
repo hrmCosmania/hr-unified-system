@@ -479,6 +479,23 @@ t('ยกเลิกรายการปรับเงินเดือน: 
   assert.ok(Pay.removeRate(st, n, n.rates[0]));
   assert.strictEqual(n.salary, 15000);
 });
+t('อัตราแรก: ใส่/แก้ตรงได้จนกว่าจะจ่ายในงวดที่ปิด หลังจากนั้นต้องคีย์ปรับ', () => {
+  const st = fresh(), e = monthly(st), P = st.periods['2026-10'];
+  e.rates = []; st.pay.runs = {}; // ข้อมูลตัวอย่างมีงวดที่ปิดแล้ว
+  assert.strictEqual(Pay.firstRate(st, { id: 'X', salary: 0 }), true);
+  assert.strictEqual(Pay.firstRate(st, e), true);
+  Pay.setFirstRate(e, 21000);
+  assert.deepStrictEqual([e.salary, e.rates.length, E.rateOn(e, '2020-01-01')], [21000, 0, 21000]);
+  const n = { id: 'N', salary: 0, rates: [] };
+  Pay.setRate(n, 15000, '2026-10-05', 'จากสัญญาจ้าง');
+  Pay.setFirstRate(n, 16000);
+  assert.deepStrictEqual([n.salary, n.rates[0].salary, n.rates[0].note, E.rateOn(n, '2026-10-01')], [16000, 16000, 'จากสัญญาจ้าง', 16000]);
+  Pay.setRate(n, 17000, '2026-10-20');
+  assert.strictEqual(Pay.firstRate(st, n), false);
+  P.transfers.push({ at: U.nowISO(), seq: P.calcSeq, rows: 48 }); P.locked = true;
+  Object.assign(Pay.run(st, '2026-10'), { status: 'APPROVED' });
+  assert.strictEqual(Pay.firstRate(st, e), false);
+});
 t('approval check flags invalid tax ID', () => {
   const st = fresh(), e = monthly(st);
   e.pay.taxId = '1101700203451';

@@ -496,6 +496,19 @@
     return emp;
   };
 
+  // อัตราแรกยังแก้ตัวเลขตรงๆ ได้ไหม: ยังไม่มีเงินเดือน หรือมีอัตราเดียวและยังไม่เคยจ่ายในงวดที่ปิดแล้ว
+  Pay.firstRate = (s, emp) => {
+    const h = emp.rates || [];
+    if (!(+emp.salary) && !h.length) return true;
+    if (h.length > 1 || (h.length && +h[0].old)) return false;
+    return !Object.values(s.pay.runs || {}).some((r) => r.status === 'APPROVED' && r.rows.some((x) => x.e === emp.id));
+  };
+  // อัตราแรกใช้กับทุกวันตั้งแต่เริ่มงาน ไม่สร้างประวัติการปรับ (แบบเดียวกับนำเข้าจาก Excel)
+  Pay.setFirstRate = (emp, salary) => {
+    emp.salary = +salary || 0;
+    if ((emp.rates || []).length) emp.rates[0].salary = emp.salary;
+  };
+
   /* ---------------- ปรับเงินเดือนผ่านทดลองงาน ---------------- */
   // วันแรกหลังครบทดลองงาน = วันเริ่มงาน + จำนวนวันทดลองงาน (120 วัน: เริ่ม 1 ส.ค. → ครบวันที่ 28 พ.ย. → อัตราใหม่ 29 พ.ย.)
   Pay.PROBATION_NOTE = 'ผ่านทดลองงาน';
@@ -517,9 +530,9 @@
     if (emp.start && from < emp.start) return { error: 'วันที่มีผลอยู่ก่อนวันเริ่มงาน' };
     if (emp.end && from > emp.end) return { error: 'วันที่มีผลอยู่หลังวันทำงานวันสุดท้าย' };
     const later = (emp.rates || []).find((h) => h.from > from);
-    if (later && !allowLater) return { error: `มีอัตรา ${U.num(later.salary)} ที่มีผลหลังจากวันนี้แล้ว (${U.fmtDate(later.from)}) — ถ้าต้องแก้ย้อนหลัง ให้แก้ที่ข้อมูลเงินเดือนของพนักงานคนนี้` };
+    if (later && !allowLater) return { error: `มีอัตรา ${U.num(later.salary)} ที่มีผลหลังจากวันนี้แล้ว (${U.fmtDate(later.from)}) — ถ้าต้องแก้ย้อนหลัง ให้คีย์ในตารางของเมนู ปรับเงินเดือน` };
     const old = E.rateOn(emp, U.addDays(from, -1));
-    if (!old) return { error: 'พนักงานคนนี้ยังไม่มีเงินเดือนเดิมในระบบ — กรอกเงินเดือนก่อน' };
+    if (!old) return { error: 'พนักงานคนนี้ยังไม่มีเงินเดือนเดิมในระบบ — ใส่ครั้งแรกที่ ตั้งค่าเงินเดือน > ข้อมูลเงินเดือนพนักงาน ก่อน' };
     const pk = E.periodOf(s, from), dup = (emp.rates || []).find((h) => h.from === from);
     const out = { old, pk, dup: dup || null, later: later || null, done: (emp.rates || []).some((h) => h.note === Pay.PROBATION_NOTE) };
     if (!(salary > 0)) return Object.assign(out, { error: 'กรุณาใส่เงินเดือนใหม่' });

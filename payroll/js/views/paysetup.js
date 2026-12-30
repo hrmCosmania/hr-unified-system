@@ -89,7 +89,7 @@
           <select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
           <input class="input sm search-in" data-q placeholder="ค้นหาพนักงาน" value="${esc(st.q)}">
           <label class="check"><input type="checkbox" data-missing ${st.missing ? 'checked' : ''}> เฉพาะข้อมูลไม่ครบ</label>
-          <span class="spacer"></span><span class="muted" style="font-size:12.5px">คลิกแถวเพื่อแก้ไข</span><button class="btn sm primary" data-probation>${UI.icon('calendar', 15)} ปรับเงินเดือนผ่านโปร</button> <button class="btn sm" data-import>${UI.icon('upload', 15)} นำเข้าจาก Excel</button></div><div data-tbl></div></div>`;
+          <span class="spacer"></span><span class="muted" style="font-size:12.5px">คลิกแถวเพื่อแก้ไข</span><a class="btn sm" href="#/raise">${UI.icon('edit', 15)} ปรับเงินเดือน</a> <button class="btn sm" data-import>${UI.icon('upload', 15)} นำเข้าจาก Excel</button></div><div data-tbl></div></div>`;
       const t = new UI.DataTable({
         pageSize: 50,
         compact: true,
@@ -121,7 +121,6 @@
       body.querySelector('[data-q]').addEventListener('input', U.debounce((e) => ((st.q = e.target.value.trim()), apply()), 150));
       body.querySelector('[data-missing]').addEventListener('change', (e) => ((st.missing = e.target.checked), apply()));
       body.querySelector('[data-import]').addEventListener('click', () => this.importForm());
-      body.querySelector('[data-probation]').addEventListener('click', () => this.probationForm());
     },
 
     /* ---------- นำเข้าเงินเดือน/บัญชีจาก Excel (ตรวจก่อน แล้วจึงบันทึก) ---------- */
@@ -200,78 +199,6 @@
         PL.App.rerender();
       });
     },
-    /* ---------- ปรับเงินเดือนผ่านทดลองงาน: เติมวันที่ให้ แสดงยอดโปรเรทก่อนบันทึก ---------- */
-    async probationForm() {
-      const s = Store.s;
-      let info = {}, noHr = false;
-      try { if (PL.Cloud && PL.Cloud.enabled) info = await PL.Cloud.hruProbation(); } catch (e) { noHr = true; }
-      const R = Store.range(), lo = U.addDays(R.start, -31), hi = U.addDays(R.end, 31);
-      const list = PL.Co.employees().filter((e) => e.active !== false && e.start)
-        .map((e) => ({ e, from: Pay.probationFrom(e, (info[e.code] || {}).days), done: (e.rates || []).some((h) => h.note === Pay.PROBATION_NOTE) }))
-        .sort((a, b) => b.from.localeCompare(a.from) || a.e.code.localeCompare(b.e.code));
-      const near = list.filter((x) => x.from >= lo && x.from <= hi), rest = list.filter((x) => !near.includes(x)).sort((a, b) => a.e.code.localeCompare(b.e.code));
-      const opt = (x) => `<option value="${esc(x.e.id)}">${esc(x.e.code)} ${esc(x.e.name)} · อัตราใหม่เริ่ม ${U.fmtDate(x.from)}${x.done ? ' · ปรับแล้ว' : ''}</option>`;
-      const m = UI.modal({
-        title: 'ปรับเงินเดือนผ่านโปร',
-        sub: 'ระบบเติมวันที่ให้และคิดเงินตามสัดส่วนวันในงวด · ตรวจยอดก่อนกดบันทึก',
-        size: 'lg',
-        body: `<label class="field"><span class="lbl">พนักงาน</span><select class="input" data-emp><option value="">— เลือกพนักงาน —</option>
-            ${near.length ? `<optgroup label="ผ่านโปรช่วงนี้ (${near.length} คน)">${near.map(opt).join('')}</optgroup>` : ''}
-            <optgroup label="พนักงานคนอื่น">${rest.map(opt).join('')}</optgroup></select></label>
-          <div data-info style="margin:8px 0"></div>
-          <div class="form-grid g3">
-            <label class="field"><span class="lbl">อัตราเดิม</span><input class="input" data-old readonly tabindex="-1"></label>
-            <label class="field"><span class="lbl">อัตราใหม่ (บาท)</span><input class="input" type="number" min="0" step="any" data-salary></label>
-            <label class="field"><span class="lbl">วันแรกที่ได้อัตราใหม่</span><input class="input" type="date" data-from><span class="hint">วันถัดจากวันครบทดลองงาน · แก้ได้</span></label></div>
-          <div data-preview></div>`,
-        footer: `<button class="btn" data-close>ปิด</button><button class="btn primary" data-ok disabled>บันทึก</button>`,
-      });
-      const $ = m.$, ok = $('[data-ok]'), out = $('[data-preview]');
-      const cur = () => list.find((x) => x.e.id === $('[data-emp]').value);
-      const plan = () => Pay.probationPlan(Store.s, cur().e, $('[data-salary]').value, $('[data-from]').value);
-      const preview = () => {
-        const x = cur();
-        ok.disabled = true;
-        out.innerHTML = '';
-        if (!x) return ($('[data-old]').value = '');
-        const p = plan();
-        $('[data-old]').value = p.old ? U.num(p.old, p.old % 1 ? 2 : 0) : '';
-        if (p.error) return (out.innerHTML = $('[data-salary]').value || !p.old ? UI.banner('warn', esc(p.error)) : '');
-        ok.disabled = false;
-        const warn = [p.done && 'พนักงานคนนี้เคยบันทึกปรับผ่านทดลองงานแล้ว', p.dup && `มีอัตรา ${U.num(p.dup.salary)} มีผลวันเดียวกันอยู่แล้ว จะถูกแทนที่`, +$('[data-salary]').value < p.old && 'อัตราใหม่ต่ำกว่าอัตราเดิม'].filter(Boolean);
-        const body = x.e.payType === 'D'
-          ? '<p style="margin:0">พนักงานรายวัน: คิดค่าแรงตามอัตราของแต่ละวันที่ทำงาน</p>'
-          : `<table class="tbl compact"><thead><tr><th>ช่วงวันที่</th><th style="text-align:right">อัตรา</th><th style="text-align:right">จำนวนวัน</th><th style="text-align:right">เป็นเงิน</th></tr></thead><tbody>${p.segs.map((g) => `<tr><td>${U.fmtDate(g.from)} – ${U.fmtDate(g.to)}</td><td class="r">${U.num(g.rate, g.rate % 1 ? 2 : 0)}</td><td class="r">${g.days}</td><td class="r">${U.money(g.amount)}</td></tr>`).join('')}
-              <tr><td colspan="3"><b>เงินเดือนงวด ${U.fmtPeriod(p.pk)}</b></td><td class="r"><b>${U.money(p.base)}</b></td></tr></tbody></table>`;
-        out.innerHTML = `${warn.length ? UI.banner('warn', esc(warn.join(' · '))) : ''}<div class="form-sec">ยอดก่อนบันทึก</div>${body}
-          <p class="muted" style="font-size:12.5px;margin:8px 0 0">${p.closed.length ? `งวดที่ปิดแล้ว (${p.closed.map(U.fmtPeriodShort).join(', ')}) ไม่ถูกแก้ · ${x.e.payType === 'D' ? 'ส่วนต่าง' : `ส่วนต่างเงินเดือนประมาณ ${U.money(p.retro)} บาท`}จะเป็นตกเบิกในงวดถัดไปที่คำนวณ<br>` : ''}ยังไม่รวมเงินได้อื่นและเงินหัก · OT และเงินหักขาด/ลา/สาย ของงวดนี้คิดด้วยอัตราใหม่ทั้งงวด</p>`;
-      };
-      $('[data-emp]').addEventListener('change', () => {
-        const x = cur();
-        $('[data-salary]').value = '';
-        $('[data-from]').value = x ? x.from : '';
-        const h = x && info[x.e.code];
-        $('[data-info]').innerHTML = !x ? '' : `<span class="muted" style="font-size:13px">เริ่มงาน ${U.fmtDate(x.e.start)} · ทดลองงาน ${(h && h.days) || 120} วัน · ครบวันที่ ${U.fmtDate(U.addDays(x.from, -1))}</span> ${h && h.result === 'PASS' ? UI.pill('HR ยืนยันผ่านแล้ว', 'ok') : h && h.result === 'FAIL' ? UI.pill('HR บันทึกว่าไม่ผ่าน', 'bad') : UI.pill('ยังไม่มีผลประเมินในระบบ HR', 'off')}${noHr ? ' <span class="muted" style="font-size:12.5px">(อ่านข้อมูล HR ไม่ได้ ใช้ 120 วัน)</span>' : ''}`;
-        preview();
-      });
-      ['[data-salary]', '[data-from]'].forEach((k) => $(k).addEventListener('input', preview));
-      ok.addEventListener('click', () => {
-        const x = cur();
-        if (!x) return;
-        const emp = Store.s.employees.find((e) => e.id === x.e.id), salary = U.r2(+$('[data-salary]').value), from = $('[data-from]').value;
-        const p = emp ? Pay.probationPlan(Store.s, emp, salary, from) : { error: 'ไม่พบพนักงาน' }; // ตรวจซ้ำกับข้อมูลล่าสุด
-        if (p.error) return UI.toast(p.error, 'warn');
-        const fail = (info[emp.code] || {}).result === 'FAIL';
-        if (fail && !confirm('ระบบ HR บันทึกว่าพนักงานคนนี้ไม่ผ่านทดลองงาน ยืนยันปรับเงินเดือน?')) return;
-        Pay.setRate(emp, salary, from, Pay.PROBATION_NOTE);
-        Store.touch('config');
-        changed('ปรับเงินเดือนผ่านทดลองงาน', emp.code);
-        m.close();
-        UI.toast(`บันทึก ${emp.code} แล้ว — งวดที่ยังไม่ปิดต้องคำนวณเงินเดือนใหม่`);
-        PL.App.rerender();
-      });
-    },
-
     empForm(emp) {
       const loanRow = (l, i) => `<div class="form-grid g3" data-loan="${i}" style="padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px">
         <label class="field"><span class="lbl">ประเภท</span><select class="input" data-lf="type"><option value="LOAN" ${l.type !== 'STU' ? 'selected' : ''}>เงินกู้สวัสดิการ</option><option value="STU" ${l.type === 'STU' ? 'selected' : ''}>กยศ.</option></select></label>
@@ -284,6 +211,9 @@
         <button type="button" class="btn sm" data-delloan="${i}">${UI.icon('trash', 15)} ลบ</button>
         <span class="hint">${l.id ? `หักแล้ว ${U.num(PL.Payroll.loanState(Store.s, Store.pk, emp, l).paid, 2)} · คงเหลือ ${U.num(PL.Payroll.loanState(Store.s, Store.pk, emp, l).left, 2)}` : 'รายการใหม่'}</span></div>`;
       const s = Store.s, p = Object.assign(Pay.profile(), emp.pay);
+      // อัตราแรกใส่ที่นี่ · หลังจากนั้นปรับที่เมนู ปรับเงินเดือน ที่เดียว · ใส่อัตราแรกผิดและยังไม่เคยจ่าย กดแก้ได้ (fixable)
+      let first = !(+emp.salary) && !(emp.rates || []).length;
+      const fixable = !first && Pay.firstRate(s, emp);
       const itemBy = Pay.itemMap(s), regs = Pay.recurAll(p).filter((r) => !r.to || r.to >= Store.pk);
       const num = (name, label, val, hint = '') => `<label class="field"><span class="lbl">${label}</span><input class="input" type="number" min="0" step="any" name="${name}" value="${esc(val || 0)}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
       const m = UI.modal({
@@ -292,8 +222,8 @@
         size: 'lg',
         body: `<div class="form-sec">อัตราค่าจ้าง</div><div class="form-grid g3">
             <label class="field"><span class="lbl">ประเภทการจ้าง</span><select class="input" name="payType"><option value="M" ${emp.payType !== 'D' ? 'selected' : ''}>รายเดือน</option><option value="D" ${emp.payType === 'D' ? 'selected' : ''}>รายวัน</option></select></label>
-            ${num('salary', 'เงินเดือน / ค่าแรงต่อวัน (บาท)', emp.salary)}
-            <label class="field"><span class="lbl">อัตราใหม่มีผลตั้งแต่</span><input class="input" type="date" name="rateFrom" value="${esc(Store.range().start)}"><span class="hint">ใช้เมื่อแก้อัตรา · ย้อนไปงวดที่ปิดแล้ว = ตกเบิก</span></label>
+            <label class="field"><span class="lbl">เงินเดือน / ค่าแรงต่อวัน (บาท)</span><input class="input" type="number" min="0" step="any" name="salary" value="${esc(emp.salary || 0)}" ${first ? '' : 'readonly'}><span class="hint" data-salhint>${first ? 'อัตราแรกของพนักงาน ใช้ตั้งแต่วันเริ่มงาน' : `<a href="#/raise?emp=${encodeURIComponent(emp.code)}" data-close>ปรับที่เมนู ปรับเงินเดือน</a>${fixable ? ' · <a href="#" data-fixfirst>ใส่อัตราแรกผิด แก้ตัวเลข</a>' : ''}`}</span></label>
+            <label class="field" data-ratefrom style="display:none"><span class="lbl req">อัตราใหม่มีผลตั้งแต่</span><input class="input" type="date" name="rateFrom" value="${esc(Store.range().start)}"><span class="hint">ย้อนไปงวดที่ปิดแล้ว = ตกเบิก</span></label>
             ${num('pvd', 'กองทุนสำรองเลี้ยงชีพ (% ของเงินเดือน)', p.pvd, 'นายจ้างสมทบเท่ากัน')}
             <label class="check"><input type="checkbox" name="sso" ${p.sso !== false ? 'checked' : ''}> หักประกันสังคม</label>
             <label class="check"><input type="checkbox" name="dilig" ${p.dilig ? 'checked' : ''}> มีสิทธิ์เบี้ยขยัน</label></div>
@@ -344,12 +274,32 @@
           drawLoans(arr);
         }
       });
+      const fix = m.$('[data-fixfirst]');
+      if (fix) fix.addEventListener('click', (e) => {
+        e.preventDefault();
+        first = true;
+        m.$('[name=salary]').readOnly = false;
+        m.$('[data-ratefrom]').style.display = 'none';
+        m.$('[data-salhint]').textContent = 'แก้ตัวเลขที่ใส่ผิด มีผลกับทุกงวดที่ยังไม่ปิด ไม่คิดโปรเรทและไม่บันทึกเป็นการปรับเงินเดือน';
+        m.$('[name=salary]').focus();
+      });
+      // เปลี่ยนรายเดือน ↔ รายวัน: อัตราเดิมใช้ต่อไม่ได้ จึงเปิดให้ใส่อัตราใหม่พร้อมวันที่มีผลในฟอร์มนี้
+      m.$('[name=payType]').addEventListener('change', (e) => {
+        if (first) return;
+        const ch = e.target.value !== (emp.payType === 'D' ? 'D' : 'M'), sal = m.$('[name=salary]');
+        sal.readOnly = !ch;
+        sal.value = ch ? '' : emp.salary || 0;
+        m.$('[data-ratefrom]').style.display = ch ? '' : 'none';
+        m.$('[data-salhint]').style.display = ch ? 'none' : '';
+      });
       m.$('[data-ok]').addEventListener('click', () => {
         const f = UI.formData(m.el);
         const taxId = f.taxId.replace(/\D/g, '');
         const tErr = U.taxIdError(taxId);
         if (tErr) return UI.toast('เลขประจำตัวผู้เสียภาษี: ' + tErr, 'warn');
-        if (+emp.salary !== +f.salary && !f.rateFrom) return UI.toast('กรุณาระบุวันที่อัตราใหม่มีผล', 'warn');
+        const typeChanged = emp.payType !== f.payType, salaryChanged = +emp.salary !== +f.salary;
+        if (!first && typeChanged && !(salaryChanged && +f.salary > 0)) return UI.toast('เปลี่ยนประเภทการจ้างแล้ว กรุณาใส่อัตราใหม่ให้ตรงกับประเภท (ต่อเดือนหรือต่อวัน)', 'warn');
+        if (!first && typeChanged && !f.rateFrom) return UI.toast('กรุณาระบุวันที่อัตราใหม่มีผล', 'warn');
         const loans = readLoans().filter((l) => l.principal > 0 && l.perPeriod > 0).map((l) => Object.assign(l, { id: l.id || 'LN' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }));
         emp.pay = Object.assign(p, {
           loans, sso: f.sso, dilig: f.dilig, pvd: Math.min(15, +f.pvd || 0), taxId, spouse: f.spouse,
@@ -357,9 +307,10 @@
           bank: f.bank, acct: f.acct, address: (f.address || '').trim(),
           prevYear: +f.prevYear ? String(+f.prevYear) : '', prevIncome: +f.prevIncome || 0, prevTax: +f.prevTax || 0, prevSso: +f.prevSso || 0, prevPvd: +f.prevPvd || 0,
         });
-        if (emp.payType !== f.payType || +emp.salary !== +f.salary) {
+        if (typeChanged || (first && salaryChanged)) {
           emp.payType = f.payType;
-          if (+emp.salary !== +f.salary) Pay.setRate(emp, f.salary, f.rateFrom);
+          if (first) Pay.setFirstRate(emp, f.salary);
+          else Pay.setRate(emp, f.salary, f.rateFrom, f.payType === 'D' ? 'เปลี่ยนเป็นรายวัน' : 'เปลี่ยนเป็นรายเดือน');
           Store.touch('config');
         }
         changed('แก้ไขข้อมูลเงินเดือน', emp.code);
