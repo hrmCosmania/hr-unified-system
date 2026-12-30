@@ -915,4 +915,26 @@ t('Dashboard: ยอดรวมตรงกับทะเบียน ส่�
   const over = globalThis.PL.Insight.otOverLimit(week.concat(day('2026-10-11', 1), day('2026-10-12', 600)), ids);
   assert.deepStrictEqual([over.length, over[0].weeks, over[0].max, over[0].from], [1, 1, 2161, '2026-10-05']);
 });
+t('Dashboard: รายการหักรวมกันเท่าเงินสุทธิ กรองแผนกแล้วยอดรวมครบ เทียบงวดก่อน และปิดงวดทันวันจ่าย', () => {
+  const s = Seed.build(), I = globalThis.PL.Insight;
+  Pay.ensure(s);
+  s.pay.runs = {};
+  Pay.run(s, '2026-09');
+  const run = Pay.run(s, '2026-10');
+  const D = I.data(s, '2026-10'), v = Object.fromEntries(D.ded.map((x) => [x.key, x.value]));
+  assert.ok(Math.abs(v.gross - v.sso - v.tax - v.loan - v.time - v.pvd - v.other - v.net) < 0.01);
+  assert.strictEqual(v.net, run.totals.net);
+  assert.strictEqual(D.ded[0].prev, s.pay.runs['2026-09'].totals.gross);
+  assert.ok(Math.abs(U.sum(D.deptAll, (d) => d.cost) - D.now.cost) < 0.01);
+  assert.ok(Math.abs(U.sum(D.deptAll, (d) => I.data(s, '2026-10', { dept: d.dept }).now.cost) - D.now.cost) < 0.01);
+  assert.deepStrictEqual(I.data(s, '2026-10', { dept: D.deptAll[0].dept }).deptAll, D.deptAll);
+  assert.ok(D.topSalary.length === 5 && D.topSalary.every((r, i, a) => r.payType !== 'D' && (!i || a[i - 1].salary >= r.salary)));
+  // หัก กยศ. แยกจากหักอื่น ๆ
+  const base = [{ gross: 100, sso: 5, tax: 0, timeDed: 0, pvd: 0, other: 30, net: 65, deductions: [{ code: 'STU', amount: 20 }, { code: 'ADV', amount: 10 }] }];
+  assert.deepStrictEqual(I.deductions(s, base).filter((x) => ['loan', 'other'].includes(x.key)).map((x) => x.value), [20, 10]);
+  assert.strictEqual(D.onTime.pct, null); // ยังไม่ปิดงวด = ไม่มีตัวเลข
+  Object.assign(s.pay.runs['2026-09'], { status: 'APPROVED', payDate: '2026-09-30', approvedAt: '2026-09-29T05:00:00.000Z' });
+  Object.assign(s.pay.runs['2026-10'], { status: 'APPROVED', payDate: '2026-10-31', approvedAt: '2026-11-02T05:00:00.000Z' });
+  assert.deepStrictEqual(I.onTime(s, '2026-10'), { n: 2, ok: 1, pct: 50 });
+});
 console.log(`\n${pass} passed`);

@@ -48,8 +48,39 @@
     return Object.values(by).sort((a, b) => b.max - a.max);
   };
 
-  I.data = (s, pk) => {
-    const runOf = (k) => (s.pay.runs[k] ? Pay.status(s, k).run : null);
+  /* รายการหักเงินเดือน: เงินได้รวม − ทุกรายการ = เงินสุทธิพอดี (กยศ. = รายการรหัส STU หรือชื่อมีคำว่า กยศ) */
+  I.deductions = (s, rows) => {
+    const stu = new Set(['STU', ...((s.pay && s.pay.items) || []).filter((x) => x.kind === 'DED' && /กยศ/.test(x.name)).map((x) => x.code)]);
+    const loan = sum(rows, (r) => U.sum(r.deductions.filter((d) => !d.time && stu.has(d.code)), (d) => d.amount));
+    return [
+      { key: 'gross', label: 'เงินเดือนรวม (Gross Pay)', value: sum(rows, (r) => r.gross) },
+      { key: 'sso', label: 'ประกันสังคม (SSO)', value: sum(rows, (r) => r.sso) },
+      { key: 'tax', label: 'ภาษีหัก ณ ที่จ่าย', value: sum(rows, (r) => r.tax) },
+      { key: 'loan', label: 'กยศ.', value: loan },
+      { key: 'time', label: 'หักขาด / ลา / สาย', value: sum(rows, (r) => r.timeDed) },
+      { key: 'pvd', label: 'กองทุนสำรองเลี้ยงชีพ', value: sum(rows, (r) => r.pvd) },
+      { key: 'other', label: 'อื่น ๆ', value: U.r2(sum(rows, (r) => r.other) - loan) },
+      { key: 'net', label: 'เงินเดือนสุทธิ (Net Pay)', value: sum(rows, (r) => r.net) },
+    ];
+  };
+
+  /* งวดที่ปิดทันวันจ่าย (อนุมัติไม่เกินวันที่จ่าย) — ระบบไม่ได้บันทึกว่าโอนเงินจริงเมื่อไร จึงวัดจากวันปิดงวด */
+  I.onTime = (s, pk) => {
+    const L = Object.keys(s.pay.runs).filter((k) => k <= pk).sort().slice(-12).map((k) => s.pay.runs[k])
+      .filter((r) => r.status === 'APPROVED' && r.approvedAt && r.payDate);
+    const day = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${U.pad(d.getMonth() + 1)}-${U.pad(d.getDate())}`; };
+    const ok = L.filter((r) => day(r.approvedAt) <= r.payDate).length;
+    return { n: L.length, ok, pct: L.length ? (ok / L.length) * 100 : null };
+  };
+
+  /* opt.all = รวมทุกบริษัท (ไม่กรองตามบริษัทที่เลือก) · opt.dept = เฉพาะแผนก */
+  I.data = (s, pk, opt = {}) => {
+    const deptOf = (r) => r.dept || 'ไม่ระบุแผนก';
+    const viewOf = (k) => (s.pay.runs[k] ? (opt.all && PL.Co ? PL.Co.all(() => Pay.status(s, k).run) : Pay.status(s, k).run) : null);
+    const runOf = (k) => {
+      const v = viewOf(k);
+      return v && opt.dept ? { ...v, rows: v.rows.filter((r) => deptOf(r) === opt.dept) } : v;
+    };
     const run = runOf(pk);
     if (!run) return null;
     const rows = run.rows, now = headline(rows), R = E.range(s, pk);
@@ -84,12 +115,22 @@
       { label: 'นายจ้างสมทบ ประกันสังคม + กองทุน', value: sum(rows, (r) => r.ssoEr + r.pvdEr) },
     ];
 
-    const monthly = rows.filter((r) => r.payType !== 'D' && !r.offCycle && r.salary > 0);
+    const salaried = (list) => list.filter((r) => r.payType !== 'D' && !r.offCycle && r.salary > 0);
+    const mean = (list) => (list.length ? U.r2(U.sum(list, (r) => r.salary) / list.length) : null);
+    const monthly = salaried(rows);
     const bands = I.BANDS.map(([lo, hi, label]) => ({ label, value: monthly.filter((r) => r.salary >= lo && r.salary < hi).length }));
 
     const ids = new Set(rows.map((r) => r.e)), row = Object.fromEntries(rows.map((r) => [r.e, r]));
+    // แผนกทั้งหมด (ไม่กรองแผนก) ใช้กับกราฟวงกลมและตัวเลือกแผนก
+    const allRows = viewOf(pk).rows, allCost = {};
+    allRows.forEach((r) => (allCost[deptOf(r)] = (allCost[deptOf(r)] || 0) + I.costOf(r)));
+    const deptAll = Object.entries(allCost).map(([dept, cost]) => ({ dept, cost: U.r2(cost) })).sort((a, b) => b.cost - a.cost);
+    const prevDed = prevRun ? I.deductions(s, prevRun.rows) : null;
+    const ded = I.deductions(s, rows).map((x, i) => ({ ...x, pct: now.gross ? (x.value / now.gross) * 100 : 0, prev: prevDed ? prevDed[i].value : null }));
     return {
-      pk, run, now, prev, trend, byDept, parts, bands,
+      pk, run, now, prev, trend, byDept, deptAll, ded, onTime: I.onTime(s, pk),
+      avgSalary: mean(monthly), prevAvgSalary: prevRun ? mean(salaried(prevRun.rows)) : null,
+      topSalary: monthly.slice().sort((a, b) => b.salary - a.salary).slice(0, 5), parts, bands,
       joined: rows.filter((r) => inR(r.start)), left: rows.filter((r) => inR(r.end)),
       daily: rows.filter((r) => r.payType === 'D' && !r.offCycle).length,
       monthlyN: monthly.length, median: median(monthly.map((r) => r.salary)),

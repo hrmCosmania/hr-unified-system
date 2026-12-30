@@ -587,7 +587,7 @@
     }
     const s = PL.Store.s, title = plain(out.title);
     return g.HRReport.run(kind, {
-      org: s.company.name, title, sub: out.sub || `งวด ${U.fmtPeriod(PL.Store.pk)}`, note: plain(out.note), sign: out.sign,
+      org: out.org || s.company.name, title, sub: out.sub || `งวด ${U.fmtPeriod(PL.Store.pk)}`, note: plain(out.note), sign: out.sign,
       kv: (out.kv || []).map(([k, v]) => [plain(k), plain(v)]),
       file: kind === 'xlsx' ? out.file.replace(/\.csv$/, '') : `${title}_${PL.Store.pk}`,
       sections: (out.sections || [{ cols: (kind !== 'xlsx' && out.paperCols) || out.cols, rows: out.rows }]).map((x) => ({ ...x, cols: xCols(x.cols) })),
