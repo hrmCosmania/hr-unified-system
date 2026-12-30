@@ -1,7 +1,7 @@
 /* ทดสอบเอนจินเงินเดือน: node tests/payroll.test.js */
 const path = require('path');
 const assert = require('assert');
-['util', 'engine', 'payroll', 'memo', 'seed'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['util', 'engine', 'payroll', 'memo', 'seed', 'insight'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const { U, Engine: E, Payroll: Pay, Seed } = globalThis.PL;
 
 let pass = 0;
@@ -896,5 +896,23 @@ t('รายละเอียดรายคน: ทุกแถวและย
   all.forEach((v) => assert.strictEqual(U.r2(v[at('รวมเงินได้')] - v[at('รวมรายการหัก')]), v[d.cols.length - 1]));
   d.cols.forEach((c, i) => c.grp !== 'sum' && c.grp !== 'net' && assert.ok(d.groups.some((g) => g.rows.some((r) => r.v[i])), c.name));
   assert.strictEqual(d.n, run.rows.length);
+});
+t('Dashboard: ยอดรวมตรงกับทะเบียน ส่วนประกอบ/แผนกรวมกันเท่าต้นทุน และ OT เกิน 36 ชม./สัปดาห์', () => {
+  const s = Seed.build(); // ข้อมูลตัวอย่าง ก.ย.–ต.ค. 2569
+  Pay.ensure(s);
+  const run = Pay.run(s, '2026-10');
+  const D = globalThis.PL.Insight.data(s, '2026-10');
+  assert.strictEqual(D.now.cost, run.totals.cost);
+  assert.strictEqual(D.now.net, run.totals.net);
+  assert.ok(Math.abs(U.sum(D.parts, (p) => p.value) - D.now.timeDed - D.now.cost) < 0.01);
+  assert.ok(Math.abs(U.sum(D.byDept, (d) => d.cost) - D.now.cost) < 0.01);
+  assert.strictEqual(U.sum(D.bands, (b) => b.value), D.monthlyN);
+  const ids = new Set(['A']);
+  const day = (d, min) => ({ e: 'A', d, ot1: 0, ot15: min, ot2: 0, ot3: 0 });
+  // จ. 5 – อา. 11 ต.ค. 2569 = สัปดาห์เดียว: 36 ชม. พอดีไม่เกิน, เกิน 1 นาทีถือว่าเกิน · จันทร์ถัดไปนับใหม่
+  const week = ['05', '06', '07', '08', '09', '10'].map((d) => day('2026-10-' + d, 360));
+  assert.strictEqual(globalThis.PL.Insight.otOverLimit(week, ids).length, 0);
+  const over = globalThis.PL.Insight.otOverLimit(week.concat(day('2026-10-11', 1), day('2026-10-12', 600)), ids);
+  assert.deepStrictEqual([over.length, over[0].weeks, over[0].max, over[0].from], [1, 1, 2161, '2026-10-05']);
 });
 console.log(`\n${pass} passed`);
