@@ -617,10 +617,6 @@ pre.code { padding: 10px 12px; display: block; overflow: auto; white-space: pre;
 }
 
 /* ---------- รายงานรายละเอียด / สรุปสำหรับฝ่ายบัญชี ---------- */
-.rep-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; padding-bottom: 10px; border-bottom: 2px solid var(--brand); }
-.rep-head h3 { margin: 4px 0 2px; font-family: var(--font-head); font-size: 18px; }
-.rep-head .muted { font-size: 12.5px; }
-.rep-status { text-align: right; }
 .rep-h4 { font-size: 14px; margin: 0 0 8px; color: var(--brand-700); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rep-tbl { width: 100%; }
 .rep-tbl td.b { font-weight: 600; }
@@ -631,17 +627,10 @@ pre.code { padding: 10px 12px; display: block; overflow: auto; white-space: pre;
 .rep-tbl th { position: static !important; }
 .rep-tbl thead tr:first-child th[rowspan] { vertical-align: bottom; }
 .rep-wide .rep-tbl td, .rep-wide .rep-tbl th { white-space: nowrap; }
-.rep-sign { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 36px; text-align: center; font-size: 13px; }
-.rep-line { border-bottom: 1px dotted #888; height: 34px; margin-bottom: 6px; }
-@media (max-width: 720px) {
-  .rep-sign { grid-template-columns: minmax(0, 1fr); }
-  .rep-status { text-align: left; }
-}
 @media print {
   .rep-wide .rep-tbl td, .rep-wide .rep-tbl th { padding: 2px 4px; font-size: 8.5px; }
   .rep-tbl tr.rep-grp td, .rep-tbl tr.rep-sub td, .rep-tbl tr.rep-total td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .rep-tbl tr { break-inside: avoid; }
-  .rep-sign { break-inside: avoid; }
 }
 
 /* ---------- ฐานข้อมูลคลาวด์: เข้าสู่ระบบ / โหลด / สถานะบันทึก ---------- */
@@ -906,12 +895,10 @@ body.embedded .sidebar, body.embedded .hamburger { display: none !important; }
 }
 
 /* รายงานเงินเดือน: เมนูแบ่งกลุ่ม + ตารางสรุปเหนือรายการ */
-.rp-menu { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin-bottom: 14px; }
-.rp-row { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: start; }
-.rp-row > span { padding-top: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.rp-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.rp-row button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-.rp-row button:hover { border-color: var(--brand); color: var(--brand-700); }
-.rp-row button.active { background: var(--brand-600); border-color: var(--brand-600); color: #fff; font-weight: 600; }
+.ar-group { padding: 10px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ar-group:first-child { padding-top: 2px; }
+.rp-text .m-val { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.ar-main .mini-stats[data-kv] { grid-template-columns: repeat(auto-fit, minmax(156px, 1fr)); }
+.rp-top { margin-bottom: 14px; } .rp-top .mini-stats { margin-bottom: 0; }
 .rp-sum { max-width: 720px; margin-bottom: 14px; }
-@media (max-width: 760px) { .rp-row { grid-template-columns: minmax(0, 1fr); } .rp-row > span { padding-top: 0; } }
+@media (max-width: 1180px) { .ar-group { flex: 1 1 100%; } }

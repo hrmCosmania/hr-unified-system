@@ -6,12 +6,37 @@
   const esc = U.esc;
   const m2 = (n) => U.money(n);
   const st = { tab: 'register', taxOnly: false, year: '', q: '', dept: '', group: true, find: '', changed: true };
+  const who = (r) => `<div class="emp-name nowrap">${esc(r.name)}</div><div class="emp-code">${esc(r.code)}</div>`;
+  const total = (rows, ...keys) => m2(U.sum(rows, (r) => U.sum(keys, (k) => r[k] || 0)));
+  // [คีย์, ชื่อรายงาน, คำอธิบาย] — เลขที่รายงานเรียงต่อกันทุกหมวด
   const GROUPS = [
-    ['Payroll Reports', [['register', 'Payroll Register', 'list'], ['earn', 'รายได้ (Earnings)', 'banknote'], ['deduct', 'รายการหัก (Deductions)', 'receipt'], ['netpay', 'เงินได้สุทธิ', 'wallet'], ['compare', 'เปรียบเทียบเดือนก่อน', 'refresh'], ['cost', 'ต้นทุนเงินเดือน', 'bars']]],
-    ['ภาษีและการเงิน', [['sso', 'ประกันสังคม (สปส.1-10)', 'users'], ['pnd1', 'ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)', 'file'], ['stu', 'กยศ.', 'receipt'], ['bank', 'ธนาคาร / ไฟล์โอน', 'send'], ['pvd', 'กองทุนสำรองเลี้ยงชีพ', 'users'], ['pnd1k', 'ภ.ง.ด.1ก', 'file'], ['cert', '50 ทวิ', 'printer']]],
-    ['เอกสารและสรุป', [['memo', 'รายงานเสนออนุมัติ', 'file'], ['detail', 'รายละเอียดเงินเดือน', 'list'], ['acct', 'สรุปสำหรับฝ่ายบัญชี', 'calculator'], ['loan', 'เงินกู้สวัสดิการ', 'list'], ['year', 'สรุปรายปี', 'calendar']]],
+    ['Payroll Reports', [
+      ['register', 'Payroll Register', 'สรุปเงินเดือนพนักงานทุกคนในงวด: เงินได้ รายการหัก และยอดสุทธิ'],
+      ['earn', 'รายได้ (Earnings)', 'เงินได้แยกตามรายการของแต่ละคน พร้อมยอดรวมต่อรายการ'],
+      ['deduct', 'รายการหัก (Deductions)', 'ประกันสังคม ภาษี หักขาด/ลา/สาย และเงินหักอื่น แยกตามรายการ'],
+      ['netpay', 'เงินได้สุทธิ', 'จากเงินได้รวม หักทีละขั้นจนถึงยอดที่พนักงานได้รับจริง'],
+      ['compare', 'เปรียบเทียบเดือนก่อน', 'ใครเข้าใหม่ ใครหายไป ใครยอดเปลี่ยน และเปลี่ยนเพราะรายการไหน'],
+      ['cost', 'ต้นทุนเงินเดือน', 'ต้นทุนของบริษัทแยกตามบริษัท แผนก และ Cost Center (แสดงทั้งสองบริษัทเสมอ)'],
+    ]],
+    ['ภาษีและการเงิน', [
+      ['sso', 'ประกันสังคม (สปส.1-10)', 'ค่าจ้างและเงินสมทบของลูกจ้างและนายจ้างรายคน ที่ต้องนำส่งประกันสังคม'],
+      ['pnd1', 'ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.1)', 'ใบแนบ ภ.ง.ด.1 เงินได้ตามมาตรา 40(1) ของเดือนที่จ่าย'],
+      ['stu', 'กยศ.', 'ยอดหักและยอดนำส่งเงินกู้ กยศ. รายคน'],
+      ['bank', 'ธนาคาร / ไฟล์โอน', 'ยอดโอนรายคนตามเลขที่บัญชี พร้อมยอดรวมต่อธนาคาร สำหรับทำไฟล์โอนเงิน'],
+      ['pvd', 'กองทุนสำรองเลี้ยงชีพ', 'เงินสะสมของลูกจ้างและเงินสมทบของนายจ้างที่ต้องนำส่ง'],
+      ['pnd1k', 'ภ.ง.ด.1ก', 'แบบยื่นภาษีเงินได้หัก ณ ที่จ่ายประจำปี'],
+      ['cert', '50 ทวิ', 'เลือกพนักงานเพื่อดูและพิมพ์ทีละฉบับ หรือพิมพ์ทั้งหมดในครั้งเดียว'],
+    ]],
+    ['เอกสารและสรุป', [
+      ['memo', 'รายงานเสนออนุมัติ', 'เอกสารทางการ A4 สำหรับเสนอผู้บริหารอนุมัติงวด'],
+      ['detail', 'รายละเอียดเงินเดือน', 'ทุกรายการเงินได้และเงินหักรายคน แยกแผนก · พิมพ์เป็นเอกสาร A4 แนวนอน'],
+      ['acct', 'สรุปสำหรับฝ่ายบัญชี', 'ยอดตามประเภท รายการบันทึกบัญชี และเงินที่ต้องจ่าย/นำส่ง'],
+      ['loan', 'เงินกู้สวัสดิการ', 'ยอดหักเงินกู้สวัสดิการของงวดและยอดคงเหลือ'],
+      ['year', 'สรุปรายปี', 'เงินได้และภาษีทั้งปี นับเฉพาะงวดที่ปิดแล้ว'],
+    ]],
   ];
-  const TABS = GROUPS.flatMap(([, list]) => list.map(([key, label]) => ({ key, label })));
+  const TABS = GROUPS.flatMap(([, list]) => list.map(([key, label, desc]) => ({ key, label, desc }))).map((x, i) => ({ ...x, no: U.pad(i + 1) }));
+  const BOOK = ['register', 'earn', 'deduct', 'netpay', 'compare', 'cost', 'sso', 'pnd1', 'stu', 'bank', 'pvd', 'detail', 'acct', 'loan']; // รายงานของงวดที่รวมเป็นไฟล์เดียวได้
   // ชื่อบนหัวเอกสารที่ส่งออก [ไทย, อังกฤษ]
   const DOC_TITLES = {
     register: ['ทะเบียนเงินเดือน', 'PAYROLL REGISTER'], earn: ['รายงานรายได้', 'EARNINGS'], deduct: ['รายงานรายการหัก', 'DEDUCTIONS'], netpay: ['รายงานเงินได้สุทธิ', 'NET PAY'],
@@ -43,6 +68,12 @@
       footer: 'เอกสารลับ · มีข้อมูลส่วนบุคคล โปรดเก็บเป็นความลับ',
     };
   };
+  // ค่าสรุป [ชื่อ, ค่า] → กล่องตัวเลขแบบเดียวกับรายงานบันทึกเวลา
+  const tiles = (kv) => kv.map(([k, v]) => {
+    const x = String(v).replace(/<[^>]+>/g, ''), m = x.match(/^([+-]?[\d,]+\.\d\d)(?: \((.+)\))?$/), n = x.match(/^([\d,]+) (คน|ราย|รายการ|งวด)$/);
+    const [val, sub, cls] = m ? [m[1], m[2] || 'บาท', ''] : n ? [n[1], n[2], ''] : [v, '', ' rp-text'];
+    return `<div class="mini${cls}"><div class="m-label">${k}</div><div class="m-val">${val}</div>${sub ? `<div class="m-sub">${sub}</div>` : ''}</div>`;
+  }).join('');
   const YEAR_TABS = ['year', 'pnd1k', 'cert'];
   const years = (s) => [...new Set(Object.keys(s.pay.runs).map((k) => k.slice(0, 4)).concat(Store.pk.slice(0, 4)))].sort();
   const yearSelect = (s) => `<select class="input sm no-print" data-year>${years(s).map((y) => `<option value="${y}" ${y === st.year ? 'selected' : ''}>ปีภาษี ${+y + 543}</option>`).join('')}</select>`;
@@ -128,14 +159,19 @@
       if (!TABS.some((t) => t.key === st.tab)) st.tab = 'register';
       const s = Store.s, pk = Store.pk;
       const ps = Pay.status(s, pk), run = ps.run;
-      const menu = `<div class="card rp-menu no-print">${GROUPS.map(([g, list]) => `<div class="rp-row"><span>${g}</span><div>${list.map(([k, label, icon]) => `<button type="button" class="${k === st.tab ? 'active' : ''}" data-tab="${k}">${UI.icon(icon, 15)} ${label}</button>`).join('')}</div></div>`).join('')}</div>`;
       const yearly = YEAR_TABS.includes(st.tab);
       el.innerHTML = `${UI.stepHeader('payreports', UI.reportBtns())}
         ${yearly ? '' : PL.payBanner(s, pk, ps)}
-        ${menu}<div data-body></div>`;
-      el.querySelector('.rp-menu').addEventListener('click', (e) => {
+        <div class="ar-layout">
+          <nav class="card ar-side no-print" aria-label="เลือกรายงาน">${GROUPS.map(([g, list]) => `<div class="ar-group">${g}</div>${list.map(([k]) => { const d = TABS.find((x) => x.key === k); return `<button type="button" class="ar-item ${k === st.tab ? 'active' : ''}" data-tab="${k}" ${k === st.tab ? 'aria-current="true"' : ''}><small>${d.no}</small><span>${d.label}</span></button>`; }).join('')}`).join('')}
+            ${run ? `<button type="button" class="btn sm ar-all" data-book title="รายงานของงวดนี้ในไฟล์เดียว แยกชีตละรายงาน (ไม่รวมรายงานรายปี 50 ทวิ และเอกสารเสนออนุมัติ)">${UI.icon('download', 15)} Excel รวมรายงานงวดนี้</button>` : ''}</nav>
+          <div class="ar-main" data-body></div>
+        </div>`;
+      el.querySelector('.ar-side').addEventListener('click', (e) => {
+        if (e.target.closest('[data-book]')) return this.book(s, run);
         const b = e.target.closest('[data-tab]');
         if (b) {
+          if (b.dataset.tab !== st.tab) st.find = ''; // คำค้นใช้เฉพาะรายงานที่กำลังดู (แผนกที่เลือกยังคงอยู่)
           st.tab = b.dataset.tab;
           PL.App.rerender();
         }
@@ -154,13 +190,34 @@
         return Object.assign(doc, { title: DOC_TITLES[st.tab][0], note: '', sign: true, raw: RAW_CSV.includes(st.tab), brand: brandOf(s, run, doc) });
       });
     },
-    head(title, kv, note) {
-      const s = Store.s;
-      this._head = { title, kv, note: String(note || '').replace(/<label[\s\S]*?<\/label>( · )?|— <a[\s\S]*?<\/a>/g, '') }; // ใช้เป็นหัวรายงานตอนพิมพ์/ส่งออก
-      return `<div class="card-head"><h3>${title}</h3></div>
-        <div class="print-only" style="margin-bottom:6px"><b>${esc(s.company.name)}</b> · ${title}</div>
-        <div class="kv kv-wide">${kv.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>
-        ${note ? `<p class="muted" style="font-size:12.5px;margin:10px 0 14px">${note}</p>` : '<div style="height:14px"></div>'}`;
+    // Excel ไฟล์เดียวของทั้งงวด: วาดแต่ละรายงานนอกจอโดยไม่ใช้ตัวกรอง แล้วเอาตารางมาเป็นชีต
+    book(s, run) {
+      const keep = { ...st }, head = this._head;
+      try {
+        Object.assign(st, { tab: 'register', dept: '', find: '', changed: false, taxOnly: false });
+        const sections = BOOK.map((k) => {
+          const d = TABS.find((x) => x.key === k), out = this[k](document.createElement('div'), run);
+          return out && { title: `${d.no} ${d.label}`, sheet: `${d.no} ${d.label}`, cols: out.cols, rows: out.table ? out.table._rows : out.rows };
+        }).filter(Boolean);
+        UI.report('xlsx', { title: 'รายงานเงินเดือน', file: `payroll-reports_${run.pk}.csv`, sections, brand: { ...brandOf(s, run, {}), titleEn: 'PAYROLL REPORTS' } });
+      } finally {
+        Object.assign(st, keep);
+        this._head = head;
+      }
+    },
+    /* หัวการ์ดแบบเดียวกับรายงานบันทึกเวลา: เลขที่ · ชื่อ → คำอธิบาย → แถบกรอง → กล่องตัวเลข (หมายเหตุอยู่ท้ายตาราง ดู tail) */
+    head(title, kv, note, bar = '') {
+      const s = Store.s, d = TABS.find((x) => x.key === st.tab);
+      this._head = { title, kv, note: String(note || '').replace(/— <a[\s\S]*?<\/a>/g, '') }; // ใช้เป็นหัวรายงานตอนพิมพ์/ส่งออก
+      this._note = note || '';
+      return `<div class="card-head"><h3>${d.no} · ${title}</h3></div>
+        <div class="print-only" style="margin-bottom:6px"><b>${esc(s.company.name)}</b></div>
+        <p class="muted ar-desc">${d.desc}</p>
+        ${bar ? `<div class="toolbar no-print">${bar}</div>` : ''}
+        ${kv.length ? `<div class="mini-stats" data-kv>${tiles(kv)}</div>` : ''}`;
+    },
+    tail() {
+      return `<div data-tbl></div>${this._note ? `<p class="muted ar-note">${this._note}</p>` : ''}`;
     },
     // หมายเหตุยอดที่ไม่อยู่ในแบบภาษี (เงินได้ไม่คิดภาษี) และเงินหักก่อนภาษีที่ลดเงินได้ไปแล้ว
     taxNote(rows) {
@@ -175,24 +232,13 @@
       return t;
     },
 
-    // หัวรายงานที่พิมพ์/ส่งต่อ: ชื่อบริษัท งวด สถานะ
-    runHead(s, run, title) {
-      const R = E.range(s, run.pk), draft = run.status !== 'APPROVED';
-      return `<div class="rep-head"><div><b>${esc(s.company.name)}</b>${s.pay.settings.companyTaxId ? ` <span class="muted">เลขผู้เสียภาษี ${esc(U.fmtTaxId(s.pay.settings.companyTaxId))}</span>` : ''}<h3>${title}</h3>
-        <div class="muted">งวด ${U.fmtPeriod(run.pk)} (${U.fmtDate(R.start)} – ${U.fmtDate(R.end)}) · วันที่จ่าย ${U.fmtDate(run.payDate)}</div></div>
-        <div class="rep-status">${draft ? UI.pill('ฉบับร่าง — ยังไม่ปิดงวด', 'warn') : UI.pill(`ปิดงวดแล้ว ${U.fmtStamp(run.approvedAt)}`, 'ok')}<div class="muted" style="font-size:11.5px;margin-top:4px">พิมพ์เมื่อ ${U.fmtStamp(U.nowISO())} โดย ${esc(s.user.name)}</div></div></div>`;
-    },
-    signBlock() {
-      return `<div class="rep-sign">${['ผู้จัดทำ', 'ผู้ตรวจสอบ', 'ผู้อนุมัติ'].map((x) => `<div><div class="rep-line"></div>${x}<br><span class="muted">วันที่ ......../......../........</span></div>`).join('')}</div>`;
-    },
-
     /* ---------- รายงานเสนออนุมัติ (เอกสารทางการ A4) ---------- */
     memo(body, run) {
       const s = Store.s, co = PL.Co ? PL.Co.code() : '', pp = U.periodShift(run.pk, -1);
       const prev = s.pay.runs[pp] && PL.Co ? PL.Co.run(s.pay.runs[pp], pp) : s.pay.runs[pp];
       const d = PL.Memo.data(s, run, co, prev);
       const html = PL.Memo.html(d);
-      body.innerHTML = html;
+      body.innerHTML = `<div class="card">${this.head('รายงานเสนออนุมัติ', [], '')}${html}</div>`;
       return {
         file: `payroll-memo_${run.pk}.csv`, rows: d.depts,
         cols: [{ label: 'แผนก', get: (r) => r.dept }, { label: 'ทะเบียน', get: (r) => r.n }, { label: 'รับเงิน', get: (r) => r.paid }, { label: 'รวมเงินได้', get: (r) => r.gross }, { label: 'รายการหัก', get: (r) => r.ded }, { label: 'สุทธิ', get: (r) => r.net }],
@@ -239,16 +285,15 @@
         const k = cols.filter((c) => c.grp === grp).length;
         return k ? `<th colspan="${k}" class="c">${label}</th>` : '';
       };
-      body.innerHTML = `<div class="card">
-        <div class="toolbar no-print"><select class="input sm" data-dept>${UI.deptOptions(st.dept)}</select>
+      const T = Pay.totals(rows);
+      body.innerHTML = `<div class="card">${this.head('รายละเอียดเงินเดือน', [['พนักงาน', `${T.n} คน`], ['รวมเงินได้', m2(T.gross)], ['รวมรายการหัก', m2(T.totalDed)], ['เงินได้สุทธิ', `<b>${m2(T.net)}</b>`], ['ต้นทุนรวม', m2(T.cost)]], '',
+        `<select class="input sm" data-dept aria-label="แผนก">${UI.deptOptions(st.dept)}</select>
           <label class="check"><input type="checkbox" data-group ${st.group ? 'checked' : ''}> แยกตามแผนก พร้อมยอดรวมแผนก</label>
-          <span class="spacer"></span><span class="muted" style="font-size:12.5px">${cols.length} คอลัมน์ · พิมพ์เป็นเอกสารทางการ A4 แนวนอน (เฉพาะคอลัมน์ที่มียอด)</span></div>
-        ${this.runHead(s, run, 'รายงานรายละเอียดเงินเดือน')}
+          <span class="spacer"></span><span class="muted" style="font-size:12.5px">${cols.length} คอลัมน์</span>`)}
         <div class="tbl-wrap rep-wide"><table class="tbl compact rep-tbl"><thead>
           <tr><th rowspan="2">#</th><th rowspan="2">รหัส</th><th rowspan="2">ชื่อ-สกุล</th>${grpHead('earn', 'เงินได้')}<th rowspan="2" class="r">รวมเงินได้</th>${cols.some((c) => c.grp === 'ded') ? `<th colspan="${cols.filter((c) => c.grp === 'ded').length}" class="c">รายการหัก</th>` : ''}<th rowspan="2" class="r">รวมรายการหัก</th><th rowspan="2" class="r">เงินได้สุทธิ</th>${grpHead('er', 'ส่วนนายจ้าง')}</tr>
           <tr>${cols.filter((c) => !['sum', 'net'].includes(c.grp)).map((c) => `<th class="r">${esc(c.name)}</th>`).join('')}</tr>
-        </thead><tbody>${html}</tbody><tfoot>${totalRow(rows, 'รวมทั้งสิ้น', 'rep-total')}</tfoot></table></div>
-        ${this.signBlock()}</div>`;
+        </thead><tbody>${html}</tbody><tfoot>${totalRow(rows, 'รวมทั้งสิ้น', 'rep-total')}</tfoot></table></div></div>`;
       body.querySelector('[data-dept]').addEventListener('change', (e) => ((st.dept = e.target.value), PL.App.rerender()));
       body.querySelector('[data-group]').addEventListener('change', (e) => ((st.group = e.target.checked), PL.App.rerender()));
       return {
@@ -275,15 +320,8 @@
       const stat = [['ประกันสังคม (ลูกจ้าง)', T.sso], ['กองทุนสำรองเลี้ยงชีพ (ลูกจ้าง)', T.pvd], [T.tax < 0 ? 'คืนภาษีหัก ณ ที่จ่าย (ปรับปลายปี)' : 'ภาษีหัก ณ ที่จ่าย', T.tax]].filter(([, v]) => v);
       const row = (a, b, c, cls = '') => `<tr class="${cls}"><td>${a}</td><td class="r">${b}</td><td class="r">${c}</td></tr>`;
       body.innerHTML = `<div class="card">
-        ${this.runHead(s, run, 'สรุปเงินเดือนสำหรับฝ่ายบัญชี')}
+        ${this.head('สรุปเงินเดือนสำหรับฝ่ายบัญชี', [['พนักงาน', `${T.n} คน`], ['รวมเงินได้', m2(T.gross)], ['รวมรายการหัก', m2(T.totalDed)], ['จ่ายสุทธิ', `<b>${m2(T.net)}</b>`], ['ต้นทุนนายจ้าง', m2(T.cost)]], '')}
         ${run.status !== 'APPROVED' ? UI.banner('warn', 'งวดนี้ยังไม่ปิด — ตัวเลขอาจเปลี่ยนได้ ควรส่งฝ่ายบัญชีหลังอนุมัติและปิดงวด') : ''}
-        <div class="mini-stats">
-          <div class="mini"><div class="m-label">พนักงาน</div><div class="m-val">${T.n}</div><div class="m-sub">คน</div></div>
-          <div class="mini"><div class="m-label">รวมเงินได้</div><div class="m-val">${U.num(T.gross)}</div><div class="m-sub">ก่อนหักขาด/สาย</div></div>
-          <div class="mini m-bad"><div class="m-label">รวมรายการหัก</div><div class="m-val">${U.num(T.totalDed)}</div></div>
-          <div class="mini m-ok"><div class="m-label">จ่ายสุทธิ</div><div class="m-val">${U.num(T.net)}</div></div>
-          <div class="mini"><div class="m-label">ต้นทุนนายจ้าง</div><div class="m-val">${U.num(T.cost)}</div><div class="m-sub">รวมเงินสมทบ</div></div>
-        </div>
         <div class="grid" style="margin-top:14px">
           <div class="span-6"><h4 class="rep-h4">1. เงินได้และรายการหักตามประเภท</h4>
             <table class="tbl compact rep-tbl"><thead><tr><th>รายการ</th><th class="r">คน</th><th class="r">จำนวนเงิน</th></tr></thead><tbody>
@@ -318,7 +356,7 @@
             </tbody><tfoot><tr class="rep-total"><td colspan="3">รวม · บันทึกค่าใช้จ่ายเงินเดือนงวด ${U.fmtPeriod(run.pk)} วันที่ ${U.fmtDate(run.payDate)}</td><td class="r">${m2(A.dr)}</td><td class="r">${m2(A.cr)}</td></tr></tfoot></table>
             <p class="muted no-print" style="font-size:12px;margin:8px 0 0">รหัสบัญชีตั้งที่ <a href="#/paysetup?tab=rates">ตั้งค่าเงินเดือน > อัตรา (ผังบัญชี)</a> และรายการเงินได้/เงินหักแต่ละตัว · ปุ่ม "ส่งออก CSV" ด้านบนส่งออกรายการบันทึกบัญชี <button class="btn xs" data-items>${UI.icon('download', 13)} CSV สรุปตามรายการ</button></p></div>
         </div>
-        ${this.signBlock()}</div>`;
+        </div>`;
       body.querySelector('[data-items]').addEventListener('click', () =>
         UI.exportCSV(`payroll-summary-items_${run.pk}.csv`, [{ label: 'หมวด', get: (x) => x.g }, { label: 'รายการ', get: (x) => x.name }, { label: 'จำนวนคน', get: (x) => x.n || '' }, { label: 'จำนวนเงิน', get: (x) => x.amount }], [
           ...A.earn.map((e) => ({ g: 'เงินได้', ...e })), ...A.time.map((e) => ({ g: 'หักขาด/ลา/สาย', ...e })),
@@ -365,11 +403,11 @@
         ['จำนวนผู้ประกันตน', `${rows.length} คน`], ['ค่าจ้างที่ใช้คำนวณรวม', m2(sum((r) => r.ssoBase))],
         ['เงินสมทบผู้ประกันตน', m2(sum((r) => r.sso))], ['เงินสมทบนายจ้าง', m2(sum((r) => r.ssoEr))],
         ['รวมเงินที่ต้องนำส่ง', `<b>${m2(sum((r) => r.sso + r.ssoEr))}</b>`], ['กำหนดนำส่ง', `ภายใน ${U.fmtDate(nextMonthDay(run.pk, 15))}`],
-      ], `อัตรา ${S.ssoRate}% ฐานค่าจ้างขั้นต่ำ ${U.num(S.ssoMin)} สูงสุด ${U.num(S.ssoMax)} บาท · ค่าจ้างจริงที่สูงกว่าเพดานจะคำนวณที่ ${U.num(S.ssoMax)} บาท`)}<div data-tbl></div></div>`;
+      ], `อัตรา ${S.ssoRate}% ฐานค่าจ้างขั้นต่ำ ${U.num(S.ssoMin)} สูงสุด ${U.num(S.ssoMax)} บาท · ค่าจ้างจริงที่สูงกว่าเพดานจะคำนวณที่ ${U.num(S.ssoMax)} บาท`)}${this.tail()}</div>`;
       const cols = [
         { key: 'no', label: 'ลำดับ', align: 'r' },
         { key: 'taxId', label: 'เลขประจำตัวประชาชน', render: (r) => `<span class="mono">${esc(r.taxId || '—')}</span>` },
-        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => who(r) },
         { key: 'ssoWage', label: 'ค่าจ้างที่จ่ายจริง', align: 'r', render: (r) => m2(r.ssoWage) },
         { key: 'ssoBase', label: 'ค่าจ้างที่ใช้คำนวณ', align: 'r', render: (r) => m2(r.ssoBase) },
         { key: 'sso', label: 'สมทบลูกจ้าง', align: 'r', render: (r) => m2(r.sso) },
@@ -392,10 +430,10 @@
       body.innerHTML = `<div class="card">${this.head('รายงานนำส่งกองทุนสำรองเลี้ยงชีพ', [
         ['งวด', U.fmtPeriod(run.pk)], ['จำนวนสมาชิก', `${rows.length} คน`],
         ['ลูกจ้างสะสม', m2(sum((r) => r.pvd))], ['นายจ้างสมทบ', m2(sum((r) => r.pvdEr))], ['รวมที่ต้องนำส่ง', `<b>${m2(sum((r) => r.pvd + r.pvdEr))}</b>`],
-      ], 'นำส่งให้ผู้จัดการกองทุนตามกำหนดของกองทุน · ฐานคำนวณ = เงินเดือน (รายวัน = ค่าแรงที่ได้รับ)')}<div data-tbl></div></div>`;
+      ], 'นำส่งให้ผู้จัดการกองทุนตามกำหนดของกองทุน · ฐานคำนวณ = เงินเดือน (รายวัน = ค่าแรงที่ได้รับ)')}${this.tail()}</div>`;
       const cols = [
         { key: 'no', label: 'ลำดับ', align: 'r' },
-        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => who(r) },
         { key: 'pct', label: '% สะสม', align: 'r', render: (r) => U.num(r.pct, 1) },
         { key: 'pvd', label: 'ลูกจ้างสะสม', align: 'r', render: (r) => m2(r.pvd) },
         { key: 'pvdEr', label: 'นายจ้างสมทบ', align: 'r', render: (r) => m2(r.pvdEr) },
@@ -421,10 +459,10 @@
       rows.forEach((r, i) => (r.no = i + 1));
       body.innerHTML = `<div class="card">${this.head('รายงานหักเงินกู้สวัสดิการ', [
         ['งวด', U.fmtPeriod(run.pk)], ['จำนวนรายการ', `${rows.length} รายการ`], ['ยอดหักรวม', `<b>${m2(U.sum(rows, (r) => r.amount))}</b>`],
-      ], 'ตั้งยอดกู้/งวดละ/เริ่มหักได้ที่ ตั้งค่าเงินเดือน > ข้อมูลพนักงาน · หยุดหักเองเมื่อครบยอด · กยศ. แยกอยู่ที่รายงาน กยศ.')}<div data-tbl></div></div>`;
+      ], 'ตั้งยอดกู้/งวดละ/เริ่มหักได้ที่ ตั้งค่าเงินเดือน > ข้อมูลพนักงาน · หยุดหักเองเมื่อครบยอด · กยศ. แยกอยู่ที่รายงาน กยศ.')}${this.tail()}</div>`;
       const cols = [
         { key: 'no', label: 'ลำดับ', align: 'r' }, { key: 'taxId', label: 'เลขประจำตัวประชาชน', render: (r) => `<span class="mono">${esc(r.taxId || '—')}</span>` },
-        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => who(r) },
         { key: 'type', label: 'ประเภท' }, { key: 'ref', label: 'อ้างอิง' },
         { key: 'amount', label: 'หักงวดนี้', align: 'r', render: (r) => m2(r.amount) },
         { key: 'left', label: 'คงเหลือ', align: 'r', render: (r) => (r.left == null ? '—' : m2(r.left)) },
@@ -445,7 +483,7 @@
         ['เดือนที่จ่าย', U.fmtPeriod(run.payDate.slice(0, 7))], ['เลขประจำตัวผู้เสียภาษีผู้จ่าย', `${esc(S.companyTaxId || '– (ระบุที่ตั้งค่าเงินเดือน)')} สาขา ${esc(S.companyBranch || '00000')}`],
         ['จำนวนราย', `${rows.length} ราย`], ['เงินได้ที่จ่ายรวม', m2(U.sum(rows, (r) => r.taxIncome))],
         ['ภาษีที่หักและนำส่ง', `<b>${m2(U.sum(rows, (r) => r.tax))}</b>`], ['กำหนดยื่น', `ภายใน ${U.fmtDate(nextMonthDay(run.payDate.slice(0, 7), 7))} (ยื่นออนไลน์ขยายถึง ${U.fmtDate(nextMonthDay(run.payDate.slice(0, 7), 15))})`],
-      ], `<label class="check"><input type="checkbox" data-taxonly ${st.taxOnly ? 'checked' : ''}> แสดงเฉพาะรายที่มีภาษีหัก</label> · เงื่อนไขการหักภาษี 1 = หัก ณ ที่จ่าย${this.taxNote(run.rows)}`)}<div data-tbl></div></div>`;
+      ], `เงื่อนไขการหักภาษี 1 = หัก ณ ที่จ่าย${this.taxNote(run.rows)}`, `<label class="check"><input type="checkbox" data-taxonly ${st.taxOnly ? 'checked' : ''}> แสดงเฉพาะรายที่มีภาษีหัก</label>`)}${this.tail()}</div>`;
       body.querySelector('[data-taxonly]').addEventListener('change', (e) => {
         st.taxOnly = e.target.checked;
         PL.App.rerender();
@@ -453,7 +491,7 @@
       const cols = [
         { key: 'no', label: 'ลำดับ', align: 'r' },
         { key: 'taxId', label: 'เลขประจำตัวผู้เสียภาษี', render: (r) => `<span class="mono">${esc(r.taxId || '—')}</span>` },
-        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => who(r) },
         { key: 'payDate', label: 'วันที่จ่าย', sort: false, render: () => U.fmtDateNum(run.payDate) },
         { key: 'taxIncome', label: 'เงินได้ที่จ่าย', align: 'r', render: (r) => m2(r.taxIncome) },
         { key: 'tax', label: 'ภาษีที่หัก', align: 'r', render: (r) => (r.tax ? `<b>${m2(r.tax)}</b>` : '<span class="muted">0.00</span>') },
@@ -481,16 +519,17 @@
         b.n++;
         b.amt += r.net;
       });
-      body.innerHTML = `<div class="card">${this.head('รายการโอนเงินเดือนเข้าบัญชีพนักงาน', [
+      const noAcct = missing.length ? UI.banner('warn', `ไม่มีบัญชีธนาคาร ${missing.length} คน (จ่ายเงินสด/เช็ค ${m2(U.sum(missing, (r) => r.net))} บาท): ${missing.map((r) => esc(`${r.code} ${r.name}`)).join(', ')} — <a href="#/paysetup">เพิ่มบัญชี</a>`) : '';
+      body.innerHTML = `${noAcct}<div class="card">${this.head('รายการโอนเงินเดือนเข้าบัญชีพนักงาน', [
         ['วันที่โอน', U.fmtDate(run.payDate)], ['บัญชีบริษัท', esc(S.companyBank ? `${S.companyBank} ${S.companyAccount}` : '– (ระบุที่ตั้งค่าเงินเดือน)')],
         ['จำนวนรายการ', `${rows.length} รายการ`], ['ยอดโอนรวม', `<b>${m2(U.sum(rows, (r) => r.net))}</b>`],
-        ...Object.entries(byBank).map(([b, x]) => [`ธนาคาร${esc(b)}`, `${x.n} ราย · ${m2(x.amt)}`]),
-      ], missing.length ? `<span style="color:var(--bad)">${UI.icon('alert', 14)} ไม่มีบัญชีธนาคาร ${missing.length} คน (จ่ายเงินสด/เช็ค ${m2(U.sum(missing, (r) => r.net))} บาท): ${missing.map((r) => esc(`${r.code} ${r.name}`)).join(', ')} — <a href="#/paysetup">เพิ่มบัญชี</a></span>` : '')}<div data-tbl></div></div>`;
+        ...Object.entries(byBank).map(([b, x]) => [`ธนาคาร${esc(b)}`, `${m2(x.amt)} (${x.n} ราย)`]),
+      ])}${this.tail()}</div>`;
       const cols = [
         { key: 'no', label: 'ลำดับ', align: 'r' },
         { key: 'bank', label: 'ธนาคาร' },
         { key: 'acct', label: 'เลขที่บัญชี', render: (r) => `<span class="mono">${esc(r.acct)}</span>` },
-        { key: 'name', label: 'ชื่อบัญชี', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'name', label: 'ชื่อบัญชี', render: (r) => who(r) },
         { key: 'net', label: 'จำนวนเงิน', align: 'r', render: (r) => `<b>${m2(r.net)}</b>` },
       ];
       const table = this.table(body, cols, rows, (rs) => `<tr><td colspan="4">รวม ${rs.length} รายการ</td><td class="r">${m2(U.sum(rs, (r) => r.net))}</td></tr>`);
@@ -504,27 +543,31 @@
     },
 
     /* ---------- รายงานตาราง: จอ ค้นหา กรองแผนก ยอดรวม และส่งออก ใช้โครงเดียวกัน ---------- */
-    grid(body, rep, { title, kv = [], note = '', file, extra = '', keep, sortKey }) {
-      const cell = (c, v) => (c.pct ? (v == null ? '–' : `${U.num(v, 1)}%`) : c.money ? (v ? m2(v) : '<span class="muted">–</span>') : c.num ? U.num(v) : esc(v));
+    grid(body, rep, { title, kv, note = '', file, extra = '', keep, sortKey }) {
+      const cell = (c, v) => (c.pct ? (v == null ? '–' : `${U.num(v, 1)}%`) : c.money ? (v ? m2(v) : '<span class="muted">–</span>') : c.num ? U.num(v) : String(v || '').length > 24 ? `<span class="notes">${esc(v)}</span>` : `<span class="nowrap">${esc(v)}</span>`);
       const right = (c) => c.money || c.num || c.pct;
       const isSum = (c) => c.money || (c.num && c.k !== 'no');
-      body.innerHTML = `<div class="card">${this.head(title, kv, note)}
-        <div class="toolbar no-print">${rep.rows.some((r) => r.dept != null) ? `<select class="input sm" data-fdept>${UI.deptOptions(st.dept)}</select>` : ''}<input class="input sm search-in" data-find placeholder="ค้นหา" value="${esc(st.find)}">${extra}</div>
-        <div data-sum></div><div data-tbl></div></div>`;
+      const bar = `${rep.rows.some((r) => r.dept != null) ? `<select class="input sm" data-fdept aria-label="แผนก">${UI.deptOptions(st.dept)}</select>` : ''}<input class="input sm search-in" data-find placeholder="ค้นหาชื่อ / รหัส" aria-label="ค้นหา" value="${esc(st.find)}">${extra}`;
+      body.innerHTML = `<div class="card">${this.head(title, kv(rep.rows), note, bar)}
+        <div data-sum></div>${this.tail()}</div>`;
+      const scr = rep.cols.filter((c) => c.k !== 'name'); // บนจอ รหัส+ชื่อรวมเป็นช่องเดียว (ไฟล์ส่งออกยังแยกช่อง)
       const foot = (rs) => {
-        const lead = rep.cols.findIndex(isSum);
-        return `<tr><td colspan="${lead}"><b>รวม ${U.num(rs.length)} รายการ</b></td>${rep.cols.slice(lead).map((c) => `<td class="${right(c) ? 'r' : ''}"><b>${isSum(c) ? (c.money ? m2(U.sum(rs, (r) => r[c.k] || 0)) : U.num(U.sum(rs, (r) => r[c.k]))) : ''}</b></td>`).join('')}</tr>`;
+        const lead = scr.findIndex(isSum);
+        return `<tr><td colspan="${lead}"><b>รวม ${U.num(rs.length)} รายการ</b></td>${scr.slice(lead).map((c) => `<td class="${right(c) ? 'r' : ''}"><b>${isSum(c) ? (c.money ? m2(U.sum(rs, (r) => r[c.k] || 0)) : U.num(U.sum(rs, (r) => r[c.k]))) : ''}</b></td>`).join('')}</tr>`;
       };
       const table = new UI.DataTable({
         pageSize: 50, compact: true, sortKey, footer: foot,
-        columns: rep.cols.map((c) => ({ key: c.k, label: c.label, align: right(c) ? 'r' : '', render: (r) => (c.k === 'name' ? `<span class="nowrap">${esc(r.name)}</span>` : c.k === 'acct' || c.k === 'code' || c.k === 'taxId' ? `<span class="mono nowrap">${esc(r[c.k] || '—')}</span>` : cell(c, r[c.k])) })),
+        columns: scr.map((c) => ({ key: c.k, label: c.k === 'code' ? 'พนักงาน' : c.label, align: right(c) ? 'r' : '', render: (r) => (c.k === 'code' ? who(r) : c.k === 'acct' || c.k === 'taxId' ? `<span class="mono nowrap">${esc(r[c.k] || '—')}</span>` : cell(c, r[c.k])) })),
       });
-      const sumBox = body.querySelector('[data-sum]');
+      const sumBox = body.querySelector('[data-sum]'), head = this._head;
       const sumTable = (x) => `<div class="tbl-wrap rp-sum"><table class="tbl compact rep-tbl"><thead><tr>${x.cols.map((c) => `<th class="${right(c) ? 'r' : ''}">${c.label}</th>`).join('')}</tr></thead><tbody>${x.rows.map((r) => `<tr>${x.cols.map((c) => `<td class="${right(c) ? 'r' : ''}">${cell(c, r[c.k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr class="rep-total">${x.cols.map((c) => `<td class="${right(c) ? 'r' : ''}">${x.total[c.k] == null ? '' : cell(c, x.total[c.k])}</td>`).join('')}</tr></tfoot></table></div>`;
       const apply = () => {
         const q = st.find.toLowerCase();
-        const rows = rep.rows.filter((r) => (!st.dept || r.dept == null || r.dept === st.dept) && (!q || `${r.code || ''} ${r.name || ''} ${r.dept || ''} ${r.cc || ''} ${r.code ? U.nick(r.code) : ''}`.toLowerCase().includes(q)) && (!keep || keep(r)));
-        table.setRows(rows);
+        const shown = rep.rows.filter((r) => (!st.dept || r.dept == null || r.dept === st.dept) && (!q || `${r.code || ''} ${r.name || ''} ${r.dept || ''} ${r.cc || ''} ${r.code ? U.nick(r.code) : ''}`.toLowerCase().includes(q)));
+        table.setRows(keep ? shown.filter(keep) : shown);
+        // ตัวเลขสรุป (จอและไฟล์ส่งออก) = ยอดของคนที่กรองอยู่ ตรงกับตาราง
+        head.kv = kv(shown);
+        body.querySelector('[data-kv]').innerHTML = tiles(head.kv);
         if (rep.summary) sumBox.innerHTML = sumTable(rep.summary(table._rows));
       };
       body.querySelector('[data-tbl]').appendChild(table.el);
@@ -551,33 +594,33 @@
     },
 
     register(body, run) {
-      const T = run.totals;
       return this.grid(body, PL.PayRep.register(Store.s, run), {
-        title: 'Payroll Register — สรุปเงินเดือนพนักงานทุกคน', note: this.meta(run), file: `payroll-register_${run.pk}.csv`, sortKey: 'code',
-        kv: [['พนักงาน', `${T.n} คน`], ['รวมเงินได้', m2(T.gross)], ['รวมรายการหัก', m2(T.totalDed)], ['เงินได้สุทธิ', `<b>${m2(T.net)}</b>`]],
+        title: 'Payroll Register', note: this.meta(run), file: `payroll-register_${run.pk}.csv`, sortKey: 'code',
+        kv: (rs) => [['พนักงาน', `${rs.length} คน`], ['รวมเงินได้', total(rs, 'gross')], ['รวมรายการหัก', total(rs, 'ded')], ['เงินได้สุทธิ', `<b>${total(rs, 'net')}</b>`]],
       });
     },
     earn(body, run) {
-      return this.grid(body, PL.PayRep.itemised(Store.s, run, 'earn'), { title: 'รายงานรายได้ (Earnings)', note: this.meta(run), file: `earnings_${run.pk}.csv`, sortKey: 'code', kv: [['รวมเงินได้', `<b>${m2(run.totals.gross)}</b>`], ['ค่าล่วงเวลา', m2(run.totals.otPay)]] });
+      return this.grid(body, PL.PayRep.itemised(Store.s, run, 'earn'), { title: 'รายงานรายได้ (Earnings)', note: this.meta(run), file: `earnings_${run.pk}.csv`, sortKey: 'code', kv: (rs) => [['พนักงาน', `${rs.length} คน`], ['รวมเงินได้', `<b>${total(rs, 'total')}</b>`], ['ค่าล่วงเวลา', total(rs, 'E:OT')]] });
     },
     deduct(body, run) {
-      const T = run.totals;
-      return this.grid(body, PL.PayRep.itemised(Store.s, run, 'ded'), { title: 'รายงานรายการหัก (Deductions)', note: this.meta(run), file: `deductions_${run.pk}.csv`, sortKey: 'code', kv: [['รวมรายการหัก', `<b>${m2(T.totalDed)}</b>`], ['ประกันสังคม', m2(T.sso)], ['ภาษี', m2(T.tax)], ['หักขาด / สาย', m2(T.timeDed)]] });
+      return this.grid(body, PL.PayRep.itemised(Store.s, run, 'ded'), { title: 'รายงานรายการหัก (Deductions)', note: this.meta(run), file: `deductions_${run.pk}.csv`, sortKey: 'code', kv: (rs) => [['พนักงาน', `${rs.length} คน`], ['รวมรายการหัก', `<b>${total(rs, 'total')}</b>`], ['ประกันสังคม', total(rs, 'D:SSO')], ['ภาษี', total(rs, 'D:TAX')], ['หักขาด / ลา / สาย', total(rs, 'D:ABS', 'D:UNP', 'D:LATE', 'D:EARLY')]] });
     },
     netpay(body, run) {
-      return this.grid(body, PL.PayRep.netpay(Store.s, run), { title: 'รายงานเงินได้สุทธิ (Gross → Net)', note: this.meta(run), file: `net-pay_${run.pk}.csv`, sortKey: 'code', kv: [['Gross Pay', m2(run.totals.gross)], ['Net Pay', `<b>${m2(run.totals.net)}</b>`]] });
+      return this.grid(body, PL.PayRep.netpay(Store.s, run), { title: 'รายงานเงินได้สุทธิ (Gross → Net)', note: this.meta(run), file: `net-pay_${run.pk}.csv`, sortKey: 'code', kv: (rs) => [['พนักงาน', `${rs.length} คน`], ['Gross Pay', total(rs, 'gross')], ['รวมหัก', m2(U.sum(rs, (r) => r.gross - r.net))], ['Net Pay', `<b>${total(rs, 'net')}</b>`]] });
     },
     compare(body, run) {
       const s = Store.s, pp = U.periodShift(run.pk, -1), raw = s.pay.runs[pp];
       if (!raw) {
-        body.innerHTML = `<div class="card">${UI.empty(`ยังไม่มีเงินเดือนงวด ${U.fmtPeriod(pp)} ให้เทียบ`)}</div>`;
+        body.innerHTML = `<div class="card">${this.head('รายงานเปรียบเทียบเงินเดือน', [], '')}${UI.empty(`ยังไม่มีเงินเดือนงวด ${U.fmtPeriod(pp)} ให้เทียบ`)}</div>`;
         return null;
       }
       const prev = PL.Co ? PL.Co.run(raw, pp) : raw;
-      const d = U.r2(run.totals.net - prev.totals.net);
       const out = this.grid(body, PL.PayRep.compare(s, run, prev), {
         title: 'รายงานเปรียบเทียบเงินเดือน', note: `${U.fmtPeriod(run.pk)} เทียบกับ ${U.fmtPeriod(pp)}`, file: `payroll-compare_${run.pk}.csv`, sortKey: 'code',
-        kv: [['สุทธิงวดก่อน', `${m2(prev.totals.net)} (${prev.totals.n} คน)`], ['สุทธิงวดนี้', `${m2(run.totals.net)} (${run.totals.n} คน)`], ['ผลต่าง', `<b>${d > 0 ? '+' : ''}${m2(d)}</b>`]],
+        kv: (rs) => {
+          const d = U.r2(U.sum(rs, (r) => r.dNet));
+          return [['สุทธิงวดก่อน', `${total(rs, 'prevNet')} (${rs.filter((r) => r.status !== 'เพิ่มในงวดนี้').length} คน)`], ['สุทธิงวดนี้', `${total(rs, 'net')} (${rs.filter((r) => r.status !== 'ไม่มีในงวดนี้').length} คน)`], ['ผลต่าง', `<b>${d > 0 ? '+' : ''}${m2(d)}</b>`]];
+        },
         extra: `<label class="check"><input type="checkbox" data-changed ${st.changed ? 'checked' : ''}> เฉพาะคนที่ยอดเปลี่ยน</label>`,
         keep: (r) => !st.changed || r.status !== 'เท่าเดิม',
       });
@@ -594,7 +637,7 @@
       const rep = PL.PayRep.cost(s, whole, companyOf);
       const out = this.grid(body, rep, {
         title: 'รายงานต้นทุนเงินเดือน — บริษัท / แผนก / Cost Center', note: `${this.meta(run)} · ต้นทุน = เงินได้ − หักขาด/สาย + นายจ้างสมทบ`, file: `payroll-cost_${run.pk}.csv`,
-        kv: [['ต้นทุนรวม', `<b>${m2(U.sum(rep.rows, (r) => r.cost))}</b>`], ['พนักงาน', `${whole.rows.length} คน`]],
+        kv: (rs) => [['ต้นทุนรวม', `<b>${total(rs, 'cost')}</b>`], ['พนักงาน', `${U.sum(rs, (r) => r.n)} คน`], ['ค่าล่วงเวลา', total(rs, 'ot')], ['นายจ้างสมทบ', total(rs, 'ssoEr', 'pvdEr')]],
         extra: `<span class="spacer"></span><button type="button" class="btn sm" data-cc>${UI.icon('edit', 14)} กำหนดรหัส Cost Center</button>`,
       });
       body.querySelector('[data-cc]').addEventListener('click', () => this.costCenters(rep.rows));
@@ -619,11 +662,11 @@
     },
 
     stu(body, run) {
-      const rep = PL.PayRep.stu(Store.s, run), total = U.r2(U.sum(rep.rows, (r) => r.amount));
+      const rep = PL.PayRep.stu(Store.s, run);
       const month = run.payDate.slice(0, 7);
       return this.grid(body, rep, {
         title: 'รายงาน กยศ. — ยอดหักและยอดนำส่ง', file: `slf_${run.pk}.csv`, note: `${this.meta(run)} · นำส่งพร้อมภาษีหัก ณ ที่จ่าย (ระบบ e-PaySLF) — ยอดรายคนควรตรงกับหนังสือแจ้งของ กยศ.`,
-        kv: [['ผู้กู้', `${new Set(rep.rows.map((r) => r.e)).size} คน`], ['ยอดหักรวม', m2(total)], ['ยอดนำส่ง', `<b>${m2(total)}</b>`], ['กำหนดนำส่ง', `ภายใน ${U.fmtDate(nextMonthDay(month, 7))} (ออนไลน์ถึงวันที่ 15)`]],
+        kv: (rs) => [['ผู้กู้', `${new Set(rs.map((r) => r.e)).size} คน`], ['ยอดหักรวม', total(rs, 'amount')], ['ยอดนำส่ง', `<b>${total(rs, 'amount')}</b>`], ['กำหนดนำส่ง', `ภายใน ${U.fmtDate(nextMonthDay(month, 7))} (ออนไลน์ถึงวันที่ 15)`]],
       });
     },
 
@@ -631,16 +674,13 @@
       const s = Store.s;
       if (!st.year) st.year = Store.pk.slice(0, 4);
       const ys = Pay.yearSummary(s, st.year);
-      body.innerHTML = `<div class="card">
-        <div class="card-head"><h3>สรุปเงินได้และภาษีทั้งปี</h3><span class="spacer"></span>${yearSelect(s)}</div>
-        <div class="print-only"><b>${esc(s.company.name)}</b> · สรุปเงินได้และภาษีปี ${+st.year + 543}</div>
-        <div class="kv kv-wide"><span>งวดที่ปิดแล้ว</span><span>${ys.periods.length ? ys.periods.map(U.fmtPeriodShort).join(', ') : '–'}</span>
-          <span>เงินได้รวม</span><span>${m2(U.sum(ys.rows, (r) => r.taxIncome))}</span><span>ภาษีหัก ณ ที่จ่ายรวม</span><span>${m2(U.sum(ys.rows, (r) => r.tax))}</span></div>
-        <p class="muted" style="font-size:12.5px;margin:10px 0 14px">นับเฉพาะงวดที่ปิดแล้ว — ใช้เป็นข้อมูลสำหรับหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) และ ภ.ง.ด.1ก</p><div data-tbl></div></div>`;
+      body.innerHTML = `<div class="card">${this.head('สรุปเงินได้และภาษีทั้งปี', [
+        ['พนักงาน', `${ys.rows.length} คน`], ['เงินได้รวม', m2(U.sum(ys.rows, (r) => r.taxIncome))], ['ภาษีหัก ณ ที่จ่ายรวม', m2(U.sum(ys.rows, (r) => r.tax))], ['งวดที่ปิดแล้ว', `${ys.periods.length} งวด`],
+      ], `นับเฉพาะงวดที่ปิดแล้ว: ${ys.periods.length ? ys.periods.map(U.fmtPeriodShort).join(', ') : '–'} — ใช้เป็นข้อมูลสำหรับหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) และ ภ.ง.ด.1ก`, yearSelect(s))}${this.tail()}</div>`;
       bindYear(body);
       const c = (key, label) => ({ key, label, align: 'r', render: (r) => m2(r[key]) });
       const cols = [
-        { key: 'code', label: 'พนักงาน', render: (r) => `<div class="emp-name nowrap">${esc(r.name)}</div><div class="emp-code">${esc(r.code)}</div>` },
+        { key: 'code', label: 'พนักงาน', render: (r) => who(r) },
         { key: 'taxId', label: 'เลขผู้เสียภาษี', render: (r) => `<span class="mono">${esc(r.taxId || '—')}</span>` },
         { key: 'months', label: 'จำนวนงวด', align: 'r', sv: (r) => r.months.length, render: (r) => r.months.length },
         c('taxIncome', 'เงินได้พึงประเมิน'), c('tax', 'ภาษีหัก ณ ที่จ่าย'), c('sso', 'ประกันสังคม'), c('pvd', 'กองทุนสำรองฯ'), c('net', 'รับสุทธิ'),
@@ -677,19 +717,15 @@
       if (!st.year) st.year = Store.pk.slice(0, 4);
       const A = annual(s, st.year), rows = A.rows;
       const y = +st.year;
-      body.innerHTML = `${this.yearWarn(s, A)}<div class="card">
-        <div class="card-head"><h3>ภ.ง.ด.1ก — แบบยื่นรายการภาษีเงินได้หัก ณ ที่จ่าย (ประจำปี)</h3><span class="spacer"></span>${yearSelect(s)}</div>
-        <div class="print-only" style="margin-bottom:6px"><b>${esc(s.company.name)}</b> · ใบแนบ ภ.ง.ด.1ก ปีภาษี ${y + 543}</div>
-        <div class="kv kv-wide">
-          <span>ปีภาษี</span><span>${y + 543}</span><span>เลขประจำตัวผู้เสียภาษีผู้มีหน้าที่หักภาษี</span><span class="mono">${esc(U.fmtTaxId(S.companyTaxId) || '–')} สาขา ${esc(S.companyBranch || '00000')}</span>
-          <span>จำนวนราย</span><span>${rows.length} ราย</span><span>เงินได้ตามมาตรา 40(1) รวม</span><span>${m2(U.sum(rows, (r) => r.taxIncome))}</span>
-          <span>ภาษีที่หักนำส่งรวม</span><span><b>${m2(U.sum(rows, (r) => r.tax))}</b></span><span>กำหนดยื่น</span><span>ภายใน ${U.fmtDate(`${y + 1}-02-28`)} (ตรวจกำหนดล่าสุดกับกรมสรรพากร)</span></div>
-        <p class="muted" style="font-size:12.5px;margin:10px 0 14px">นับจากงวดที่ปิดแล้วในปีภาษี · ไม่รวมเงินได้จากนายจ้างเดิม · เงื่อนไขการหักภาษี 1 = หัก ณ ที่จ่าย</p><div data-tbl></div></div>`;
+      body.innerHTML = `${this.yearWarn(s, A)}<div class="card">${this.head('ภ.ง.ด.1ก — ภาษีเงินได้หัก ณ ที่จ่ายประจำปี', [
+        ['จำนวนราย', `${rows.length} ราย`], ['เงินได้ตามมาตรา 40(1) รวม', m2(U.sum(rows, (r) => r.taxIncome))], ['ภาษีที่หักนำส่งรวม', `<b>${m2(U.sum(rows, (r) => r.tax))}</b>`],
+        ['เลขผู้เสียภาษีผู้มีหน้าที่หัก', `${esc(U.fmtTaxId(S.companyTaxId) || '–')} สาขา ${esc(S.companyBranch || '00000')}`], ['กำหนดยื่น', `ภายใน ${U.fmtDate(`${y + 1}-02-28`)}`],
+      ], 'นับจากงวดที่ปิดแล้วในปีภาษี · ไม่รวมเงินได้จากนายจ้างเดิม · เงื่อนไขการหักภาษี 1 = หัก ณ ที่จ่าย · ตรวจกำหนดยื่นล่าสุดกับกรมสรรพากร', yearSelect(s))}${this.tail()}</div>`;
       bindYear(body);
       const cols = [
         { key: 'no', label: 'ลำดับ', align: 'r' },
         { key: 'taxId', label: 'เลขประจำตัวผู้เสียภาษี', render: (r) => `<span class="mono">${esc(U.fmtTaxId(r.taxId) || '—')}</span>${r.taxId && !U.taxIdValid(r.taxId) ? ' ' + UI.pill('ไม่ถูกต้อง', 'bad') : ''}` },
-        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => `${esc(r.name)} <span class="muted">${esc(r.code)}</span>` },
+        { key: 'name', label: 'ชื่อ-สกุล', render: (r) => who(r) },
         { key: 'address', label: 'ที่อยู่', render: (r) => (r.address ? `<span style="font-size:12px">${esc(r.address)}</span>` : '<span class="muted">–</span>') },
         { key: 'taxIncome', label: 'เงินได้ทั้งปี', align: 'r', render: (r) => m2(r.taxIncome) },
         { key: 'tax', label: 'ภาษีที่หักทั้งปี', align: 'r', render: (r) => (r.tax ? `<b>${m2(r.tax)}</b>` : '<span class="muted">0.00</span>') },
@@ -713,8 +749,8 @@
       const list = A.rows;
       if (!list.some((r) => r.e === st.cert)) st.cert = list[0] ? list[0].e : '';
       const cur = list.find((r) => r.e === st.cert);
-      body.innerHTML = `${this.yearWarn(s, A)}<div class="slip-layout">
-        <div class="card slip-list"><div class="row" style="margin-bottom:8px">${yearSelect(s)}<input class="input sm" data-q placeholder="ค้นหา" value="${esc(st.q)}" style="flex:1;min-width:0"></div>
+      body.innerHTML = `${this.yearWarn(s, A)}<div class="card rp-top">${this.head('หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ)', [['จำนวน', `${list.length} ราย`], ['เงินได้รวม', m2(U.sum(list, (r) => r.taxIncome))], ['ภาษีที่หักรวม', m2(U.sum(list, (r) => r.tax))]], '', yearSelect(s))}</div><div class="slip-layout">
+        <div class="card slip-list"><div class="row" style="margin-bottom:8px"><input class="input sm" data-q placeholder="ค้นหา" value="${esc(st.q)}" style="flex:1;min-width:0"></div>
           <button class="btn primary sm" data-all style="width:100%;margin-bottom:8px">${UI.icon('printer', 15)} พิมพ์ทั้งหมด (${list.length} ฉบับ)</button>
           ${list.map((r) => `<button class="slip-item ${r.e === st.cert ? 'active' : ''}" data-e="${esc(r.e)}" ${st.q && !`${r.code} ${r.name} ${U.nick(r.code)}`.toLowerCase().includes(st.q.toLowerCase()) ? 'style="display:none"' : ''}><span>${esc(r.name)}<small>${esc(r.code)}${r.end ? ' · ลาออก' : ''}</small></span><small>${m2(r.tax)}</small></button>`).join('') || '<p class="muted">ยังไม่มีงวดที่ปิดแล้วในปีนี้</p>'}</div>
         <div class="card slip-preview">${cur ? `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn sm" data-one>${UI.icon('printer', 15)} พิมพ์ฉบับนี้</button></div>${certHtml(s, st.year, cur)}` : UI.empty('ไม่มีข้อมูล')}</div></div>`;
